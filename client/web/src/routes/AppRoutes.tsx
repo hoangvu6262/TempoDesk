@@ -10,6 +10,8 @@ import { LoginPage } from '../features/auth/pages/LoginPage'
 import { RegisterPage } from '../features/auth/pages/RegisterPage'
 import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
+import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPage'
+import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
 import { CreateWorkspacePage } from '../features/workspaces/pages/CreateWorkspacePage'
 import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage'
@@ -150,6 +152,10 @@ export function AppRoutes() {
           <Route path="workspaces/:workspaceId" element={<WorkspaceRoute />}>
             <Route index element={<WorkspaceOverviewPage />} />
             <Route path="members" element={<WorkspaceMembersPage />} />
+            <Route path="projects">
+              <Route index element={<ProjectListPage />} />
+              <Route path=":projectId" element={<ProjectDetailsPage />} />
+            </Route>
           </Route>
           <Route path="account/sessions" element={<SessionManagementPage />} />
         </Route>

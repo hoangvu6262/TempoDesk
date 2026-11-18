@@ -57,6 +57,11 @@ export function AuthenticatedAppShell() {
                 Overview
               </NavLink>
               <NavLink
+                to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}/projects`}
+              >
+                Projects
+              </NavLink>
+              <NavLink
                 to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}/members`}
               >
                 Members
