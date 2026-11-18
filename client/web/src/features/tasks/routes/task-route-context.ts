@@ -10,6 +10,7 @@ export type ProjectTaskRouteContext = {
 
 export type TaskListRouteContext = ProjectTaskRouteContext & {
   tasks: WorkTask[] | undefined
+  addTask(task: WorkTask): boolean
 }
 
 export function useProjectTaskRoute() {

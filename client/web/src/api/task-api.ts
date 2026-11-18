@@ -27,9 +27,24 @@ export type WorkTask = {
   labels: TaskLabel[]
 }
 
+export type TaskDraft = {
+  title: string
+  description: string | null
+  priority: TaskPriority
+  status: TaskStatus
+  startDate: string | null
+  dueDate: string | null
+  estimatedMinutes: number | null
+}
+
 export type TaskApi = {
   listTasks(workspaceId: string, projectId: string): Promise<WorkTask[]>
   getTask(workspaceId: string, taskId: string): Promise<WorkTask>
+  createTask(
+    workspaceId: string,
+    projectId: string,
+    draft: TaskDraft,
+  ): Promise<WorkTask>
 }
 
 const pathId = (value: string) => encodeURIComponent(value)
@@ -46,6 +61,13 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
       (
         await client.get<WorkTask>(
           `/api/workspaces/${pathId(workspaceId)}/tasks/${pathId(taskId)}`,
+        )
+      ).data,
+    createTask: async (workspaceId, projectId, draft) =>
+      (
+        await client.post<WorkTask>(
+          `/api/workspaces/${pathId(workspaceId)}/projects/${pathId(projectId)}/tasks`,
+          draft,
         )
       ).data,
   }

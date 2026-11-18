@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Outlet, useNavigate, useParams } from 'react-router'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Outlet, useMatch, useNavigate } from 'react-router'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
@@ -13,8 +13,10 @@ import './TaskPages.scss'
 
 export function ProjectTasksPage() {
   const navigate = useNavigate()
-  const { taskId } = useParams()
   const { workspace, project } = useProjectTaskRoute()
+  const taskPanelMatch = useMatch(
+    `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/*`,
+  )
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
@@ -61,6 +63,17 @@ export function ProjectTasksPage() {
     setLoadVersion((value) => value + 1)
   }
 
+  const addTask = useCallback(
+    (task: WorkTask) => {
+      if (task.workspaceId !== workspace.id || task.projectId !== project.id) {
+        return false
+      }
+      setTasks((current) => [...(current ?? []), task])
+      return true
+    },
+    [project.id, workspace.id],
+  )
+
   let content
   if (!tasks && !error) {
     content = (
@@ -96,7 +109,7 @@ export function ProjectTasksPage() {
 
   return (
     <section
-      className={`td-task-workspace${taskId ? ' td-task-workspace--panel' : ''}`}
+      className={`td-task-workspace${taskPanelMatch ? ' td-task-workspace--panel' : ''}`}
       aria-labelledby="tasks-heading"
     >
       <div className="td-task-workspace__list">
@@ -104,7 +117,14 @@ export function ProjectTasksPage() {
         {content}
       </div>
       <Outlet
-        context={{ workspace, project, tasks } satisfies TaskListRouteContext}
+        context={
+          {
+            workspace,
+            project,
+            tasks,
+            addTask,
+          } satisfies TaskListRouteContext
+        }
       />
     </section>
   )
