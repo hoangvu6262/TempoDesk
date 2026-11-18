@@ -47,8 +47,16 @@ export function ProjectListPage() {
       .catch(async (reason: unknown) => {
         if (!active) return
         if (reason instanceof ApiError && reason.status === 404) {
-          await refreshWorkspaces().catch(() => [])
-          if (active) navigate('/app', { replace: true })
+          const workspaces = await refreshWorkspaces().catch(() => undefined)
+          if (
+            active &&
+            workspaces &&
+            !workspaces.some((item) => item.id === workspace.id)
+          ) {
+            navigate('/app', { replace: true })
+          } else if (active) {
+            setError('Projects are unavailable for this workspace.')
+          }
           return
         }
         setError(
