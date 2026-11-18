@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router'
+import { useLocation, useNavigate, useParams } from 'react-router'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
@@ -17,6 +17,7 @@ type TaskDetailsPanelContentProps = {
 
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
+  const location = useLocation()
   const headingRef = useRef<HTMLHeadingElement>(null)
   const { workspace, project, tasks } = useTaskListRoute()
   const { client } = useApiRuntime()
@@ -88,6 +89,13 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   }
 
   const heading = task?.title ?? (notFound ? 'Task not found' : 'Task details')
+  const success =
+    typeof location.state === 'object' &&
+    location.state !== null &&
+    'success' in location.state &&
+    typeof location.state.success === 'string'
+      ? location.state.success
+      : undefined
 
   return (
     <aside className="td-task-panel" aria-labelledby="task-panel-heading">
@@ -99,6 +107,12 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
           Close
         </Button>
       </header>
+
+      {success && (
+        <Alert variant="success" role="status">
+          {success}
+        </Alert>
+      )}
 
       {notFound ? (
         <p className="td-task-panel__empty" role="status">

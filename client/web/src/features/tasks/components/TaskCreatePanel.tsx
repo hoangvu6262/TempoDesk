@@ -1,0 +1,332 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useNavigate } from 'react-router'
+import {
+  createTaskApi,
+  type TaskPriority,
+  type TaskStatus,
+} from '../../../api/task-api'
+import { ApiError, useApiRuntime } from '../../../lib/api'
+import { Alert, Button, FormField, Input } from '../../../ui'
+import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { useTaskListRoute } from '../routes/task-route-context'
+import { taskFieldError } from '../task-errors'
+import { canManageTasks } from '../task-permissions'
+
+const TASK_TITLE_MAX_LENGTH = 300
+
+type FormDraft = {
+  title: string
+  description: string
+  status: TaskStatus
+  priority: TaskPriority
+  startDate: string
+  dueDate: string
+  estimatedMinutes: string
+}
+
+const initialDraft: FormDraft = {
+  title: '',
+  description: '',
+  status: 'todo',
+  priority: 'none',
+  startDate: '',
+  dueDate: '',
+  estimatedMinutes: '',
+}
+
+export function TaskCreatePanel() {
+  const navigate = useNavigate()
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  const { workspace, project, addTask } = useTaskListRoute()
+  const { client } = useApiRuntime()
+  const { refreshWorkspaces } = useWorkspaces()
+  const api = useMemo(() => createTaskApi(client), [client])
+  const [draft, setDraft] = useState(initialDraft)
+  const [submitting, setSubmitting] = useState(false)
+  const [disabled, setDisabled] = useState(false)
+  const [requestError, setRequestError] = useState<string>()
+  const [serverError, setServerError] = useState<unknown>()
+  const [titleError, setTitleError] = useState<string>()
+  const [dueDateError, setDueDateError] = useState<string>()
+  const [estimateError, setEstimateError] = useState<string>()
+  const projectPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}`
+  const allowed = canManageTasks(workspace.role)
+
+  useEffect(() => {
+    headingRef.current?.focus()
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') navigate(projectPath)
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    return () => window.removeEventListener('keydown', closeOnEscape)
+  }, [navigate, projectPath])
+
+  function close() {
+    navigate(projectPath)
+  }
+
+  function updateDraft<K extends keyof FormDraft>(key: K, value: FormDraft[K]) {
+    setDraft((current) => ({ ...current, [key]: value }))
+    setRequestError(undefined)
+    setServerError(undefined)
+    if (key === 'title') setTitleError(undefined)
+    if (key === 'startDate' || key === 'dueDate') setDueDateError(undefined)
+    if (key === 'estimatedMinutes') setEstimateError(undefined)
+  }
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (submitting || disabled || !allowed) return
+
+    const title = draft.title.trim()
+    const nextTitleError = !title
+      ? 'Title is required.'
+      : title.length > TASK_TITLE_MAX_LENGTH
+        ? 'Title is too long.'
+        : undefined
+    const nextDueDateError =
+      draft.startDate && draft.dueDate && draft.dueDate < draft.startDate
+        ? 'Due date cannot be before start date.'
+        : undefined
+    const estimate = draft.estimatedMinutes
+      ? Number(draft.estimatedMinutes)
+      : null
+    const nextEstimateError =
+      draft.estimatedMinutes &&
+      (!/^\d+$/.test(draft.estimatedMinutes) ||
+        !estimate ||
+        !Number.isSafeInteger(estimate) ||
+        estimate <= 0 ||
+        estimate > 2_147_483_647)
+        ? 'Estimate must be a whole number between 1 and 2,147,483,647.'
+        : undefined
+
+    setTitleError(nextTitleError)
+    setDueDateError(nextDueDateError)
+    setEstimateError(nextEstimateError)
+    if (nextTitleError || nextDueDateError || nextEstimateError) return
+
+    setSubmitting(true)
+    setRequestError(undefined)
+    setServerError(undefined)
+    try {
+      const task = await api.createTask(workspace.id, project.id, {
+        title,
+        description: draft.description.trim() || null,
+        status: draft.status,
+        priority: draft.priority,
+        startDate: draft.startDate || null,
+        dueDate: draft.dueDate || null,
+        estimatedMinutes: estimate,
+      })
+      if (!addTask(task)) {
+        setRequestError(
+          'The server returned a task outside the current project.',
+        )
+        return
+      }
+      navigate(`${projectPath}/tasks/${encodeURIComponent(task.id)}`, {
+        replace: true,
+        state: { success: 'Task created.' },
+      })
+    } catch (reason: unknown) {
+      setServerError(reason)
+      if (reason instanceof ApiError && reason.status === 403) {
+        setRequestError('You no longer have permission to create tasks.')
+        setDisabled(true)
+      } else if (reason instanceof ApiError && reason.status === 404) {
+        const workspaces = await refreshWorkspaces().catch(() => undefined)
+        if (
+          workspaces &&
+          !workspaces.some((item) => item.id === workspace.id)
+        ) {
+          navigate('/app', { replace: true })
+        } else {
+          setRequestError('This project is no longer available.')
+          setDisabled(true)
+        }
+      } else if (!(reason instanceof ApiError && reason.errors)) {
+        setRequestError('Unable to create this task. Please try again.')
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <aside className="td-task-panel" aria-labelledby="task-create-heading">
+      <header className="td-task-panel__header">
+        <h2 id="task-create-heading" ref={headingRef} tabIndex={-1}>
+          New task
+        </h2>
+        <Button size="small" variant="ghost" onClick={close}>
+          Close
+        </Button>
+      </header>
+
+      {!allowed ? (
+        <Alert variant="warning" role="alert" title="Task creation unavailable">
+          You do not have permission to create tasks in this workspace.
+        </Alert>
+      ) : (
+        <form className="td-task-form" onSubmit={submit}>
+          {requestError && (
+            <Alert variant="error" role="alert">
+              {requestError}
+            </Alert>
+          )}
+          <FormField
+            label="Title"
+            required
+            error={titleError ?? taskFieldError(serverError, 'title')}
+          >
+            {(props) => (
+              <Input
+                {...props}
+                autoFocus
+                disabled={submitting || disabled}
+                maxLength={TASK_TITLE_MAX_LENGTH + 1}
+                value={draft.title}
+                onChange={(event) => updateDraft('title', event.target.value)}
+              />
+            )}
+          </FormField>
+
+          <FormField
+            label="Description"
+            error={taskFieldError(serverError, 'description')}
+          >
+            {(props) => (
+              <textarea
+                {...props}
+                className="td-task-form__control td-task-form__textarea"
+                disabled={submitting || disabled}
+                rows={4}
+                value={draft.description}
+                onChange={(event) =>
+                  updateDraft('description', event.target.value)
+                }
+              />
+            )}
+          </FormField>
+
+          <div className="td-task-form__row">
+            <FormField
+              label="Status"
+              error={taskFieldError(serverError, 'status')}
+            >
+              {(props) => (
+                <select
+                  {...props}
+                  className="td-task-form__control"
+                  disabled={submitting || disabled}
+                  value={draft.status}
+                  onChange={(event) =>
+                    updateDraft('status', event.target.value as TaskStatus)
+                  }
+                >
+                  <option value="todo">To do</option>
+                  <option value="in_progress">In progress</option>
+                  <option value="done">Done</option>
+                </select>
+              )}
+            </FormField>
+            <FormField
+              label="Priority"
+              error={taskFieldError(serverError, 'priority')}
+            >
+              {(props) => (
+                <select
+                  {...props}
+                  className="td-task-form__control"
+                  disabled={submitting || disabled}
+                  value={draft.priority}
+                  onChange={(event) =>
+                    updateDraft('priority', event.target.value as TaskPriority)
+                  }
+                >
+                  <option value="none">No priority</option>
+                  <option value="low">Low</option>
+                  <option value="medium">Medium</option>
+                  <option value="high">High</option>
+                  <option value="urgent">Urgent</option>
+                </select>
+              )}
+            </FormField>
+          </div>
+
+          <div className="td-task-form__row">
+            <FormField
+              label="Start date"
+              error={taskFieldError(serverError, 'startDate')}
+            >
+              {(props) => (
+                <Input
+                  {...props}
+                  type="date"
+                  disabled={submitting || disabled}
+                  value={draft.startDate}
+                  onChange={(event) =>
+                    updateDraft('startDate', event.target.value)
+                  }
+                />
+              )}
+            </FormField>
+            <FormField
+              label="Due date"
+              error={dueDateError ?? taskFieldError(serverError, 'dueDate')}
+            >
+              {(props) => (
+                <Input
+                  {...props}
+                  type="date"
+                  disabled={submitting || disabled}
+                  value={draft.dueDate}
+                  onChange={(event) =>
+                    updateDraft('dueDate', event.target.value)
+                  }
+                />
+              )}
+            </FormField>
+          </div>
+
+          <FormField
+            label="Estimate (minutes)"
+            error={
+              estimateError ?? taskFieldError(serverError, 'estimatedMinutes')
+            }
+          >
+            {(props) => (
+              <Input
+                {...props}
+                type="number"
+                inputMode="numeric"
+                min={1}
+                step={1}
+                disabled={submitting || disabled}
+                value={draft.estimatedMinutes}
+                onChange={(event) =>
+                  updateDraft('estimatedMinutes', event.target.value)
+                }
+              />
+            )}
+          </FormField>
+
+          <div className="td-task-form__actions">
+            <Button type="submit" loading={submitting} disabled={disabled}>
+              Create task
+            </Button>
+            <Button
+              type="button"
+              variant="secondary"
+              disabled={submitting}
+              onClick={close}
+            >
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+    </aside>
+  )
+}

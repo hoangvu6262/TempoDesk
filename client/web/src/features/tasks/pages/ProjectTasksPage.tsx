@@ -9,6 +9,7 @@ import {
   useProjectTaskRoute,
   type TaskListRouteContext,
 } from '../routes/task-route-context'
+import { canManageTasks } from '../task-permissions'
 import './TaskPages.scss'
 
 export function ProjectTasksPage() {
@@ -16,6 +17,9 @@ export function ProjectTasksPage() {
   const { workspace, project } = useProjectTaskRoute()
   const taskPanelMatch = useMatch(
     `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/*`,
+  )
+  const taskCreateMatch = useMatch(
+    `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/new`,
   )
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
@@ -29,7 +33,18 @@ export function ProjectTasksPage() {
     void api
       .listTasks(workspace.id, project.id)
       .then((items) => {
-        if (active) setTasks(items)
+        if (active) {
+          setTasks((current) =>
+            current
+              ? [
+                  ...items,
+                  ...current.filter(
+                    (task) => !items.some((item) => item.id === task.id),
+                  ),
+                ]
+              : items,
+          )
+        }
       })
       .catch(async (reason: unknown) => {
         if (!active) return
@@ -113,7 +128,21 @@ export function ProjectTasksPage() {
       aria-labelledby="tasks-heading"
     >
       <div className="td-task-workspace__list">
-        <h2 id="tasks-heading">Tasks</h2>
+        <div className="td-task-workspace__header">
+          <h2 id="tasks-heading">Tasks</h2>
+          {canManageTasks(workspace.role) && !taskCreateMatch && (
+            <Button
+              disabled={!tasks || !!error}
+              onClick={() =>
+                navigate(
+                  `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`,
+                )
+              }
+            >
+              New task
+            </Button>
+          )}
+        </div>
         {content}
       </div>
       <Outlet
