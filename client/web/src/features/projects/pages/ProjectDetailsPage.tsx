@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { createProjectApi, type Project } from '../../../api/project-api'
+import {
+  createProjectApi,
+  type Project,
+  type ProjectDraft,
+} from '../../../api/project-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { ProjectForm } from '../components/ProjectForm'
+import { projectFieldError, projectRequestError } from '../project-errors'
+import { canManageProjects } from '../project-permissions'
 import type { ProjectRouteState } from './ProjectListPage'
 import './ProjectPages.scss'
 
@@ -26,6 +33,13 @@ export function ProjectDetailsPage() {
   const [error, setError] = useState<string>()
   const [notFound, setNotFound] = useState(false)
   const [loadVersion, setLoadVersion] = useState(0)
+  const [editing, setEditing] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [accessRevoked, setAccessRevoked] = useState(false)
+  const [nameError, setNameError] = useState<string>()
+  const [descriptionError, setDescriptionError] = useState<string>()
+  const [actionError, setActionError] = useState<string>()
+  const [success, setSuccess] = useState(routeState?.success)
 
   useEffect(() => {
     if (!projectId || cachedProject) return
@@ -76,6 +90,71 @@ export function ProjectDetailsPage() {
     setLoadVersion((value) => value + 1)
   }
 
+  function startEdit() {
+    setNameError(undefined)
+    setDescriptionError(undefined)
+    setActionError(undefined)
+    setSuccess(undefined)
+    setEditing(true)
+  }
+
+  function cancelEdit() {
+    setNameError(undefined)
+    setDescriptionError(undefined)
+    setActionError(undefined)
+    setEditing(false)
+  }
+
+  async function saveProject(draft: ProjectDraft) {
+    if (!projectId) return false
+    setSubmitting(true)
+    setNameError(undefined)
+    setDescriptionError(undefined)
+    setActionError(undefined)
+    try {
+      const updatedProject = await api.updateProject(
+        workspace.id,
+        projectId,
+        draft,
+      )
+      setProject(updatedProject)
+      setEditing(false)
+      setSuccess('Project updated.')
+      navigate('.', {
+        replace: true,
+        state: { project: updatedProject } satisfies ProjectRouteState,
+      })
+      return true
+    } catch (reason) {
+      setNameError(projectFieldError(reason, 'name'))
+      setDescriptionError(projectFieldError(reason, 'description'))
+      if (reason instanceof ApiError && reason.status === 403) {
+        setAccessRevoked(true)
+        setActionError('You no longer have permission to edit this project.')
+      } else if (reason instanceof ApiError && reason.status === 404) {
+        const workspaces = await refreshWorkspaces().catch(() => undefined)
+        if (
+          workspaces &&
+          !workspaces.some((item) => item.id === workspace.id)
+        ) {
+          navigate('/app', { replace: true })
+        } else {
+          setNotFound(true)
+        }
+      } else {
+        setActionError(
+          projectRequestError(
+            reason,
+            'Unable to update the project. Please try again.',
+          ),
+        )
+      }
+      return false
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (!projectId || notFound) {
     return (
       <section className="td-project-page__empty">
@@ -110,17 +189,50 @@ export function ProjectDetailsPage() {
       <Link className="td-project-page__back" to="../">
         ← Projects
       </Link>
-      <p className="td-project-page__eyebrow">Project</p>
-      <h1 id="project-heading">{project.name}</h1>
-      <p className="td-project-page__description">
-        {project.description || 'No description'}
-      </p>
-      <p className="td-project-page__meta">
-        Updated{' '}
-        <time dateTime={project.updatedAt}>
-          {projectDate.format(new Date(project.updatedAt))}
-        </time>
-      </p>
+      <header className="td-project-page__header">
+        <div>
+          <p className="td-project-page__eyebrow">Project</p>
+          <h1 id="project-heading">{project.name}</h1>
+        </div>
+        {canManageProjects(workspace.role) && !accessRevoked && !editing && (
+          <Button variant="secondary" onClick={startEdit}>
+            Edit project
+          </Button>
+        )}
+      </header>
+      {success && (
+        <p className="td-project-page__success" role="status">
+          {success}
+        </p>
+      )}
+      {editing ? (
+        <ProjectForm
+          initialValue={{
+            name: project.name,
+            description: project.description ?? '',
+          }}
+          nameError={nameError}
+          descriptionError={descriptionError}
+          requestError={actionError}
+          submitting={submitting}
+          disabled={accessRevoked}
+          submitLabel="Save changes"
+          onSubmit={saveProject}
+          onCancel={cancelEdit}
+        />
+      ) : (
+        <>
+          <p className="td-project-page__description">
+            {project.description || 'No description'}
+          </p>
+          <p className="td-project-page__meta">
+            Updated{' '}
+            <time dateTime={project.updatedAt}>
+              {projectDate.format(new Date(project.updatedAt))}
+            </time>
+          </p>
+        </>
+      )}
     </article>
   )
 }

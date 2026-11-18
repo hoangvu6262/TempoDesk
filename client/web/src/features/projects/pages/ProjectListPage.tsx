@@ -1,10 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { createProjectApi, type Project } from '../../../api/project-api'
+import {
+  createProjectApi,
+  type Project,
+  type ProjectDraft,
+} from '../../../api/project-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { ProjectForm } from '../components/ProjectForm'
+import { projectFieldError, projectRequestError } from '../project-errors'
 import { canManageProjects } from '../project-permissions'
 import './ProjectPages.scss'
 
@@ -24,6 +30,12 @@ export function ProjectListPage() {
   const [projects, setProjects] = useState<Project[]>()
   const [error, setError] = useState<string>()
   const [loadVersion, setLoadVersion] = useState(0)
+  const [creating, setCreating] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [accessRevoked, setAccessRevoked] = useState(false)
+  const [nameError, setNameError] = useState<string>()
+  const [descriptionError, setDescriptionError] = useState<string>()
+  const [actionError, setActionError] = useState<string>()
 
   useEffect(() => {
     let active = true
@@ -56,6 +68,55 @@ export function ProjectListPage() {
     setLoadVersion((value) => value + 1)
   }
 
+  function cancelCreate() {
+    setCreating(false)
+    setNameError(undefined)
+    setDescriptionError(undefined)
+    setActionError(undefined)
+  }
+
+  async function createProject(draft: ProjectDraft) {
+    setSubmitting(true)
+    setNameError(undefined)
+    setDescriptionError(undefined)
+    setActionError(undefined)
+    try {
+      const project = await api.createProject(workspace.id, draft)
+      setProjects((current) =>
+        [...(current ?? []), project].sort((left, right) =>
+          left.name.localeCompare(right.name),
+        ),
+      )
+      navigate(encodeURIComponent(project.id), {
+        state: {
+          project,
+          success: 'Project created.',
+        } satisfies ProjectRouteState,
+      })
+      return true
+    } catch (reason) {
+      setNameError(projectFieldError(reason, 'name'))
+      setDescriptionError(projectFieldError(reason, 'description'))
+      if (reason instanceof ApiError && reason.status === 403) {
+        setAccessRevoked(true)
+        setActionError('You no longer have permission to create projects.')
+      } else if (reason instanceof ApiError && reason.status === 404) {
+        await refreshWorkspaces().catch(() => [])
+        navigate('/app', { replace: true })
+      } else {
+        setActionError(
+          projectRequestError(
+            reason,
+            'Unable to create the project. Please try again.',
+          ),
+        )
+      }
+      return false
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   if (!projects && !error) {
     return (
       <div className="td-project-page__state" role="status">
@@ -83,9 +144,25 @@ export function ProjectListPage() {
           <h1 id="projects-heading">Projects</h1>
           <p>Choose a project to see its work.</p>
         </div>
+        {canManageProjects(workspace.role) && !accessRevoked && !creating && (
+          <Button onClick={() => setCreating(true)}>New project</Button>
+        )}
       </header>
 
-      {projects?.length === 0 ? (
+      {creating && (
+        <ProjectForm
+          nameError={nameError}
+          descriptionError={descriptionError}
+          requestError={actionError}
+          submitting={submitting}
+          disabled={accessRevoked}
+          submitLabel="Create project"
+          onSubmit={createProject}
+          onCancel={cancelCreate}
+        />
+      )}
+
+      {!creating && projects?.length === 0 ? (
         <div className="td-project-page__empty">
           <h2>No projects yet</h2>
           <p>
