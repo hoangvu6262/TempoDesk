@@ -14,6 +14,7 @@ import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPag
 import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
 import { ProjectTasksPage } from '../features/tasks/pages/ProjectTasksPage'
+import { TaskDetailsPanel } from '../features/tasks/components/TaskDetailsPanel'
 import { CreateWorkspacePage } from '../features/workspaces/pages/CreateWorkspacePage'
 import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage'
 import { WorkspaceOverviewPage } from '../features/workspaces/pages/WorkspaceOverviewPage'
@@ -158,6 +159,7 @@ export function AppRoutes() {
               <Route path=":projectId" element={<ProjectDetailsPage />}>
                 <Route element={<ProjectTasksPage />}>
                   <Route index />
+                  <Route path="tasks/:taskId" element={<TaskDetailsPanel />} />
                 </Route>
               </Route>
             </Route>
