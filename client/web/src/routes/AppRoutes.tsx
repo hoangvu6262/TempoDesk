@@ -13,6 +13,7 @@ import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
 import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPage'
 import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
+import { ProjectTasksPage } from '../features/tasks/pages/ProjectTasksPage'
 import { CreateWorkspacePage } from '../features/workspaces/pages/CreateWorkspacePage'
 import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage'
 import { WorkspaceOverviewPage } from '../features/workspaces/pages/WorkspaceOverviewPage'
@@ -154,7 +155,11 @@ export function AppRoutes() {
             <Route path="members" element={<WorkspaceMembersPage />} />
             <Route path="projects">
               <Route index element={<ProjectListPage />} />
-              <Route path=":projectId" element={<ProjectDetailsPage />} />
+              <Route path=":projectId" element={<ProjectDetailsPage />}>
+                <Route element={<ProjectTasksPage />}>
+                  <Route index />
+                </Route>
+              </Route>
             </Route>
           </Route>
           <Route path="account/sessions" element={<SessionManagementPage />} />

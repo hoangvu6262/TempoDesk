@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
 import {
   createProjectApi,
   type Project,
@@ -12,6 +12,7 @@ import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
 import { projectFieldError, projectRequestError } from '../project-errors'
 import { canManageProjects } from '../project-permissions'
+import type { ProjectTaskRouteContext } from '../../tasks/routes/task-route-context'
 import type { ProjectRouteState } from './ProjectListPage'
 import './ProjectPages.scss'
 
@@ -185,7 +186,10 @@ export function ProjectDetailsPage() {
   }
 
   return (
-    <article className="td-project-page" aria-labelledby="project-heading">
+    <article
+      className="td-project-page td-project-page--wide"
+      aria-labelledby="project-heading"
+    >
       <Link className="td-project-page__back" to="../">
         ← Projects
       </Link>
@@ -233,6 +237,9 @@ export function ProjectDetailsPage() {
           </p>
         </>
       )}
+      <Outlet
+        context={{ workspace, project } satisfies ProjectTaskRouteContext}
+      />
     </article>
   )
 }

@@ -1,0 +1,111 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Outlet, useNavigate, useParams } from 'react-router'
+import { createTaskApi, type WorkTask } from '../../../api/task-api'
+import { ApiError, useApiRuntime } from '../../../lib/api'
+import { Alert, Button, Spinner } from '../../../ui'
+import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { TaskList } from '../components/TaskList'
+import {
+  useProjectTaskRoute,
+  type TaskListRouteContext,
+} from '../routes/task-route-context'
+import './TaskPages.scss'
+
+export function ProjectTasksPage() {
+  const navigate = useNavigate()
+  const { taskId } = useParams()
+  const { workspace, project } = useProjectTaskRoute()
+  const { client } = useApiRuntime()
+  const { refreshWorkspaces } = useWorkspaces()
+  const api = useMemo(() => createTaskApi(client), [client])
+  const [tasks, setTasks] = useState<WorkTask[]>()
+  const [error, setError] = useState<string>()
+  const [loadVersion, setLoadVersion] = useState(0)
+
+  useEffect(() => {
+    let active = true
+    void api
+      .listTasks(workspace.id, project.id)
+      .then((items) => {
+        if (active) setTasks(items)
+      })
+      .catch(async (reason: unknown) => {
+        if (!active) return
+        if (reason instanceof ApiError && reason.status === 404) {
+          const workspaces = await refreshWorkspaces().catch(() => undefined)
+          if (
+            active &&
+            workspaces &&
+            !workspaces.some((item) => item.id === workspace.id)
+          ) {
+            navigate('/app', { replace: true })
+          } else if (active) {
+            setError('Tasks are unavailable for this project.')
+          }
+          return
+        }
+        setError(
+          reason instanceof ApiError && reason.status === 403
+            ? 'You do not have permission to view tasks in this project.'
+            : 'Unable to load tasks. Please try again.',
+        )
+      })
+    return () => {
+      active = false
+    }
+  }, [api, loadVersion, navigate, project.id, refreshWorkspaces, workspace.id])
+
+  function retry() {
+    setTasks(undefined)
+    setError(undefined)
+    setLoadVersion((value) => value + 1)
+  }
+
+  let content
+  if (!tasks && !error) {
+    content = (
+      <div className="td-task-workspace__state" role="status">
+        <Spinner /> Loading tasks…
+      </div>
+    )
+  } else if (error) {
+    content = (
+      <Alert variant="error" role="alert" title="Tasks unavailable">
+        <p>{error}</p>
+        <Button size="small" variant="secondary" onClick={retry}>
+          Try again
+        </Button>
+      </Alert>
+    )
+  } else if (tasks?.length === 0) {
+    content = (
+      <div className="td-task-workspace__empty">
+        <h3>No tasks yet</h3>
+        <p>This project does not have any tasks.</p>
+      </div>
+    )
+  } else {
+    content = (
+      <TaskList
+        tasks={tasks ?? []}
+        workspaceId={workspace.id}
+        projectId={project.id}
+      />
+    )
+  }
+
+  return (
+    <section
+      className={`td-task-workspace${taskId ? ' td-task-workspace--panel' : ''}`}
+      aria-labelledby="tasks-heading"
+    >
+      <div className="td-task-workspace__list">
+        <h2 id="tasks-heading">Tasks</h2>
+        {content}
+      </div>
+      <Outlet
+        context={{ workspace, project, tasks } satisfies TaskListRouteContext}
+      />
+    </section>
+  )
+}

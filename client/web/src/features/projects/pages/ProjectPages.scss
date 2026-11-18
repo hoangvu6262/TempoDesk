@@ -1,6 +1,10 @@
 .td-project-page {
   max-width: 56rem;
 
+  &--wide {
+    max-width: 76rem;
+  }
+
   &__header {
     display: flex;
     align-items: flex-start;
