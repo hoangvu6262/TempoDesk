@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, Outlet, useLocation, useNavigate, useParams } from 'react-router'
+import {
+  Link,
+  NavLink,
+  Outlet,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router'
 import {
   createProjectApi,
   type Project,
@@ -15,8 +22,6 @@ import { canManageProjects } from '../project-permissions'
 import type { ProjectTaskRouteContext } from '../../tasks/routes/task-route-context'
 import type { ProjectRouteState } from './ProjectListPage'
 import './ProjectPages.scss'
-
-const projectDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 export function ProjectDetailsPage() {
   const { projectId } = useParams()
@@ -195,7 +200,7 @@ export function ProjectDetailsPage() {
       </Link>
       <header className="td-project-page__header">
         <div>
-          <p className="td-project-page__eyebrow">Project</p>
+          <p className="td-project-page__eyebrow">Project workspace</p>
           <h1 id="project-heading">{project.name}</h1>
         </div>
         {canManageProjects(workspace.role) && !accessRevoked && !editing && (
@@ -226,20 +231,17 @@ export function ProjectDetailsPage() {
         />
       ) : (
         <>
-          <p className="td-project-page__description">
-            {project.description || 'No description'}
-          </p>
-          <p className="td-project-page__meta">
-            Updated{' '}
-            <time dateTime={project.updatedAt}>
-              {projectDate.format(new Date(project.updatedAt))}
-            </time>
-          </p>
+          <nav className="td-project-page__tabs" aria-label="Project">
+            <NavLink to="." end>
+              Overview
+            </NavLink>
+            <NavLink to="tasks">Tasks</NavLink>
+          </nav>
+          <Outlet
+            context={{ workspace, project } satisfies ProjectTaskRouteContext}
+          />
         </>
       )}
-      <Outlet
-        context={{ workspace, project } satisfies ProjectTaskRouteContext}
-      />
     </article>
   )
 }

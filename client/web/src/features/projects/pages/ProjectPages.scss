@@ -1,22 +1,27 @@
 .td-project-page {
-  max-width: 56rem;
+  max-width: 64rem;
 
   &--wide {
-    max-width: none;
+    max-width: 80rem;
   }
 
   &__header {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-4);
   }
 
   &__header h1,
   &__empty h1,
   h1 {
     margin: 0;
+  }
+
+  &__header h1 {
+    font-size: var(--font-size-heading-1);
+    line-height: var(--line-height-tight);
   }
 
   &__header p,
@@ -26,18 +31,18 @@
   }
 
   &__eyebrow {
-    margin: 0 0 var(--space-2);
-    color: var(--color-primary);
+    margin: 0 0 var(--space-1);
+    color: var(--color-text-muted);
     font-size: var(--font-size-caption);
     font-weight: var(--font-weight-semibold);
-    letter-spacing: 0.08em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
   }
 
   &__state,
   &__empty {
     display: flex;
-    min-height: 14rem;
+    min-height: 9rem;
     align-items: center;
     justify-content: center;
     border: 1px solid var(--color-border);
@@ -58,7 +63,8 @@
 
   &__back {
     display: inline-block;
-    margin-bottom: var(--space-4);
+    margin-bottom: var(--space-3);
+    font-size: var(--font-size-label);
   }
 
   &__description {
@@ -78,10 +84,36 @@
     background: var(--color-success-subtle);
     color: var(--color-success);
   }
+
+  &__tabs {
+    display: flex;
+    gap: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+  }
+
+  &__tabs a {
+    margin-bottom: -1px;
+    border-bottom: 2px solid transparent;
+    padding: var(--space-3) var(--space-1);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-label);
+    font-weight: var(--font-weight-medium);
+    text-decoration: none;
+  }
+
+  &__tabs a:hover,
+  &__tabs a.active {
+    color: var(--color-text);
+  }
+
+  &__tabs a.active {
+    border-bottom-color: var(--color-primary);
+  }
 }
 
 .td-project-list {
   display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
   gap: var(--space-4);
   margin: 0;
   padding: 0;
@@ -92,7 +124,7 @@
     gap: var(--space-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-large);
-    padding: var(--space-5);
+    padding: var(--space-4);
     background: var(--color-surface);
     color: var(--color-text);
     text-decoration: none;
@@ -122,11 +154,12 @@
 
 .td-project-form {
   display: grid;
+  max-width: 36rem;
   gap: var(--space-5);
   margin-bottom: var(--space-8);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-large);
-  padding: var(--space-6);
+  padding: var(--space-5);
   background: var(--color-surface);
   box-shadow: var(--shadow-raised);
 
@@ -169,6 +202,45 @@
   }
 }
 
+.td-project-overview {
+  max-width: 48rem;
+  padding-top: var(--space-5);
+
+  h2 {
+    margin: 0 0 var(--space-3);
+    font-size: var(--font-size-heading-2);
+  }
+
+  &__details {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(12rem, 1fr);
+    margin: 0;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+  }
+
+  &__details > div {
+    min-width: 0;
+    padding: var(--space-4);
+  }
+
+  &__details > div + div {
+    border-left: 1px solid var(--color-border);
+  }
+
+  dt {
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-medium);
+  }
+
+  dd {
+    margin: var(--space-2) 0 0;
+    white-space: pre-wrap;
+  }
+}
+
 @media (max-width: 640px) {
   .td-project-page__header {
     align-items: stretch;
@@ -181,6 +253,15 @@
     &__actions {
       align-items: stretch;
       flex-direction: column;
+    }
+  }
+
+  .td-project-overview__details {
+    grid-template-columns: minmax(0, 1fr);
+
+    > div + div {
+      border-top: 1px solid var(--color-border);
+      border-left: 0;
     }
   }
 }

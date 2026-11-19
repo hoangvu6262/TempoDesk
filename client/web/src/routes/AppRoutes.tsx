@@ -12,6 +12,7 @@ import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
 import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPage'
 import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
+import { ProjectOverviewPage } from '../features/projects/pages/ProjectOverviewPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
 import { ProjectTasksPage } from '../features/tasks/pages/ProjectTasksPage'
 import { TaskDetailsPanel } from '../features/tasks/components/TaskDetailsPanel'
@@ -158,10 +159,11 @@ export function AppRoutes() {
             <Route path="projects">
               <Route index element={<ProjectListPage />} />
               <Route path=":projectId" element={<ProjectDetailsPage />}>
-                <Route element={<ProjectTasksPage />}>
+                <Route index element={<ProjectOverviewPage />} />
+                <Route path="tasks" element={<ProjectTasksPage />}>
                   <Route index />
-                  <Route path="tasks/new" element={<TaskCreatePanel />} />
-                  <Route path="tasks/:taskId" element={<TaskDetailsPanel />} />
+                  <Route path="new" element={<TaskCreatePanel />} />
+                  <Route path=":taskId" element={<TaskDetailsPanel />} />
                 </Route>
               </Route>
             </Route>

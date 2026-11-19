@@ -1,8 +1,4 @@
 .td-auth-layout {
-  --font-size-caption: 0.8125rem;
-  --font-size-body: 0.9375rem;
-  --font-size-label: 0.875rem;
-
   display: grid;
   min-height: 100vh;
   min-height: 100dvh;
@@ -40,7 +36,7 @@
   &__header,
   &__content,
   &__footer {
-    padding: var(--space-6);
+    padding: var(--space-5);
   }
   &__header {
     display: grid;

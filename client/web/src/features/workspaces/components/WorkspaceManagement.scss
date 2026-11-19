@@ -1,5 +1,6 @@
 .td-workspace-management {
   display: grid;
+  max-width: 72rem;
   gap: var(--space-6);
 
   &__header h1,
@@ -43,7 +44,7 @@
     gap: var(--space-3);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-large);
-    padding: var(--space-5);
+    padding: var(--space-4);
     background: var(--color-surface);
   }
 
@@ -111,7 +112,7 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-5);
-    padding: var(--space-5);
+    padding: var(--space-4);
   }
 
   &__list > li + li {
@@ -146,7 +147,7 @@
     margin: 0;
     border: 1px dashed var(--color-border-strong);
     border-radius: var(--radius-large);
-    padding: var(--space-6);
+    padding: var(--space-4);
     text-align: center;
     text-transform: none;
   }

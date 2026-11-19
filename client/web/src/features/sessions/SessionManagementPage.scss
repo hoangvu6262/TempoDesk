@@ -1,4 +1,6 @@
 .td-sessions {
+  max-width: 72rem;
+
   &__header {
     display: flex;
     align-items: flex-start;
@@ -90,7 +92,7 @@
   }
 
   &__item {
-    padding: var(--space-6);
+    padding: var(--space-4);
   }
 
   &__item + &__item {
@@ -162,7 +164,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     gap: var(--space-5);
-    margin: var(--space-6) 0 0;
+    margin: var(--space-4) 0 0;
   }
 
   &__metadata dt {

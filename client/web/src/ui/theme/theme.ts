@@ -20,7 +20,7 @@ export function readThemePreference(
   const value = storage.getItem(THEME_STORAGE_KEY)
   return value === 'light' || value === 'dark' || value === 'system'
     ? value
-    : 'system'
+    : 'light'
 }
 
 export function applyInitialTheme() {

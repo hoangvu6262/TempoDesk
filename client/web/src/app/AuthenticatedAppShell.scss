@@ -1,27 +1,87 @@
 .td-workspace-shell {
   display: grid;
   min-height: 100vh;
-  grid-template-columns: 17rem minmax(0, 1fr);
+  grid-template-areas:
+    'header header'
+    'sidebar body';
+  grid-template-columns: 15rem minmax(0, 1fr);
+  grid-template-rows: 3rem minmax(0, 1fr);
+
+  &__header {
+    z-index: 1;
+    display: flex;
+    grid-area: header;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-4);
+    border-bottom: 1px solid var(--color-border);
+    padding: 0 var(--space-4);
+    background: var(--color-surface);
+  }
+
+  &__header .td-brand {
+    font-size: var(--font-size-heading-3);
+  }
+
+  &__header .td-brand__mark {
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: var(--radius-medium);
+    font-size: var(--font-size-caption);
+  }
+
+  &__header-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  &__header-actions > span {
+    display: inline-flex;
+  }
+
+  &__header-link,
+  &__avatar {
+    display: inline-grid;
+    width: var(--control-height-small);
+    height: var(--control-height-small);
+    place-items: center;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  &__header-link {
+    border-radius: var(--radius-medium);
+  }
+
+  &__header-link:hover,
+  &__header-link.active {
+    background: var(--color-surface-subtle);
+    color: var(--color-text);
+  }
+
+  &__header-link svg {
+    width: var(--icon-size-medium);
+    height: var(--icon-size-medium);
+  }
+
+  &__avatar {
+    border-radius: 50%;
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+  }
 
   &__sidebar {
     display: flex;
     min-width: 0;
+    grid-area: sidebar;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: var(--space-5);
     border-right: 1px solid var(--color-border);
-    padding: var(--space-6);
+    padding: var(--space-4);
     background: var(--color-surface);
-  }
-
-  &__sidebar .td-brand {
-    font-size: var(--font-size-heading-3);
-  }
-
-  &__sidebar .td-brand__mark {
-    width: var(--control-height-small);
-    height: var(--control-height-small);
-    border-radius: var(--radius-medium);
-    font-size: var(--font-size-label);
   }
 
   &__nav {
@@ -34,7 +94,7 @@
   }
 
   &__nav-label {
-    margin-bottom: var(--space-2);
+    margin: var(--space-2) var(--space-2) var(--space-1);
     color: var(--color-text-muted);
     font-size: var(--font-size-caption);
     font-weight: var(--font-weight-semibold);
@@ -42,6 +102,9 @@
   }
 
   &__nav a {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
     border-radius: var(--radius-medium);
     padding: var(--space-2) var(--space-3);
     color: var(--color-text-muted);
@@ -50,6 +113,12 @@
     transition:
       color var(--motion-fast),
       background var(--motion-fast);
+  }
+
+  &__nav a svg {
+    width: var(--icon-size-small);
+    height: var(--icon-size-small);
+    flex: 0 0 auto;
   }
 
   &__nav a:hover {
@@ -63,59 +132,42 @@
     font-weight: var(--font-weight-semibold);
   }
 
-  &__nav a:focus-visible {
+  &__nav a:focus-visible,
+  &__header-link:focus-visible,
+  &__avatar:focus-visible {
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
 
   &__body {
     min-width: 0;
-  }
-
-  &__header {
-    display: flex;
-    min-height: 4.5rem;
-    align-items: center;
-    border-bottom: 1px solid var(--color-border);
-    padding: var(--space-4) 0;
-    background: var(--color-surface);
-  }
-
-  &__header > div {
-    display: grid;
-    width: min(100%, 88rem);
-    margin: 0 auto;
-    padding: 0 var(--space-6);
-    gap: var(--space-1);
-  }
-
-  &__header strong {
-    font-size: var(--font-size-label);
-    font-weight: var(--font-weight-semibold);
-  }
-
-  &__header span {
-    color: var(--color-text-muted);
-    font-size: var(--font-size-caption);
-    text-transform: capitalize;
+    grid-area: body;
   }
 
   &__main {
-    width: min(100%, 88rem);
-    margin: 0 auto;
-    padding: var(--space-8) var(--space-6);
+    width: 100%;
+    padding: var(--space-6);
   }
 }
 
 @media (max-width: 720px) {
   .td-workspace-shell {
-    display: block;
+    grid-template-areas:
+      'header'
+      'sidebar'
+      'body';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: 3rem auto minmax(0, 1fr);
+
+    &__header {
+      padding: 0 var(--space-3);
+    }
 
     &__sidebar {
-      gap: var(--space-5);
+      gap: var(--space-4);
       border-right: 0;
       border-bottom: 1px solid var(--color-border);
-      padding: var(--space-5);
+      padding: var(--space-4);
     }
 
     &__nav {
@@ -130,12 +182,8 @@
       grid-column: 1 / -1;
     }
 
-    &__header > div {
-      padding: 0 var(--space-5);
-    }
-
     &__main {
-      padding: var(--space-6) var(--space-5);
+      padding: var(--space-5);
     }
   }
 }

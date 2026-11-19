@@ -1,7 +1,7 @@
 .td-task-workspace {
   display: grid;
   gap: var(--space-6);
-  margin-top: var(--space-6);
+  margin-top: var(--space-5);
 
   &--panel {
     grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
@@ -21,12 +21,13 @@
 
   &__header h2 {
     margin: 0;
+    font-size: var(--font-size-heading-2);
   }
 
   &__state,
   &__empty {
     display: flex;
-    min-height: 12rem;
+    min-height: 9rem;
     align-items: center;
     justify-content: center;
     border: 1px solid var(--color-border);

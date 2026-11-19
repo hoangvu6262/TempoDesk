@@ -15,8 +15,8 @@ import './TaskPages.scss'
 export function ProjectTasksPage() {
   const navigate = useNavigate()
   const { workspace, project } = useProjectTaskRoute()
-  const taskPanelMatch = useMatch(
-    `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/*`,
+  const taskDetailsMatch = useMatch(
+    `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/:taskId`,
   )
   const taskCreateMatch = useMatch(
     `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/new`,
@@ -124,7 +124,7 @@ export function ProjectTasksPage() {
 
   return (
     <section
-      className={`td-task-workspace${taskPanelMatch && !taskCreateMatch ? ' td-task-workspace--panel' : ''}`}
+      className={`td-task-workspace${taskDetailsMatch && !taskCreateMatch ? ' td-task-workspace--panel' : ''}`}
       aria-labelledby="tasks-heading"
     >
       <div className="td-task-workspace__list">
