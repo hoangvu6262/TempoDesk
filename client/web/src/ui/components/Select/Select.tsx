@@ -65,7 +65,9 @@ export function Select({
                   <BaseSelect.ItemIndicator className="td-select__indicator">
                     <IconCheck />
                   </BaseSelect.ItemIndicator>
-                  <BaseSelect.ItemText>{option.label}</BaseSelect.ItemText>
+                  <BaseSelect.ItemText className="td-select__item-content">
+                    {option.label}
+                  </BaseSelect.ItemText>
                 </BaseSelect.Item>
               ))}
             </BaseSelect.List>

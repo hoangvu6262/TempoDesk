@@ -24,8 +24,9 @@
 
   &__trigger:focus-visible,
   &__search-group:focus-within {
-    outline: 3px solid var(--color-focus);
-    outline-offset: 2px;
+    border-color: var(--color-focus);
+    outline: 2px solid var(--color-focus);
+    outline-offset: 1px;
   }
 
   &__trigger:disabled,
@@ -108,6 +109,7 @@
 
   &__indicator {
     display: inline-grid;
+    grid-column: 1;
     place-items: center;
   }
 
@@ -118,6 +120,7 @@
 
   &__item-content {
     display: grid;
+    grid-column: 2;
     min-width: 0;
     gap: 0.125rem;
   }
