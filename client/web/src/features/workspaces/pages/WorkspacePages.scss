@@ -1,5 +1,7 @@
 .td-workspace-page {
+  width: 100%;
   max-width: 36rem;
+  margin-inline: auto;
 
   &__eyebrow {
     margin: 0 0 var(--space-2);

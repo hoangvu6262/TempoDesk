@@ -70,6 +70,27 @@ export function ProjectListPage() {
     }
   }, [api, loadVersion, navigate, refreshWorkspaces, workspace.id])
 
+  useEffect(() => {
+    if (!creating) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || submitting) return
+      setCreating(false)
+      setNameError(undefined)
+      setDescriptionError(undefined)
+      setActionError(undefined)
+    }
+
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [creating, submitting])
+
   function retry() {
     setProjects(undefined)
     setError(undefined)
@@ -152,25 +173,52 @@ export function ProjectListPage() {
           <h1 id="projects-heading">Projects</h1>
           <p>Choose a project to see its work.</p>
         </div>
-        {canManageProjects(workspace.role) && !accessRevoked && !creating && (
+        {canManageProjects(workspace.role) && !accessRevoked && (
           <Button onClick={() => setCreating(true)}>New project</Button>
         )}
       </header>
 
       {creating && (
-        <ProjectForm
-          nameError={nameError}
-          descriptionError={descriptionError}
-          requestError={actionError}
-          submitting={submitting}
-          disabled={accessRevoked}
-          submitLabel="Create project"
-          onSubmit={createProject}
-          onCancel={cancelCreate}
-        />
+        <div
+          className="td-project-modal"
+          onClick={(event) => {
+            if (event.target === event.currentTarget && !submitting) {
+              cancelCreate()
+            }
+          }}
+        >
+          <section
+            className="td-project-modal__dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="project-create-heading"
+          >
+            <header className="td-project-modal__header">
+              <h2 id="project-create-heading">New project</h2>
+              <Button
+                size="small"
+                variant="ghost"
+                disabled={submitting}
+                onClick={cancelCreate}
+              >
+                Close
+              </Button>
+            </header>
+            <ProjectForm
+              nameError={nameError}
+              descriptionError={descriptionError}
+              requestError={actionError}
+              submitting={submitting}
+              disabled={accessRevoked}
+              submitLabel="Create project"
+              onSubmit={createProject}
+              onCancel={cancelCreate}
+            />
+          </section>
+        </div>
       )}
 
-      {!creating && projects?.length === 0 ? (
+      {projects?.length === 0 ? (
         <div className="td-project-page__empty">
           <h2>No projects yet</h2>
           <p>

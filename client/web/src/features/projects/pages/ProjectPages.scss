@@ -1,9 +1,5 @@
 .td-project-page {
-  max-width: 64rem;
-
-  &--wide {
-    max-width: 80rem;
-  }
+  width: 100%;
 
   &__header {
     display: flex;
@@ -113,15 +109,16 @@
 
 .td-project-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
 
   a {
     display: grid;
-    gap: var(--space-2);
+    grid-template-columns: minmax(12rem, 0.75fr) minmax(0, 1.5fr) auto;
+    align-items: center;
+    gap: var(--space-5);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-large);
     padding: var(--space-4);
@@ -144,11 +141,59 @@
     color: var(--color-text-muted);
   }
 
+  small {
+    text-align: right;
+    white-space: nowrap;
+  }
+
   span {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
+  }
+}
+
+.td-project-modal {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: var(--space-6);
+  background: rgb(15 23 42 / 45%);
+
+  &__dialog {
+    width: min(36rem, 100%);
+    max-height: calc(100vh - var(--space-10));
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+  }
+
+  &__header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-4);
+    margin-bottom: var(--space-5);
+  }
+
+  &__header h2 {
+    margin: 0;
+    font-size: var(--font-size-heading-3);
+  }
+
+  .td-project-form {
+    max-width: none;
+    margin: 0;
+    border: 0;
+    padding: 0;
+    box-shadow: none;
   }
 }
 
@@ -203,7 +248,6 @@
 }
 
 .td-project-overview {
-  max-width: 48rem;
   padding-top: var(--space-5);
 
   h2 {
@@ -253,6 +297,23 @@
     &__actions {
       align-items: stretch;
       flex-direction: column;
+    }
+  }
+
+  .td-project-list a {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+
+    small {
+      text-align: left;
+    }
+  }
+
+  .td-project-modal {
+    padding: var(--space-3);
+
+    &__dialog {
+      max-height: calc(100vh - var(--space-6));
     }
   }
 
