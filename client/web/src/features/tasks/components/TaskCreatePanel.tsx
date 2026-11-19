@@ -63,15 +63,16 @@ export function TaskCreatePanel() {
   const [dueDateError, setDueDateError] = useState<string>()
   const [estimateError, setEstimateError] = useState<string>()
   const projectPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}`
+  const tasksPath = `${projectPath}/tasks`
   const allowed = canManageTasks(workspace.role)
 
   useEffect(() => {
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !submitting) navigate(projectPath)
+      if (event.key === 'Escape' && !submitting) navigate(tasksPath)
     }
     window.addEventListener('keydown', closeOnEscape)
     return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [navigate, projectPath, submitting])
+  }, [navigate, submitting, tasksPath])
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow
@@ -82,7 +83,7 @@ export function TaskCreatePanel() {
   }, [])
 
   function close() {
-    navigate(projectPath)
+    navigate(tasksPath)
   }
 
   function updateDraft<K extends keyof FormDraft>(key: K, value: FormDraft[K]) {
@@ -145,7 +146,7 @@ export function TaskCreatePanel() {
         )
         return
       }
-      navigate(`${projectPath}/tasks/${encodeURIComponent(task.id)}`, {
+      navigate(`${tasksPath}/${encodeURIComponent(task.id)}`, {
         replace: true,
         state: { success: 'Task created.' },
       })

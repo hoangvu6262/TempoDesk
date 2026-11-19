@@ -1,3 +1,11 @@
+import {
+  IconCalendar,
+  IconCircle,
+  IconCircleCheck,
+  IconFlag,
+  IconProgress,
+  IconUser,
+} from '@tabler/icons-react'
 import { NavLink } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
 import {
@@ -28,6 +36,12 @@ function TaskItem({
   nested = false,
 }: TaskItemProps) {
   const taskPath = `/app/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`
+  const StatusIcon =
+    task.status === 'done'
+      ? IconCircleCheck
+      : task.status === 'in_progress'
+        ? IconProgress
+        : IconCircle
 
   return (
     <li className={nested ? 'td-task-list__subtask' : undefined}>
@@ -37,12 +51,24 @@ function TaskItem({
         }
         to={taskPath}
       >
-        <strong>{task.title}</strong>
+        <span className="td-task-list__title">
+          <StatusIcon aria-hidden="true" />
+          <strong>{task.title}</strong>
+        </span>
         <span className="td-task-list__metadata">
           <span>{taskStatusLabel(task.status)}</span>
-          <span>{taskPriorityLabel(task.priority)}</span>
-          {task.dueDate && <span>Due {formatTaskDate(task.dueDate)}</span>}
           <span>
+            <IconFlag aria-hidden="true" />
+            {taskPriorityLabel(task.priority)}
+          </span>
+          {task.dueDate && (
+            <span>
+              <IconCalendar aria-hidden="true" />
+              {formatTaskDate(task.dueDate)}
+            </span>
+          )}
+          <span>
+            <IconUser aria-hidden="true" />
             {task.assignees.length}{' '}
             {task.assignees.length === 1 ? 'assignee' : 'assignees'}
           </span>
