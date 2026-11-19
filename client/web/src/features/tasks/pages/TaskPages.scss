@@ -1,7 +1,7 @@
 .td-task-workspace {
   display: grid;
   gap: var(--space-6);
-  margin-top: var(--space-10);
+  margin-top: var(--space-6);
 
   &--panel {
     grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);

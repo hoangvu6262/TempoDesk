@@ -2,7 +2,7 @@
   max-width: 56rem;
 
   &--wide {
-    max-width: 76rem;
+    max-width: none;
   }
 
   &__header {
@@ -10,7 +10,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--space-5);
-    margin-bottom: var(--space-8);
+    margin-bottom: var(--space-6);
   }
 
   &__header h1,
@@ -58,7 +58,7 @@
 
   &__back {
     display: inline-block;
-    margin-bottom: var(--space-6);
+    margin-bottom: var(--space-4);
   }
 
   &__description {
