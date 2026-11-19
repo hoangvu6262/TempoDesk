@@ -106,6 +106,28 @@
   }
 }
 
+.td-task-modal {
+  position: fixed;
+  z-index: 10;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  overflow-y: auto;
+  padding: var(--space-6);
+  background: rgb(15 23 42 / 45%);
+
+  &__dialog {
+    width: min(36rem, 100%);
+    max-height: calc(100vh - var(--space-10));
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    padding: var(--space-5);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+  }
+}
+
 .td-task-panel {
   position: sticky;
   top: var(--space-6);
@@ -265,6 +287,14 @@
   .td-task-panel {
     position: static;
     max-height: none;
+  }
+
+  .td-task-modal {
+    padding: var(--space-3);
+
+    &__dialog {
+      max-height: calc(100vh - var(--space-6));
+    }
   }
 
   .td-task-form__row {

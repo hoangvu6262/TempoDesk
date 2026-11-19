@@ -124,7 +124,7 @@ export function ProjectTasksPage() {
 
   return (
     <section
-      className={`td-task-workspace${taskPanelMatch ? ' td-task-workspace--panel' : ''}`}
+      className={`td-task-workspace${taskPanelMatch && !taskCreateMatch ? ' td-task-workspace--panel' : ''}`}
       aria-labelledby="tasks-heading"
     >
       <div className="td-task-workspace__list">
