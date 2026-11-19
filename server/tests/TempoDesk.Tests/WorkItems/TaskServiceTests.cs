@@ -41,6 +41,27 @@ public sealed class TaskServiceTests(
     }
 
     [Fact]
+    public async Task CreateTaskUsesMatchingApplicationTimestamps()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var projectId = await SeedProjectAsync(
+            scenario.TeamWorkspaceId, "Delivery");
+        var future = DateTimeOffset.UtcNow.AddMinutes(1);
+        await using var context = database.CreateContext();
+        var service = Service(context, future);
+
+        var result = await service.CreateAsync(
+            scenario.MemberUserId,
+            scenario.TeamWorkspaceId,
+            projectId,
+            Mutation("Timestamped task"));
+
+        Assert.Equal(WorkItemResultStatus.Success, result.Status);
+        Assert.Equal(future, result.Value!.CreatedAt);
+        Assert.Equal(future, result.Value.UpdatedAt);
+    }
+
+    [Fact]
     public async Task ViewerCannotCreateOrUpdateTask()
     {
         var scenario = await WorkItemScenario.CreateAsync(database, Now);
@@ -360,11 +381,13 @@ public sealed class TaskServiceTests(
         default,
         default);
 
-    private static TaskService Service(TempoDeskIdentityDbContext context) =>
+    private static TaskService Service(
+        TempoDeskIdentityDbContext context,
+        DateTimeOffset? now = null) =>
         new(
             context,
             new WorkspaceAuthorizationService(context),
-            new FixedTimeProvider(Now));
+            new FixedTimeProvider(now ?? Now));
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
     {
