@@ -5,11 +5,14 @@ import {
   IconFolder,
   IconHelpCircle,
   IconLayoutDashboard,
+  IconMenu2,
   IconMoon,
   IconSettings,
   IconSun,
   IconUsers,
+  IconX,
 } from '@tabler/icons-react'
+import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router'
 import { WorkspaceSwitcher } from '../features/workspaces/components/WorkspaceSwitcher'
 import { useWorkspaces } from '../features/workspaces/state/WorkspaceContext'
@@ -18,6 +21,7 @@ import './AuthenticatedAppShell.scss'
 
 export function AuthenticatedAppShell() {
   const navigate = useNavigate()
+  const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const { resolvedTheme, setPreference } = useTheme()
   const workspaceMatch = useMatch('/app/workspaces/:workspaceId/*')
   const { state, lastSelectedWorkspaceId, refreshWorkspaces, selectWorkspace } =
@@ -36,7 +40,29 @@ export function AuthenticatedAppShell() {
 
   function handleWorkspaceSelect(workspaceId: string) {
     selectWorkspace(workspaceId)
+    setMobileNavOpen(false)
     navigate(`/app/workspaces/${encodeURIComponent(workspaceId)}`)
+  }
+
+  useEffect(() => {
+    if (!mobileNavOpen) return
+
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+
+    function closeOnEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileNavOpen(false)
+    }
+
+    window.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [mobileNavOpen])
+
+  function closeMobileNav() {
+    setMobileNavOpen(false)
   }
 
   return (
@@ -45,12 +71,29 @@ export function AuthenticatedAppShell() {
         Skip to content
       </a>
       <header className="td-workspace-shell__header">
-        <Link className="td-brand" to="/app" aria-label="TempoDesk app home">
-          <span className="td-brand__mark" aria-hidden="true">
-            T
-          </span>
-          TempoDesk
-        </Link>
+        <div className="td-workspace-shell__header-start">
+          <IconButton
+            className="td-workspace-shell__menu-button"
+            size="small"
+            aria-label={mobileNavOpen ? 'Close navigation' : 'Open navigation'}
+            aria-controls="workspace-sidebar"
+            aria-expanded={mobileNavOpen}
+            onClick={() => setMobileNavOpen((open) => !open)}
+          >
+            {mobileNavOpen ? <IconX /> : <IconMenu2 />}
+          </IconButton>
+          <Link
+            className="td-brand"
+            to="/app"
+            aria-label="TempoDesk app home"
+            onClick={closeMobileNav}
+          >
+            <span className="td-brand__mark" aria-hidden="true">
+              T
+            </span>
+            TempoDesk
+          </Link>
+        </div>
 
         <div className="td-workspace-shell__header-actions">
           <IconButton
@@ -86,6 +129,7 @@ export function AuthenticatedAppShell() {
             to="/app/account/sessions"
             aria-label="Settings"
             title="Settings"
+            onClick={closeMobileNav}
           >
             <IconSettings />
           </NavLink>
@@ -94,13 +138,26 @@ export function AuthenticatedAppShell() {
             to="/app/account/sessions"
             aria-label="Account"
             title="Account"
+            onClick={closeMobileNav}
           >
             A
           </NavLink>
         </div>
       </header>
 
-      <aside className="td-workspace-shell__sidebar">
+      {mobileNavOpen && (
+        <button
+          className="td-workspace-shell__backdrop"
+          type="button"
+          aria-label="Close navigation"
+          onClick={closeMobileNav}
+        />
+      )}
+
+      <aside
+        id="workspace-sidebar"
+        className={`td-workspace-shell__sidebar${mobileNavOpen ? ' td-workspace-shell__sidebar--open' : ''}`}
+      >
         <WorkspaceSwitcher
           workspaces={state.workspaces}
           selectedWorkspaceId={selectedWorkspaceId}
@@ -116,25 +173,28 @@ export function AuthenticatedAppShell() {
               <NavLink
                 to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}`}
                 end
+                onClick={closeMobileNav}
               >
                 <IconLayoutDashboard />
                 <span>Overview</span>
               </NavLink>
               <NavLink
                 to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}/projects`}
+                onClick={closeMobileNav}
               >
                 <IconFolder />
                 <span>Projects</span>
               </NavLink>
               <NavLink
                 to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}/members`}
+                onClick={closeMobileNav}
               >
                 <IconUsers />
                 <span>Members</span>
               </NavLink>
             </>
           )}
-          <NavLink to="/app/workspaces/new">
+          <NavLink to="/app/workspaces/new" onClick={closeMobileNav}>
             <IconBuildingPlus />
             <span>Create Team Workspace</span>
           </NavLink>
@@ -145,7 +205,7 @@ export function AuthenticatedAppShell() {
           aria-label="Account"
         >
           <span className="td-workspace-shell__nav-label">Account</span>
-          <NavLink to="/app/account/sessions">
+          <NavLink to="/app/account/sessions" onClick={closeMobileNav}>
             <IconDevices />
             <span>Device sessions</span>
           </NavLink>

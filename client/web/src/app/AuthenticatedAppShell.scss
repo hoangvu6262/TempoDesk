@@ -1,22 +1,31 @@
 .td-workspace-shell {
-  display: grid;
   min-height: 100vh;
-  grid-template-areas:
-    'header header'
-    'sidebar body';
-  grid-template-columns: 15rem minmax(0, 1fr);
-  grid-template-rows: 3rem minmax(0, 1fr);
 
   &__header {
-    z-index: 1;
+    position: fixed;
+    z-index: 30;
+    top: 0;
+    right: 0;
+    left: 0;
     display: flex;
-    grid-area: header;
+    height: 3rem;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-4);
     border-bottom: 1px solid var(--color-border);
     padding: 0 var(--space-4);
     background: var(--color-surface);
+  }
+
+  &__header-start {
+    display: flex;
+    min-width: 0;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__menu-button {
+    display: none;
   }
 
   &__header .td-brand {
@@ -74,11 +83,17 @@
   }
 
   &__sidebar {
+    position: fixed;
+    z-index: 20;
+    top: 3rem;
+    bottom: 0;
+    left: 0;
     display: flex;
+    width: 15rem;
     min-width: 0;
-    grid-area: sidebar;
     flex-direction: column;
     gap: var(--space-5);
+    overflow-y: auto;
     border-right: 1px solid var(--color-border);
     padding: var(--space-4);
     background: var(--color-surface);
@@ -141,7 +156,9 @@
 
   &__body {
     min-width: 0;
-    grid-area: body;
+    min-height: 100vh;
+    margin-left: 15rem;
+    padding-top: 3rem;
   }
 
   &__main {
@@ -152,26 +169,44 @@
 
 @media (max-width: 720px) {
   .td-workspace-shell {
-    grid-template-areas:
-      'header'
-      'sidebar'
-      'body';
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: 3rem auto minmax(0, 1fr);
-
     &__header {
       padding: 0 var(--space-3);
     }
 
+    &__menu-button {
+      display: inline-grid;
+    }
+
     &__sidebar {
+      width: min(18rem, calc(100vw - 3rem));
       gap: var(--space-4);
-      border-right: 0;
-      border-bottom: 1px solid var(--color-border);
+      border-right: 1px solid var(--color-border);
       padding: var(--space-4);
+      transform: translateX(-100%);
+      visibility: hidden;
+      transition:
+        transform var(--motion-normal),
+        visibility 0s var(--motion-normal);
+    }
+
+    &__sidebar--open {
+      transform: translateX(0);
+      visibility: visible;
+      transition-delay: 0s;
+    }
+
+    &__backdrop {
+      position: fixed;
+      z-index: 10;
+      inset: 3rem 0 0;
+      border: 0;
+      padding: 0;
+      background: rgb(15 23 42 / 45%);
+      cursor: default;
     }
 
     &__nav {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
+      grid-template-columns: minmax(0, 1fr);
     }
 
     &__nav--account {
@@ -184,6 +219,10 @@
 
     &__main {
       padding: var(--space-5);
+    }
+
+    &__body {
+      margin-left: 0;
     }
   }
 }

@@ -6,7 +6,7 @@ import {
   type TaskStatus,
 } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, FormField, Input } from '../../../ui'
+import { Alert, Button, FormField, Input, Select } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { useTaskListRoute } from '../routes/task-route-context'
 import { taskFieldError } from '../task-errors'
@@ -33,6 +33,20 @@ const initialDraft: FormDraft = {
   dueDate: '',
   estimatedMinutes: '',
 }
+
+const STATUS_OPTIONS = [
+  { value: 'todo', label: 'To do' },
+  { value: 'in_progress', label: 'In progress' },
+  { value: 'done', label: 'Done' },
+]
+
+const PRIORITY_OPTIONS = [
+  { value: 'none', label: 'No priority' },
+  { value: 'low', label: 'Low' },
+  { value: 'medium', label: 'Medium' },
+  { value: 'high', label: 'High' },
+  { value: 'urgent', label: 'Urgent' },
+]
 
 export function TaskCreatePanel() {
   const navigate = useNavigate()
@@ -235,19 +249,15 @@ export function TaskCreatePanel() {
                 error={taskFieldError(serverError, 'status')}
               >
                 {(props) => (
-                  <select
+                  <Select
                     {...props}
-                    className="td-task-form__control"
+                    options={STATUS_OPTIONS}
                     disabled={submitting || disabled}
                     value={draft.status}
-                    onChange={(event) =>
-                      updateDraft('status', event.target.value as TaskStatus)
+                    onValueChange={(value) =>
+                      updateDraft('status', value as TaskStatus)
                     }
-                  >
-                    <option value="todo">To do</option>
-                    <option value="in_progress">In progress</option>
-                    <option value="done">Done</option>
-                  </select>
+                  />
                 )}
               </FormField>
               <FormField
@@ -255,24 +265,15 @@ export function TaskCreatePanel() {
                 error={taskFieldError(serverError, 'priority')}
               >
                 {(props) => (
-                  <select
+                  <Select
                     {...props}
-                    className="td-task-form__control"
+                    options={PRIORITY_OPTIONS}
                     disabled={submitting || disabled}
                     value={draft.priority}
-                    onChange={(event) =>
-                      updateDraft(
-                        'priority',
-                        event.target.value as TaskPriority,
-                      )
+                    onValueChange={(value) =>
+                      updateDraft('priority', value as TaskPriority)
                     }
-                  >
-                    <option value="none">No priority</option>
-                    <option value="low">Low</option>
-                    <option value="medium">Medium</option>
-                    <option value="high">High</option>
-                    <option value="urgent">Urgent</option>
-                  </select>
+                  />
                 )}
               </FormField>
             </div>

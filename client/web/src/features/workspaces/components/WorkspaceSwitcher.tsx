@@ -1,5 +1,5 @@
 import type { Workspace } from '../../../api/workspace-api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, SearchSelect, Spinner } from '../../../ui'
 import './WorkspaceSwitcher.scss'
 
 export type WorkspaceSwitcherProps = {
@@ -21,12 +21,11 @@ export function WorkspaceSwitcher({
   onSelect,
   onRetry,
 }: WorkspaceSwitcherProps) {
-  const personalWorkspaces = workspaces.filter(
-    (workspace) => workspace.type === 'personal',
-  )
-  const teamWorkspaces = workspaces.filter(
-    (workspace) => workspace.type === 'team',
-  )
+  const options = workspaces.map((workspace) => ({
+    value: workspace.id,
+    label: workspace.name,
+    group: workspace.type === 'personal' ? 'Personal' : 'Team workspace',
+  }))
 
   return (
     <div className="td-workspace-switcher">
@@ -37,32 +36,14 @@ export function WorkspaceSwitcher({
         Workspace
       </label>
       <div className="td-workspace-switcher__control">
-        <select
+        <SearchSelect
           id="workspace-switcher"
+          options={options}
           value={selectedWorkspaceId}
+          placeholder="Search workspaces"
           disabled={disabled || loading || workspaces.length === 0}
-          onChange={(event) => onSelect(event.target.value)}
-        >
-          {!selectedWorkspaceId && <option value="">Choose a workspace</option>}
-          {personalWorkspaces.length > 0 && (
-            <optgroup label="Personal">
-              {personalWorkspaces.map((workspace) => (
-                <option key={workspace.id} value={workspace.id}>
-                  {workspace.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {teamWorkspaces.length > 0 && (
-            <optgroup label="Team Workspaces">
-              {teamWorkspaces.map((workspace) => (
-                <option key={workspace.id} value={workspace.id}>
-                  {workspace.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+          onValueChange={onSelect}
+        />
         {loading && <Spinner size="small" label="Loading workspaces" />}
       </div>
       {error && (

@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import type { ManageableWorkspaceRole } from '../../../api/workspace-api'
-import { Button, FormField, Input } from '../../../ui'
+import { Button, FormField, Input, Select } from '../../../ui'
 import './WorkspaceManagement.scss'
 
 const ROLE_LABELS = {
@@ -53,19 +53,17 @@ export function InviteMemberForm({
       </FormField>
       <label className="td-workspace-management__role-field">
         <span>Role</span>
-        <select
+        <Select
+          options={allowedRoles.map((allowedRole) => ({
+            value: allowedRole,
+            label: ROLE_LABELS[allowedRole],
+          }))}
           disabled={loading}
           value={role}
-          onChange={(event) =>
-            setSelectedRole(event.target.value as ManageableWorkspaceRole)
+          onValueChange={(value) =>
+            setSelectedRole(value as ManageableWorkspaceRole)
           }
-        >
-          {allowedRoles.map((allowedRole) => (
-            <option key={allowedRole} value={allowedRole}>
-              {ROLE_LABELS[allowedRole]}
-            </option>
-          ))}
-        </select>
+        />
       </label>
       <Button type="submit" loading={loading}>
         Send invitation
