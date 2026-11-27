@@ -40,6 +40,11 @@ export type TaskDraft = {
 export type TaskApi = {
   listTasks(workspaceId: string, projectId: string): Promise<WorkTask[]>
   getTask(workspaceId: string, taskId: string): Promise<WorkTask>
+  moveTask(
+    task: WorkTask,
+    status: TaskStatus,
+    beforeTaskId: string | null,
+  ): Promise<void>
   createTask(
     workspaceId: string,
     projectId: string,
@@ -63,6 +68,13 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
           `/api/workspaces/${pathId(workspaceId)}/tasks/${pathId(taskId)}`,
         )
       ).data,
+    moveTask: async (task, status, beforeTaskId) => {
+      await client.patch(
+        `/api/workspaces/${pathId(task.workspaceId)}/tasks/${pathId(task.id)}`,
+        { status, boardPosition: { beforeTaskId } },
+        { headers: { 'If-Match': `"${task.rowVersion}"` } },
+      )
+    },
     createTask: async (workspaceId, projectId, draft) =>
       (
         await client.post<WorkTask>(

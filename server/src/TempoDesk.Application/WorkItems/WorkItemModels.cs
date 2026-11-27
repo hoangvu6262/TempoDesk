@@ -69,7 +69,10 @@ public sealed record TaskPatch(
     FieldUpdate<DateOnly?> StartDate,
     FieldUpdate<DateOnly?> DueDate,
     FieldUpdate<int?> EstimatedMinutes,
-    FieldUpdate<Guid?> ParentTaskId);
+    FieldUpdate<Guid?> ParentTaskId,
+    TaskBoardPosition? BoardPosition = null);
+
+public sealed record TaskBoardPosition(Guid? BeforeTaskId);
 
 public sealed record TaskCommentSummary(
     Guid Id,

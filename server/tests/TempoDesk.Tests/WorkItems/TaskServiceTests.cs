@@ -201,6 +201,39 @@ public sealed class TaskServiceTests(
     }
 
     [Fact]
+    public async Task BoardMovePersistsStatusAndPosition()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var projectId = await SeedProjectAsync(scenario.TeamWorkspaceId, "Board");
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var actor = scenario.MemberUserId;
+        var workspace = scenario.TeamWorkspaceId;
+        var first = (await service.CreateAsync(actor, workspace, projectId,
+            Mutation("First"))).Value!;
+        var second = (await service.CreateAsync(actor, workspace, projectId,
+            Mutation("Second"))).Value!;
+
+        var moved = await service.UpdateAsync(actor, workspace, second.Id,
+            new TaskPatch(default, default, default, default, default, default,
+                default, default, new TaskBoardPosition(first.Id)),
+            second.RowVersion);
+        Assert.Equal(WorkItemResultStatus.Success, moved.Status);
+        var reordered = await service.ListAsync(actor, workspace, projectId);
+        Assert.Equal(new[] { second.Id, first.Id },
+            reordered.Value!.Select(task => task.Id));
+
+        var completed = await service.UpdateAsync(actor, workspace, second.Id,
+            new TaskPatch(default, default, default,
+                new(true, WorkItemStatusValues.Done), default, default, default,
+                default, new TaskBoardPosition(null)), moved.Value!.RowVersion);
+        Assert.Equal(WorkItemResultStatus.Success, completed.Status);
+        var saved = await service.ListAsync(actor, workspace, projectId);
+        Assert.Equal(WorkItemStatusValues.Done,
+            saved.Value!.Single(task => task.Id == second.Id).Status);
+    }
+
+    [Fact]
     public async Task StaleUpdateReturnsConflictWithoutOverwriting()
     {
         var scenario = await WorkItemScenario.CreateAsync(database, Now);

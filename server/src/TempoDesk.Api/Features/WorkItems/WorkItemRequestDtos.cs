@@ -28,7 +28,10 @@ public sealed record UpdateTaskRequestDto(
     JsonElement? StartDate = null,
     JsonElement? DueDate = null,
     JsonElement? EstimatedMinutes = null,
-    JsonElement? ParentTaskId = null);
+    JsonElement? ParentTaskId = null,
+    TaskBoardPositionRequestDto? BoardPosition = null);
+
+public sealed record TaskBoardPositionRequestDto(Guid? BeforeTaskId);
 
 public sealed record ReplaceTaskAssigneesRequestDto(
     IReadOnlyList<Guid>? UserIds);

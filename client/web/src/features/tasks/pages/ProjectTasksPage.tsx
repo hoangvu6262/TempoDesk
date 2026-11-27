@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useMatch, useNavigate } from 'react-router'
-import { createTaskApi, type WorkTask } from '../../../api/task-api'
+import {
+  createTaskApi,
+  type TaskStatus,
+  type WorkTask,
+} from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
-import { TaskList } from '../components/TaskList'
+import { TaskBoard } from '../components/TaskList'
 import {
   useProjectTaskRoute,
   type TaskListRouteContext,
@@ -24,6 +28,8 @@ export function ProjectTasksPage() {
   const [tasks, setTasks] = useState<WorkTask[]>()
   const [error, setError] = useState<string>()
   const [loadVersion, setLoadVersion] = useState(0)
+  const [moving, setMoving] = useState(false)
+  const [moveError, setMoveError] = useState<string>()
 
   useEffect(() => {
     let active = true
@@ -72,6 +78,7 @@ export function ProjectTasksPage() {
   function retry() {
     setTasks(undefined)
     setError(undefined)
+    setMoveError(undefined)
     setLoadVersion((value) => value + 1)
   }
 
@@ -85,6 +92,32 @@ export function ProjectTasksPage() {
     },
     [project.id, workspace.id],
   )
+
+  async function moveTask(
+    task: WorkTask,
+    status: TaskStatus,
+    beforeTaskId: string | null,
+  ) {
+    if (moving || !canManageTasks(workspace.role)) return
+    setMoving(true)
+    setMoveError(undefined)
+    try {
+      await api.moveTask(task, status, beforeTaskId)
+    } catch (reason) {
+      setMoveError(
+        reason instanceof ApiError && reason.status === 409
+          ? 'This task changed while you were moving it. Try again.'
+          : 'Unable to move the task. Please try again.',
+      )
+    }
+    try {
+      setTasks(await api.listTasks(workspace.id, project.id))
+    } catch {
+      setError('Unable to refresh tasks. Please try again.')
+    } finally {
+      setMoving(false)
+    }
+  }
 
   let content
   if (!tasks && !error) {
@@ -102,19 +135,14 @@ export function ProjectTasksPage() {
         </Button>
       </Alert>
     )
-  } else if (tasks?.length === 0) {
-    content = (
-      <div className="td-task-workspace__empty">
-        <h3>No tasks yet</h3>
-        <p>This project does not have any tasks.</p>
-      </div>
-    )
   } else {
     content = (
-      <TaskList
+      <TaskBoard
         tasks={tasks ?? []}
         workspaceId={workspace.id}
         projectId={project.id}
+        moving={moving}
+        onMove={canManageTasks(workspace.role) ? moveTask : undefined}
       />
     )
   }
@@ -137,6 +165,12 @@ export function ProjectTasksPage() {
             </Button>
           )}
         </div>
+        {moveError && !error && (
+          <Alert variant="error" role="alert" title="Task move failed">
+            <p>{moveError}</p>
+          </Alert>
+        )}
+        {moving && <p role="status">Saving task position…</p>}
         {content}
       </div>
       <Outlet

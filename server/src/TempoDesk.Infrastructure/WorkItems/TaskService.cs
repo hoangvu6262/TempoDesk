@@ -195,8 +195,29 @@ internal sealed class TaskService(
                 "A task with active subtasks cannot become a subtask.");
         }
 
+        decimal? boardSortKey = null;
+        if (patch.BoardPosition is { } position)
+        {
+            if (task.ParentTaskId is not null || next.ParentTaskId is not null)
+                return Invalid<TaskSummary>("boardPosition",
+                    "Only top-level tasks can be moved on the board.");
+            if (task.RowVersion != rowVersion)
+                return new(WorkItemResultStatus.Conflict,
+                    CurrentRowVersion: task.RowVersion);
+
+            boardSortKey = await GetBoardSortKeyAsync(
+                task, next.Status!, position.BeforeTaskId, cancellationToken);
+            if (boardSortKey is null)
+                return Invalid<TaskSummary>("boardPosition",
+                    "The target must be another task in the destination column.");
+        }
+
         var changes = Apply(task, next);
-        if (changes.Count == 0)
+        if (boardSortKey is { } sortKey)
+            Change(changes, "sortKey", task.SortKey, sortKey,
+                value => task.SortKey = value);
+        if (changes.Count == 0 &&
+            (patch.BoardPosition is null || !context.ChangeTracker.HasChanges()))
             return new(WorkItemResultStatus.Success, ToSummary(task));
 
         context.Entry(task).Property(item => item.RowVersion)
@@ -210,6 +231,46 @@ internal sealed class TaskService(
         if (result.Status == WorkItemResultStatus.Success)
             await transaction.CommitAsync(cancellationToken);
         return result;
+    }
+
+    private async Task<decimal?> GetBoardSortKeyAsync(
+        WorkTask task, string status, Guid? beforeTaskId,
+        CancellationToken cancellationToken)
+    {
+        var column = await ActiveTasks(task.WorkspaceId)
+            .Where(item => item.ProjectId == task.ProjectId &&
+                item.ParentTaskId == null && item.Status == status)
+            .OrderBy(item => item.SortKey).ThenBy(item => item.Id)
+            .ToListAsync(cancellationToken);
+        var currentIndex = column.FindIndex(item => item.Id == task.Id);
+        if (currentIndex >= 0)
+            column.RemoveAt(currentIndex);
+
+        var index = beforeTaskId is null
+            ? column.Count
+            : column.FindIndex(item => item.Id == beforeTaskId);
+        if (index < 0)
+            return null;
+        if (index == currentIndex)
+            return task.SortKey;
+
+        var lower = index > 0 ? column[index - 1].SortKey : (decimal?)null;
+        var upper = index < column.Count ? column[index].SortKey : (decimal?)null;
+        var rank = (lower, upper) switch
+        {
+            (decimal left, decimal right) => Math.Round((left + right) / 2, 15),
+            (decimal left, null) => left + 1000m,
+            (null, decimal right) => right - 1000m,
+            _ => 1000m
+        };
+        if (Math.Abs(rank) < 999_999_999_999_000m &&
+            (lower is null || rank > lower) && (upper is null || rank < upper))
+            return rank;
+
+        // Restore spacing when neighboring ranks can no longer be split.
+        for (var i = 0; i < column.Count; i++)
+            column[i].SortKey = (i < index ? i + 1 : i + 2) * 1000m;
+        return (index + 1) * 1000m;
     }
 
     public async Task<WorkItemResult<TaskSummary>> DeleteAsync(
