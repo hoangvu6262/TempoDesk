@@ -1,3 +1,4 @@
+import { IconFolder, IconSearch } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
 import {
@@ -6,7 +7,7 @@ import {
   type ProjectDraft,
 } from '../../../api/project-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Input, Spinner } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
@@ -36,6 +37,7 @@ export function ProjectListPage() {
   const [nameError, setNameError] = useState<string>()
   const [descriptionError, setDescriptionError] = useState<string>()
   const [actionError, setActionError] = useState<string>()
+  const [query, setQuery] = useState('')
 
   useEffect(() => {
     let active = true
@@ -146,14 +148,6 @@ export function ProjectListPage() {
     }
   }
 
-  if (!projects && !error) {
-    return (
-      <div className="td-project-page__state" role="status">
-        <Spinner /> Loading projects…
-      </div>
-    )
-  }
-
   if (error) {
     return (
       <Alert variant="error" role="alert" title="Projects unavailable">
@@ -165,16 +159,30 @@ export function ProjectListPage() {
     )
   }
 
+  if (!projects) {
+    return (
+      <div className="td-project-page__state" role="status">
+        <Spinner /> Loading projects…
+      </div>
+    )
+  }
+
+  const searchTerm = query.trim().toLowerCase()
+  const visibleProjects = projects.filter(({ name }) =>
+    name.toLowerCase().includes(searchTerm),
+  )
+
   return (
     <section className="td-project-page" aria-labelledby="projects-heading">
       <header className="td-project-page__header">
         <div>
-          <p className="td-project-page__eyebrow">Workspace projects</p>
+          <p className="td-project-page__eyebrow">{workspace.name}</p>
           <h1 id="projects-heading">Projects</h1>
-          <p>Choose a project to see its work.</p>
         </div>
         {canManageProjects(workspace.role) && !accessRevoked && (
-          <Button onClick={() => setCreating(true)}>New project</Button>
+          <Button size="small" onClick={() => setCreating(true)}>
+            New project
+          </Button>
         )}
       </header>
 
@@ -218,7 +226,7 @@ export function ProjectListPage() {
         </div>
       )}
 
-      {projects?.length === 0 ? (
+      {projects.length === 0 ? (
         <div className="td-project-page__empty">
           <h2>No projects yet</h2>
           <p>
@@ -228,25 +236,59 @@ export function ProjectListPage() {
           </p>
         </div>
       ) : (
-        <ul className="td-project-list">
-          {projects?.map((project) => (
-            <li key={project.id}>
-              <Link
-                to={encodeURIComponent(project.id)}
-                state={{ project } satisfies ProjectRouteState}
-              >
-                <strong>{project.name}</strong>
-                <span>{project.description || 'No description'}</span>
-                <small>
-                  Updated{' '}
-                  <time dateTime={project.updatedAt}>
-                    {projectDate.format(new Date(project.updatedAt))}
-                  </time>
-                </small>
-              </Link>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="td-project-page__search">
+            <IconSearch
+              className="td-project-page__search-icon"
+              aria-hidden="true"
+            />
+            <Input
+              className="td-project-page__search-input"
+              type="search"
+              aria-label="Search projects"
+              placeholder="Search projects"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </div>
+          {visibleProjects.length === 0 ? (
+            <p className="td-project-page__no-matches" role="status">
+              No projects match your search.
+            </p>
+          ) : (
+            <div className="td-project-table">
+              <table aria-label={`Projects in ${workspace.name}`}>
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Description</th>
+                    <th scope="col">Updated</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {visibleProjects.map((project) => (
+                    <tr key={project.id}>
+                      <td>
+                        <Link
+                          to={encodeURIComponent(project.id)}
+                          state={{ project } satisfies ProjectRouteState}
+                        >
+                          <IconFolder aria-hidden="true" /> {project.name}
+                        </Link>
+                      </td>
+                      <td>{project.description || '—'}</td>
+                      <td>
+                        <time dateTime={project.updatedAt}>
+                          {projectDate.format(new Date(project.updatedAt))}
+                        </time>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </>
       )}
     </section>
   )

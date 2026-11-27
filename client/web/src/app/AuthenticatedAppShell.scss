@@ -1,4 +1,6 @@
 .td-workspace-shell {
+  --sidebar-width: 16rem;
+
   min-height: 100vh;
 
   &__header {
@@ -89,13 +91,13 @@
     bottom: 0;
     left: 0;
     display: flex;
-    width: 15rem;
+    width: var(--sidebar-width);
     min-width: 0;
     flex-direction: column;
-    gap: var(--space-5);
+    gap: var(--space-3);
     overflow-y: auto;
     border-right: 1px solid var(--color-border);
-    padding: var(--space-4);
+    padding: var(--space-3);
     background: var(--color-surface);
   }
 
@@ -104,24 +106,15 @@
     gap: var(--space-1);
   }
 
-  &__nav--account {
-    margin-top: auto;
-  }
-
-  &__nav-label {
-    margin: var(--space-2) var(--space-2) var(--space-1);
-    color: var(--color-text-muted);
-    font-size: var(--font-size-caption);
-    font-weight: var(--font-weight-semibold);
-    text-transform: uppercase;
-  }
-
-  &__nav a {
+  &__nav a,
+  &__nav-button,
+  &__workspace-options summary {
     display: flex;
     align-items: center;
     gap: var(--space-2);
     border-radius: var(--radius-medium);
-    padding: var(--space-2) var(--space-3);
+    min-height: var(--control-height-small);
+    padding: var(--space-1) var(--space-2);
     color: var(--color-text-muted);
     font-size: var(--font-size-label);
     text-decoration: none;
@@ -130,40 +123,196 @@
       background var(--motion-fast);
   }
 
-  &__nav a svg {
+  &__nav-button,
+  &__workspace-options summary {
+    border: 0;
+    background: transparent;
+    font-family: inherit;
+    text-align: start;
+    cursor: pointer;
+  }
+
+  &__nav a svg,
+  &__nav-button svg,
+  &__workspace-options summary svg {
     width: var(--icon-size-small);
     height: var(--icon-size-small);
     flex: 0 0 auto;
   }
 
-  &__nav a:hover {
+  &__nav a:hover,
+  &__nav-button:hover,
+  &__workspace-options summary:hover {
     background: var(--color-surface-subtle);
     color: var(--color-text);
   }
 
-  &__nav a.active {
+  &__nav a.active,
+  &__nav a.td-workspace-shell__workspace-link--selected {
     background: var(--color-surface-subtle);
     color: var(--color-primary);
     font-weight: var(--font-weight-semibold);
   }
 
   &__nav a:focus-visible,
+  &__nav-button:focus-visible,
+  &__workspace-options summary:focus-visible,
   &__header-link:focus-visible,
   &__avatar:focus-visible {
     outline: 3px solid var(--color-focus);
     outline-offset: 2px;
   }
 
+  &__group-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--color-border);
+    padding: var(--space-2) 0 0 var(--space-2);
+  }
+
+  &__group-heading h2 {
+    margin: 0;
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &__workspace {
+    position: relative;
+    min-width: 0;
+  }
+
+  &__workspace-link--selected {
+    padding-inline-end: var(--control-height-small);
+  }
+
+  &__workspace > a span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__workspace-options summary {
+    position: absolute;
+    inset-block-start: 0;
+    inset-inline-end: 0;
+    list-style: none;
+  }
+
+  &__workspace-options summary::-webkit-details-marker {
+    display: none;
+  }
+
+  &__workspace-options[open] summary svg {
+    transform: rotate(180deg);
+  }
+
+  &__workspace-options a {
+    margin-inline-start: var(--space-4);
+  }
+
+  &__workspace-message {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-2);
+    margin: 0;
+    padding-inline: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+  }
+
+  &__customize {
+    align-self: stretch;
+    border-top: 1px solid var(--color-border);
+    border-radius: 0 0 var(--radius-medium) var(--radius-medium);
+  }
+
+  &__more-positioner {
+    z-index: 25;
+  }
+
+  &__more {
+    min-width: 10rem;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    padding: var(--space-1);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+  }
+
   &__body {
     min-width: 0;
     min-height: 100vh;
-    margin-left: 15rem;
+    margin-left: var(--sidebar-width);
     padding-top: 3rem;
   }
 
   &__main {
     width: 100%;
     padding: var(--space-6);
+  }
+}
+
+.td-sidebar-dialog {
+  width: min(32rem, 100%);
+  margin: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-large);
+  padding: var(--space-5);
+  background: var(--color-surface);
+  color: var(--color-text);
+  box-shadow: var(--shadow-raised);
+
+  &__backdrop,
+  &__viewport {
+    position: fixed;
+    z-index: 35;
+    inset: 0;
+  }
+
+  &__backdrop {
+    background: rgb(15 23 42 / 45%);
+  }
+
+  &__viewport {
+    display: grid;
+    overflow: auto;
+    padding: var(--space-3);
+  }
+
+  &__header,
+  &__actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__header {
+    justify-content: space-between;
+  }
+
+  &__header h2 {
+    margin: 0;
+    font-size: var(--font-size-heading-1);
+  }
+
+  &__options {
+    display: grid;
+    gap: var(--space-2);
+    margin: var(--space-4) 0;
+    border: 0;
+    padding: 0;
+  }
+
+  &__options legend {
+    margin-bottom: var(--space-2);
+    font-weight: var(--font-weight-semibold);
+  }
+
+  &__actions {
+    justify-content: flex-end;
+    flex-wrap: wrap;
   }
 }
 
@@ -207,14 +356,6 @@
 
     &__nav {
       grid-template-columns: minmax(0, 1fr);
-    }
-
-    &__nav--account {
-      margin-top: 0;
-    }
-
-    &__nav-label {
-      grid-column: 1 / -1;
     }
 
     &__main {

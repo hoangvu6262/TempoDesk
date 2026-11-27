@@ -1,48 +1,22 @@
 import {
   IconBell,
-  IconBuildingPlus,
-  IconDevices,
-  IconFolder,
   IconHelpCircle,
-  IconLayoutDashboard,
   IconMenu2,
   IconMoon,
   IconSettings,
   IconSun,
-  IconUsers,
   IconX,
 } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useMatch, useNavigate } from 'react-router'
-import { WorkspaceSwitcher } from '../features/workspaces/components/WorkspaceSwitcher'
-import { useWorkspaces } from '../features/workspaces/state/WorkspaceContext'
+import { Link, NavLink, Outlet, useMatch } from 'react-router'
 import { IconButton, useTheme } from '../ui'
+import { WorkspaceSidebar } from './WorkspaceSidebar'
 import './AuthenticatedAppShell.scss'
 
 export function AuthenticatedAppShell() {
-  const navigate = useNavigate()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const { resolvedTheme, setPreference } = useTheme()
   const workspaceMatch = useMatch('/app/workspaces/:workspaceId/*')
-  const { state, lastSelectedWorkspaceId, refreshWorkspaces, selectWorkspace } =
-    useWorkspaces()
-  const routeWorkspaceId = workspaceMatch?.params.workspaceId
-  const selectedWorkspaceId =
-    routeWorkspaceId ??
-    (state.workspaces.some(
-      (workspace) => workspace.id === lastSelectedWorkspaceId,
-    )
-      ? (lastSelectedWorkspaceId ?? '')
-      : '')
-  const selectedWorkspace = state.workspaces.find(
-    (workspace) => workspace.id === selectedWorkspaceId,
-  )
-
-  function handleWorkspaceSelect(workspaceId: string) {
-    selectWorkspace(workspaceId)
-    setMobileNavOpen(false)
-    navigate(`/app/workspaces/${encodeURIComponent(workspaceId)}`)
-  }
 
   useEffect(() => {
     if (!mobileNavOpen) return
@@ -51,7 +25,13 @@ export function AuthenticatedAppShell() {
     document.body.style.overflow = 'hidden'
 
     function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') setMobileNavOpen(false)
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      if (
+        event.target instanceof Element &&
+        event.target.closest('[role="dialog"]')
+      )
+        return
+      setMobileNavOpen(false)
     }
 
     window.addEventListener('keydown', closeOnEscape)
@@ -154,63 +134,11 @@ export function AuthenticatedAppShell() {
         />
       )}
 
-      <aside
-        id="workspace-sidebar"
-        className={`td-workspace-shell__sidebar${mobileNavOpen ? ' td-workspace-shell__sidebar--open' : ''}`}
-      >
-        <WorkspaceSwitcher
-          workspaces={state.workspaces}
-          selectedWorkspaceId={selectedWorkspaceId}
-          loading={state.status === 'loading'}
-          error={state.status === 'error' ? state.message : undefined}
-          onSelect={handleWorkspaceSelect}
-          onRetry={() => void refreshWorkspaces().catch(() => undefined)}
-        />
-
-        <nav className="td-workspace-shell__nav" aria-label="Workspace">
-          {selectedWorkspace && (
-            <>
-              <NavLink
-                to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}`}
-                end
-                onClick={closeMobileNav}
-              >
-                <IconLayoutDashboard />
-                <span>Overview</span>
-              </NavLink>
-              <NavLink
-                to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}/projects`}
-                onClick={closeMobileNav}
-              >
-                <IconFolder />
-                <span>Projects</span>
-              </NavLink>
-              <NavLink
-                to={`/app/workspaces/${encodeURIComponent(selectedWorkspace.id)}/members`}
-                onClick={closeMobileNav}
-              >
-                <IconUsers />
-                <span>Members</span>
-              </NavLink>
-            </>
-          )}
-          <NavLink to="/app/workspaces/new" onClick={closeMobileNav}>
-            <IconBuildingPlus />
-            <span>Create Team Workspace</span>
-          </NavLink>
-        </nav>
-
-        <nav
-          className="td-workspace-shell__nav td-workspace-shell__nav--account"
-          aria-label="Account"
-        >
-          <span className="td-workspace-shell__nav-label">Account</span>
-          <NavLink to="/app/account/sessions" onClick={closeMobileNav}>
-            <IconDevices />
-            <span>Device sessions</span>
-          </NavLink>
-        </nav>
-      </aside>
+      <WorkspaceSidebar
+        isMobileOpen={mobileNavOpen}
+        onNavigate={closeMobileNav}
+        routeWorkspaceId={workspaceMatch?.params.workspaceId}
+      />
 
       <div className="td-workspace-shell__body">
         <main className="td-workspace-shell__main" id="main">
