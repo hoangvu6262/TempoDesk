@@ -8,11 +8,13 @@ import {
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { TaskBoardToolbar } from '../components/TaskBoardToolbar'
 import { TaskBoard } from '../components/TaskList'
 import {
   useProjectTaskRoute,
   type TaskListRouteContext,
 } from '../routes/task-route-context'
+import { EMPTY_BOARD_VIEW, matchesBoardView } from '../task-board-view'
 import { canManageTasks } from '../task-permissions'
 import './TaskPages.scss'
 
@@ -30,6 +32,8 @@ export function ProjectTasksPage() {
   const [loadVersion, setLoadVersion] = useState(0)
   const [moving, setMoving] = useState(false)
   const [moveError, setMoveError] = useState<string>()
+  const [view, setView] = useState(EMPTY_BOARD_VIEW)
+  const canManage = canManageTasks(workspace.role)
 
   useEffect(() => {
     let active = true
@@ -82,6 +86,11 @@ export function ProjectTasksPage() {
     setLoadVersion((value) => value + 1)
   }
 
+  function openCreate(status?: TaskStatus) {
+    const path = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`
+    navigate(status ? `${path}?status=${encodeURIComponent(status)}` : path)
+  }
+
   const addTask = useCallback(
     (task: WorkTask) => {
       if (task.workspaceId !== workspace.id || task.projectId !== project.id) {
@@ -98,7 +107,7 @@ export function ProjectTasksPage() {
     status: TaskStatus,
     beforeTaskId: string | null,
   ) {
-    if (moving || !canManageTasks(workspace.role)) return
+    if (moving || !canManage) return
     setMoving(true)
     setMoveError(undefined)
     try {
@@ -120,13 +129,7 @@ export function ProjectTasksPage() {
   }
 
   let content
-  if (!tasks && !error) {
-    content = (
-      <div className="td-task-workspace__state" role="status">
-        <Spinner /> Loading tasks…
-      </div>
-    )
-  } else if (error) {
+  if (error) {
     content = (
       <Alert variant="error" role="alert" title="Tasks unavailable">
         <p>{error}</p>
@@ -135,15 +138,50 @@ export function ProjectTasksPage() {
         </Button>
       </Alert>
     )
-  } else {
+  } else if (!tasks) {
     content = (
-      <TaskBoard
-        tasks={tasks ?? []}
-        workspaceId={workspace.id}
-        projectId={project.id}
-        moving={moving}
-        onMove={canManageTasks(workspace.role) ? moveTask : undefined}
-      />
+      <div className="td-task-workspace__state" role="status">
+        <Spinner /> Loading tasks…
+      </div>
+    )
+  } else {
+    const visibleTaskIds = new Set(
+      tasks
+        .filter(
+          (task) => task.parentTaskId === null && matchesBoardView(task, view),
+        )
+        .map((task) => task.id),
+    )
+    const hasActiveView = !!(
+      view.query.trim() ||
+      view.priorities.length ||
+      view.assigneeIds.length
+    )
+    content = (
+      <>
+        <TaskBoardToolbar tasks={tasks} view={view} onChange={setView} />
+        {hasActiveView && visibleTaskIds.size === 0 && (
+          <div className="td-task-toolbar__empty">
+            <span role="status">No matching tasks</span>
+            <Button
+              size="small"
+              variant="secondary"
+              onClick={() => setView(EMPTY_BOARD_VIEW)}
+            >
+              Clear search and filters
+            </Button>
+          </div>
+        )}
+        <TaskBoard
+          tasks={tasks}
+          visibleTaskIds={visibleTaskIds}
+          workspaceId={workspace.id}
+          projectId={project.id}
+          moving={moving}
+          onMove={canManage ? moveTask : undefined}
+          onCreate={canManage && !taskCreateMatch ? openCreate : undefined}
+        />
+      </>
     )
   }
 
@@ -151,15 +189,14 @@ export function ProjectTasksPage() {
     <section className="td-task-workspace" aria-labelledby="tasks-heading">
       <div className="td-task-workspace__list">
         <div className="td-task-workspace__header">
-          <h2 id="tasks-heading">Tasks</h2>
-          {canManageTasks(workspace.role) && !taskCreateMatch && (
+          <h2 id="tasks-heading" tabIndex={-1}>
+            Tasks
+          </h2>
+          {canManage && !taskCreateMatch && (
             <Button
-              disabled={!tasks || !!error}
-              onClick={() =>
-                navigate(
-                  `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`,
-                )
-              }
+              size="small"
+              disabled={!tasks || !!error || moving}
+              onClick={() => openCreate()}
             >
               New task
             </Button>

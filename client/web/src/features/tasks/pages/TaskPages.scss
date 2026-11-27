@@ -36,20 +36,85 @@
   }
 }
 
+.td-task-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+
+  &__search {
+    position: relative;
+    width: min(12rem, 100%);
+  }
+
+  &__search-icon {
+    position: absolute;
+    top: 50%;
+    inset-inline-start: var(--space-2);
+    width: var(--icon-size-medium);
+    height: var(--icon-size-medium);
+    transform: translateY(-50%);
+    color: var(--color-text-muted);
+    pointer-events: none;
+  }
+
+  &__search &__search-input {
+    min-height: var(--control-height-small);
+    padding-inline-start: var(--space-8);
+  }
+
+  &__empty {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+    color: var(--color-text-muted);
+  }
+
+  &__filters {
+    display: grid;
+    gap: var(--space-3);
+    max-width: min(20rem, var(--available-width));
+    max-height: var(--available-height);
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+
+  &__filters fieldset {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    margin: 0;
+    border: 0;
+    padding: 0;
+  }
+
+  &__filter-title,
+  &__filters legend {
+    margin-bottom: var(--space-1);
+    font-weight: var(--font-weight-semibold);
+  }
+}
+
 .td-task-board {
   display: grid;
-  grid-template-columns: repeat(3, minmax(15rem, 1fr));
-  gap: var(--space-4);
+  grid-template-columns: repeat(3, 17rem);
+  align-items: start;
+  justify-content: start;
+  gap: var(--space-3);
+  max-width: 100%;
   overflow-x: auto;
 
   &__column {
     display: flex;
     min-width: 0;
-    min-height: 14rem;
+    min-height: 8rem;
     flex-direction: column;
     border: 1px solid var(--color-border);
     border-radius: var(--radius-large);
-    padding: var(--space-3);
+    padding: var(--space-2);
     background: var(--color-surface-subtle);
   }
 
@@ -57,13 +122,12 @@
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    margin: 0 0 var(--space-3);
+    margin: 0 0 var(--space-2);
     font-size: var(--font-size-body);
   }
 
   &__column h3 span,
-  &__tail,
-  &__move {
+  &__tail {
     color: var(--color-text-muted);
     font-size: var(--font-size-caption);
   }
@@ -83,24 +147,51 @@
   }
 
   &__tail {
-    min-height: 2.75rem;
+    display: grid;
+    align-content: end;
+    gap: var(--space-1);
+    min-height: var(--control-height-small);
     flex: 1;
-    margin-top: var(--space-3);
-    padding: var(--space-2);
+    margin-top: var(--space-2);
   }
 
-  &__move {
-    margin-top: var(--space-2);
+  &__tail &__add {
+    width: 100%;
+    border: 1px dashed var(--color-border);
+  }
+
+  &__action-trigger {
+    position: absolute;
+    top: var(--space-1);
+    inset-inline-end: var(--space-1);
+  }
+
+  &__popup-positioner {
+    z-index: 5;
+  }
+
+  &__popup {
     border: 1px solid var(--color-border);
     border-radius: var(--radius-medium);
-    padding: var(--space-1);
+    padding: var(--space-2);
     background: var(--color-surface);
-    font-family: inherit;
+    color: var(--color-text);
+    box-shadow: var(--shadow-raised);
+  }
+
+  &__menu-item {
+    border-radius: var(--radius-medium);
+    padding: var(--space-1) var(--space-2);
+    cursor: pointer;
+  }
+
+  &__menu-item[data-highlighted] {
+    background: var(--color-surface-subtle);
   }
 
   [data-drop-before]::before {
     position: absolute;
-    inset: -0.45rem 0 auto;
+    inset: calc(-1 * var(--space-1)) 0 auto;
     height: 3px;
     border-radius: 3px;
     background: var(--color-primary);
@@ -112,7 +203,7 @@
 .td-task-list,
 .td-task-list__subtasks {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-2);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -121,10 +212,10 @@
 .td-task-list {
   &__item {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-1);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-medium);
-    padding: var(--space-3);
+    padding: var(--space-2);
     background: var(--color-surface);
     color: var(--color-text);
     text-decoration: none;
@@ -159,9 +250,16 @@
   }
 
   &__title strong {
+    display: -webkit-box;
     overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+
+  &__item--with-actions &__title {
+    min-height: var(--control-height-small);
+    padding-inline-end: var(--control-height-small);
   }
 
   &__metadata {

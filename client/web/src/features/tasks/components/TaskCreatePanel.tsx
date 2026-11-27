@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate } from 'react-router'
+import { useNavigate, useSearchParams } from 'react-router'
 import {
   createTaskApi,
   type TaskPriority,
@@ -54,7 +54,14 @@ export function TaskCreatePanel() {
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
-  const [draft, setDraft] = useState(initialDraft)
+  const [params] = useSearchParams()
+  const [draft, setDraft] = useState<FormDraft>(() => {
+    const status = params.get('status')
+    return {
+      ...initialDraft,
+      status: status === 'in_progress' || status === 'done' ? status : 'todo',
+    }
+  })
   const [submitting, setSubmitting] = useState(false)
   const [disabled, setDisabled] = useState(false)
   const [requestError, setRequestError] = useState<string>()
