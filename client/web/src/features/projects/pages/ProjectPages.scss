@@ -26,8 +26,8 @@
     color: var(--color-text-muted);
   }
 
-  &__eyebrow {
-    margin: 0 0 var(--space-1);
+  &__header &__eyebrow {
+    margin: 0;
     color: var(--color-text-muted);
     font-size: var(--font-size-caption);
     font-weight: var(--font-weight-semibold);
@@ -59,7 +59,7 @@
 
   &__back {
     display: inline-block;
-    margin-bottom: var(--space-3);
+    margin-bottom: var(--space-2);
     font-size: var(--font-size-label);
   }
 
@@ -90,7 +90,7 @@
   &__tabs a {
     margin-bottom: -1px;
     border-bottom: 2px solid transparent;
-    padding: var(--space-3) var(--space-1);
+    padding: var(--space-2) var(--space-1);
     color: var(--color-text-muted);
     font-size: var(--font-size-label);
     font-weight: var(--font-weight-medium);
@@ -104,6 +104,10 @@
 
   &__tabs a.active {
     border-bottom-color: var(--color-primary);
+  }
+
+  &--wide &__header {
+    margin-bottom: var(--space-2);
   }
 }
 

@@ -1,15 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Dialog } from '@base-ui/react/dialog'
+import { IconX } from '@tabler/icons-react'
+import { useEffect, useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, IconButton, Spinner } from '../../../ui'
 import { useTaskListRoute } from '../routes/task-route-context'
-import {
-  formatTaskDate,
-  formatTaskEstimate,
-  taskPriorityLabel,
-  taskStatusLabel,
-} from '../task-display'
+import { TaskDetailsView } from './TaskDetailsView'
 
 type TaskDetailsPanelContentProps = {
   taskId?: string
@@ -18,7 +15,6 @@ type TaskDetailsPanelContentProps = {
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const headingRef = useRef<HTMLHeadingElement>(null)
   const { workspace, project, tasks } = useTaskListRoute()
   const { client } = useApiRuntime()
   const api = useMemo(() => createTaskApi(client), [client])
@@ -34,23 +30,6 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [loadVersion, setLoadVersion] = useState(0)
   const task = cachedTask ?? loadedTask
   const tasksPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks`
-
-  useEffect(() => {
-    headingRef.current?.focus()
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === 'Escape') navigate(tasksPath)
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    return () => window.removeEventListener('keydown', closeOnEscape)
-  }, [navigate, tasksPath])
-
-  useEffect(() => {
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    return () => {
-      document.body.style.overflow = previousOverflow
-    }
-  }, [])
 
   useEffect(() => {
     if (!taskId || cachedTask) return
@@ -96,7 +75,11 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     setLoadVersion((value) => value + 1)
   }
 
-  const heading = task?.title ?? (notFound ? 'Task not found' : 'Task details')
+  const heading = (
+    <Dialog.Title className="td-task-details__title">
+      {task?.title ?? (notFound ? 'Task not found' : 'Task details')}
+    </Dialog.Title>
+  )
   const success =
     typeof location.state === 'object' &&
     location.state !== null &&
@@ -106,109 +89,60 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
       : undefined
 
   return (
-    <div
-      className="td-task-modal"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) close()
+    <Dialog.Root
+      open
+      onOpenChange={(isOpen) => {
+        if (!isOpen) close()
       }}
     >
-      <aside
-        className="td-task-modal__dialog td-task-panel"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="task-panel-heading"
-      >
-        <header className="td-task-panel__header">
-          <h2 id="task-panel-heading" ref={headingRef} tabIndex={-1}>
-            {heading}
-          </h2>
-          <Button size="small" variant="ghost" onClick={close}>
-            Close
-          </Button>
-        </header>
+      <Dialog.Portal>
+        <Dialog.Backdrop className="td-task-details__backdrop" />
+        <Dialog.Viewport className="td-task-details__viewport">
+          <Dialog.Popup className="td-task-details" aria-modal="true">
+            <header className="td-task-details__topbar">
+              <span>{project.name} / Tasks</span>
+              <Dialog.Close
+                render={
+                  <IconButton size="small" aria-label="Close task details" />
+                }
+              >
+                <IconX />
+              </Dialog.Close>
+            </header>
 
-        {success && (
-          <Alert variant="success" role="status">
-            {success}
-          </Alert>
-        )}
+            {success && (
+              <Alert variant="success" role="status">
+                {success}
+              </Alert>
+            )}
 
-        {notFound ? (
-          <p className="td-task-panel__empty" role="status">
-            This task is unavailable in the current project.
-          </p>
-        ) : error ? (
-          <Alert variant="error" role="alert" title="Task unavailable">
-            <p>{error}</p>
-            <Button size="small" variant="secondary" onClick={retry}>
-              Try again
-            </Button>
-          </Alert>
-        ) : !task ? (
-          <div className="td-task-panel__loading" role="status">
-            <Spinner /> Loading task…
-          </div>
-        ) : (
-          <div className="td-task-panel__body">
-            <p className="td-task-panel__description">
-              {task.description || 'No description'}
-            </p>
-            <dl className="td-task-panel__details">
-              <div>
-                <dt>Type</dt>
-                <dd>{task.parentTaskId ? 'Subtask' : 'Task'}</dd>
+            {task && !notFound && !error ? (
+              <TaskDetailsView task={task} heading={heading} />
+            ) : (
+              <div className="td-task-details__fallback">
+                {heading}
+                {notFound ? (
+                  <p className="td-task-details__empty" role="status">
+                    This task is unavailable in the current project.
+                  </p>
+                ) : error ? (
+                  <Alert variant="error" role="alert" title="Task unavailable">
+                    <p>{error}</p>
+                    <Button size="small" variant="secondary" onClick={retry}>
+                      Try again
+                    </Button>
+                  </Alert>
+                ) : (
+                  <div className="td-task-details__loading" role="status">
+                    <Spinner /> Loading task…
+                  </div>
+                )}
               </div>
-              <div>
-                <dt>Status</dt>
-                <dd>{taskStatusLabel(task.status)}</dd>
-              </div>
-              <div>
-                <dt>Priority</dt>
-                <dd>{taskPriorityLabel(task.priority)}</dd>
-              </div>
-              <div>
-                <dt>Start date</dt>
-                <dd>{formatTaskDate(task.startDate)}</dd>
-              </div>
-              <div>
-                <dt>Due date</dt>
-                <dd>{formatTaskDate(task.dueDate)}</dd>
-              </div>
-              <div>
-                <dt>Estimate</dt>
-                <dd>{formatTaskEstimate(task.estimatedMinutes)}</dd>
-              </div>
-            </dl>
-
-            <section aria-labelledby="task-assignees-heading">
-              <h3 id="task-assignees-heading">Assignees</h3>
-              {task.assignees.length === 0 ? (
-                <p>Unassigned</p>
-              ) : (
-                <ul className="td-task-panel__chips">
-                  {task.assignees.map((assignee) => (
-                    <li key={assignee.userId}>{assignee.email}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <section aria-labelledby="task-labels-heading">
-              <h3 id="task-labels-heading">Labels</h3>
-              {task.labels.length === 0 ? (
-                <p>No labels</p>
-              ) : (
-                <ul className="td-task-panel__chips">
-                  {task.labels.map((label) => (
-                    <li key={label.id}>{label.name}</li>
-                  ))}
-                </ul>
-              )}
-            </section>
-          </div>
-        )}
-      </aside>
-    </div>
+            )}
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }
 
