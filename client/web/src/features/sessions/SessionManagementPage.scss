@@ -1,10 +1,12 @@
 .td-sessions {
+  width: 100%;
+
   &__header {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
-    gap: var(--space-8);
-    margin-bottom: var(--space-8);
+    gap: var(--space-6);
+    margin-bottom: var(--space-6);
   }
 
   &__header h1 {
@@ -90,7 +92,7 @@
   }
 
   &__item {
-    padding: var(--space-6);
+    padding: var(--space-4);
   }
 
   &__item + &__item {
@@ -162,7 +164,7 @@
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
     gap: var(--space-5);
-    margin: var(--space-6) 0 0;
+    margin: var(--space-4) 0 0;
   }
 
   &__metadata dt {

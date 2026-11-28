@@ -1,5 +1,7 @@
 # TempoDesk Sprint 0 Tickets — Foundation and Developer Experience
 
+> **Roadmap update (2026-11-28):** This document preserves the original sprint scope and ticket history. For remaining MVP work and acceptance priorities, use [roadmap v4: MVP-R1–MVP-R6](../roadmap/tempo-desk-sprints.md). This notice does not mark the original tickets complete.
+
 **Sprint:** 0  
 **Duration:** 2 weeks  
 **Sprint goal:** Establish a reproducible development foundation in which the React client, ASP.NET Core API, Worker, and PostgreSQL can be configured, built, tested, and run locally and in CI.

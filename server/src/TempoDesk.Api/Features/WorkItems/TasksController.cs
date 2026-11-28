@@ -175,7 +175,10 @@ public sealed class TasksController(
 
         patch = new(
             title, description, priority, status, startDate, dueDate,
-            estimatedMinutes, parentTaskId);
+            estimatedMinutes, parentTaskId,
+            request.BoardPosition is { } position
+                ? new TaskBoardPosition(position.BeforeTaskId)
+                : null);
         errors = found;
         return found.Count == 0;
     }

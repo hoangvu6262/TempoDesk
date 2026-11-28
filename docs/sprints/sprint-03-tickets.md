@@ -1,5 +1,7 @@
 # TempoDesk Sprint 3 Tickets — Projects, Tasks, and My Work
 
+> **Roadmap update (2026-11-28):** This document preserves the original sprint scope and ticket history. For remaining MVP work and acceptance priorities, use [roadmap v4: MVP-R1–MVP-R6](../roadmap/tempo-desk-sprints.md). This notice does not mark the original tickets complete.
+
 **Sprint:** 3  
 **Duration:** 2 weeks  
 **Sprint goal:** Let users organize work into projects, manage tasks and

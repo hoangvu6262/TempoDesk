@@ -3,7 +3,7 @@ import type {
   WorkspaceMember,
   WorkspaceRole,
 } from '../../../api/workspace-api'
-import { Button } from '../../../ui'
+import { Button, Select } from '../../../ui'
 import { formatWorkspaceDate } from '../workspace-display'
 import {
   canChangeRole,
@@ -110,23 +110,18 @@ export function MemberList({
                     <span className="td-visually-hidden">
                       Role for {member.email}
                     </span>
-                    <select
+                    <Select
                       aria-label={`Role for ${member.email}`}
+                      options={allowedRoles.map((role) => ({
+                        value: role,
+                        label: ROLE_LABELS[role],
+                      }))}
                       disabled={controlsDisabled}
                       value={member.role}
-                      onChange={(event) =>
-                        changeRole(
-                          member,
-                          event.target.value as ManageableWorkspaceRole,
-                        )
+                      onValueChange={(value) =>
+                        changeRole(member, value as ManageableWorkspaceRole)
                       }
-                    >
-                      {allowedRoles.map((role) => (
-                        <option key={role} value={role}>
-                          {ROLE_LABELS[role]}
-                        </option>
-                      ))}
-                    </select>
+                    />
                   </label>
                 )}
                 {canTransfer && (

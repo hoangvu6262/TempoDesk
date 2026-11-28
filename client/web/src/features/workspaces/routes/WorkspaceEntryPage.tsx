@@ -27,7 +27,7 @@ export function WorkspaceEntryPage() {
     return (
       <Navigate
         replace
-        to={`/app/workspaces/${encodeURIComponent(destination.id)}`}
+        to={`/app/workspaces/${encodeURIComponent(destination.id)}/projects`}
       />
     )
   }

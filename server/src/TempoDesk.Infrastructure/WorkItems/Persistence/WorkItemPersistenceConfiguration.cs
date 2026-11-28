@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata;
 using TempoDesk.Application.WorkItems;
 
 namespace TempoDesk.Infrastructure.WorkItems.Persistence;
@@ -138,10 +139,11 @@ public static class WorkItemPersistenceConfiguration
             entity.Property(task => task.CreatedAt)
                 .HasColumnName("created_at")
                 .HasDefaultValueSql("CURRENT_TIMESTAMP");
-            entity.Property(task => task.UpdatedAt)
+            var updatedAt = entity.Property(task => task.UpdatedAt)
                 .HasColumnName("updated_at")
                 .HasDefaultValueSql("CURRENT_TIMESTAMP")
                 .ValueGeneratedOnAddOrUpdate();
+            updatedAt.Metadata.SetBeforeSaveBehavior(PropertySaveBehavior.Save);
             entity.Property(task => task.DeletedAt)
                 .HasColumnName("deleted_at");
             entity.HasOne(task => task.Project)

@@ -16,6 +16,13 @@ export {
   PasswordInput,
   type PasswordInputProps,
 } from './components/PasswordInput/PasswordInput'
+export {
+  SearchSelect,
+  Select,
+  type SearchSelectProps,
+  type SelectOption,
+  type SelectProps,
+} from './components/Select/Select'
 export { Spinner, type SpinnerProps } from './components/Spinner/Spinner'
 export { Text, type TextProps } from './components/Text/Text'
 export {
