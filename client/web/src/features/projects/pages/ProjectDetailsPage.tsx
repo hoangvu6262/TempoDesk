@@ -1,3 +1,12 @@
+import {
+  IconCalendar,
+  IconColumns,
+  IconFileText,
+  IconForms,
+  IconGlobe,
+  IconListDetails,
+  IconTimeline,
+} from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Link,
@@ -22,6 +31,16 @@ import { canManageProjects } from '../project-permissions'
 import type { ProjectTaskRouteContext } from '../../tasks/routes/task-route-context'
 import type { ProjectRouteState } from './ProjectListPage'
 import './ProjectPages.scss'
+
+const PROJECT_TABS = [
+  { to: '.', label: 'Summary', icon: IconGlobe },
+  { to: 'backlog', label: 'Backlog', icon: IconListDetails },
+  { to: 'tasks', label: 'Board', icon: IconColumns, id: 'project-board-tab' },
+  { to: 'calendar', label: 'Calendar', icon: IconCalendar },
+  { to: 'timeline', label: 'Timeline', icon: IconTimeline },
+  { label: 'Docs', icon: IconFileText },
+  { label: 'Forms', icon: IconForms },
+] as const
 
 export function ProjectDetailsPage() {
   const { projectId } = useParams()
@@ -199,10 +218,7 @@ export function ProjectDetailsPage() {
         ← Projects
       </Link>
       <header className="td-project-page__header">
-        <div>
-          <p className="td-project-page__eyebrow">Project workspace</p>
-          <h1 id="project-heading">{project.name}</h1>
-        </div>
+        <h1 id="project-heading">{project.name}</h1>
         {canManageProjects(workspace.role) && !accessRevoked && !editing && (
           <Button variant="secondary" onClick={startEdit}>
             Edit project
@@ -232,10 +248,26 @@ export function ProjectDetailsPage() {
       ) : (
         <>
           <nav className="td-project-page__tabs" aria-label="Project">
-            <NavLink to="." end>
-              Overview
-            </NavLink>
-            <NavLink to="tasks">Tasks</NavLink>
+            {PROJECT_TABS.map(({ label, icon: Icon, ...tab }) =>
+              'to' in tab ? (
+                <NavLink
+                  key={label}
+                  to={tab.to}
+                  end={tab.to === '.'}
+                  id={'id' in tab ? tab.id : undefined}
+                >
+                  <Icon aria-hidden="true" /> {label}
+                </NavLink>
+              ) : (
+                <span
+                  key={label}
+                  aria-disabled="true"
+                  title={`${label} is not available yet`}
+                >
+                  <Icon aria-hidden="true" /> {label}
+                </span>
+              ),
+            )}
           </nav>
           <Outlet
             context={{ workspace, project } satisfies ProjectTaskRouteContext}

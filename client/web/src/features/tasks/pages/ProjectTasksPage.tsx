@@ -86,9 +86,9 @@ export function ProjectTasksPage() {
     setLoadVersion((value) => value + 1)
   }
 
-  function openCreate(status?: TaskStatus) {
+  function openCreate(status: TaskStatus) {
     const path = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`
-    navigate(status ? `${path}?status=${encodeURIComponent(status)}` : path)
+    navigate(`${path}?status=${encodeURIComponent(status)}`)
   }
 
   const addTask = useCallback(
@@ -186,22 +186,8 @@ export function ProjectTasksPage() {
   }
 
   return (
-    <section className="td-task-workspace" aria-labelledby="tasks-heading">
+    <section className="td-task-workspace" aria-labelledby="project-board-tab">
       <div className="td-task-workspace__list">
-        <div className="td-task-workspace__header">
-          <h2 id="tasks-heading" tabIndex={-1}>
-            Tasks
-          </h2>
-          {canManage && !taskCreateMatch && (
-            <Button
-              size="small"
-              disabled={!tasks || !!error || moving}
-              onClick={() => openCreate()}
-            >
-              New task
-            </Button>
-          )}
-        </div>
         {moveError && !error && (
           <Alert variant="error" role="alert" title="Task move failed">
             <p>{moveError}</p>

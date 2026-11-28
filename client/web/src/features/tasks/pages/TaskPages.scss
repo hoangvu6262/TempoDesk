@@ -7,19 +7,6 @@
     min-width: 0;
   }
 
-  &__header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-4);
-    margin-bottom: var(--space-2);
-  }
-
-  &__header h2 {
-    margin: 0;
-    font-size: var(--font-size-heading-2);
-  }
-
   &__state {
     display: flex;
     min-height: 9rem;

@@ -158,7 +158,7 @@ export function TaskBoard({
     const trigger = boardRef.current?.querySelector<HTMLButtonElement>(
       `[data-task-action="${CSS.escape(actionFocus.current)}"]`,
     )
-    const focusTarget = trigger ?? document.getElementById('tasks-heading')
+    const focusTarget = trigger ?? document.getElementById('project-board-tab')
     focusTarget?.focus()
     actionFocus.current = null
   }, [moving])

@@ -83,11 +83,16 @@
 
   &__tabs {
     display: flex;
-    gap: var(--space-4);
+    flex-wrap: wrap;
+    gap: 0 var(--space-4);
     border-bottom: 1px solid var(--color-border);
   }
 
-  &__tabs a {
+  &__tabs a,
+  &__tabs > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
     margin-bottom: -1px;
     border-bottom: 2px solid transparent;
     padding: var(--space-2) var(--space-1);
@@ -95,6 +100,15 @@
     font-size: var(--font-size-label);
     font-weight: var(--font-weight-medium);
     text-decoration: none;
+  }
+
+  &__tabs svg {
+    width: var(--icon-size-small);
+    height: var(--icon-size-small);
+  }
+
+  &__tabs [aria-disabled] {
+    opacity: 0.6;
   }
 
   &__tabs a:hover,
