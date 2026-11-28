@@ -1,0 +1,63 @@
+.td-auth-layout {
+  display: grid;
+  min-height: 100vh;
+  min-height: 100dvh;
+  grid-template-columns: minmax(0, 27rem);
+  align-content: safe center;
+  justify-content: center;
+  gap: var(--space-6);
+  padding: var(--space-8) var(--space-4);
+  background: var(--color-background);
+
+  &__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--color-text);
+    font-weight: var(--font-weight-semibold);
+    text-decoration: none;
+  }
+  &__brand-mark {
+    display: grid;
+    width: var(--control-height-small);
+    height: var(--control-height-small);
+    place-items: center;
+    border-radius: var(--radius-medium);
+    background: var(--color-primary);
+    color: var(--color-primary-contrast);
+  }
+  &__card {
+    width: 100%;
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+    box-shadow: var(--shadow-raised);
+  }
+  &__header,
+  &__content,
+  &__footer {
+    padding: var(--space-5);
+  }
+  &__header {
+    display: grid;
+    gap: var(--space-2);
+    border-bottom: 1px solid var(--color-border);
+  }
+  &__footer {
+    border-top: 1px solid var(--color-border);
+    color: var(--color-text-muted);
+    font-size: var(--font-size-caption);
+    text-align: center;
+  }
+}
+
+@media (max-width: 640px) {
+  .td-auth-layout {
+    padding: var(--space-6) var(--space-3);
+  }
+  .td-auth-layout__header,
+  .td-auth-layout__content,
+  .td-auth-layout__footer {
+    padding: var(--space-5) var(--space-4);
+  }
+}
