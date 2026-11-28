@@ -133,6 +133,12 @@
     white-space: nowrap;
   }
 
+  &__label {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
   &__item-content small,
   &__empty {
     color: var(--color-text-muted);

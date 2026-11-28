@@ -15,6 +15,7 @@ import { useTaskListRoute } from '../routes/task-route-context'
 import { taskActionError, taskFieldError } from '../task-errors'
 import { taskDraftChanges, toTaskDraft } from '../task-draft'
 import { canManageTasks } from '../task-permissions'
+import { TaskPrioritySelect } from './TaskPriority'
 import { TaskRichTextEditor } from './TaskRichTextEditor'
 
 const TASK_TITLE_MAX_LENGTH = 300
@@ -43,14 +44,6 @@ const STATUS_OPTIONS = [
   { value: 'todo', label: 'To do' },
   { value: 'in_progress', label: 'In progress' },
   { value: 'done', label: 'Done' },
-]
-
-const PRIORITY_OPTIONS = [
-  { value: 'none', label: 'No priority' },
-  { value: 'low', label: 'Low' },
-  { value: 'medium', label: 'Medium' },
-  { value: 'high', label: 'High' },
-  { value: 'urgent', label: 'Urgent' },
 ]
 
 export function TaskCreatePanel() {
@@ -444,14 +437,11 @@ function TaskFormPanel({
           error={taskFieldError(serverError, 'priority')}
         >
           {(props) => (
-            <Select
+            <TaskPrioritySelect
               {...props}
-              options={PRIORITY_OPTIONS}
               disabled={submitting || disabled}
               value={draft.priority}
-              onValueChange={(value) =>
-                updateDraft('priority', value as TaskPriority)
-              }
+              onValueChange={(priority) => updateDraft('priority', priority)}
             />
           )}
         </FormField>

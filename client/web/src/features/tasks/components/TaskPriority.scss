@@ -1,0 +1,24 @@
+.td-task-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+
+  &__icon {
+    width: var(--icon-size-small);
+    height: var(--icon-size-small);
+    flex: none;
+    color: var(--color-text-muted);
+  }
+
+  &__icon[data-priority='low'] {
+    color: var(--color-info);
+  }
+
+  &__icon:is([data-priority='medium'], [data-priority='high']) {
+    color: var(--color-warning);
+  }
+
+  &__icon[data-priority='urgent'] {
+    color: var(--color-danger);
+  }
+}

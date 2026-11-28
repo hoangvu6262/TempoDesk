@@ -2,7 +2,6 @@ import {
   IconCalendar,
   IconCircle,
   IconCircleCheck,
-  IconFlag,
   IconPlus,
   IconProgress,
   IconUser,
@@ -12,12 +11,9 @@ import { NavLink } from 'react-router'
 import type { TaskStatus, WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
 import { nextBoardAnchor } from '../task-board-view'
-import {
-  formatTaskDate,
-  taskPriorityLabel,
-  taskStatusLabel,
-} from '../task-display'
+import { formatTaskDate, taskStatusLabel } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
+import { TaskPriorityLabel } from './TaskPriority'
 
 const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 
@@ -101,10 +97,7 @@ function TaskItem({
         </span>
         <span className="td-task-list__metadata">
           {nested && <span>{taskStatusLabel(task.status)}</span>}
-          <span>
-            <IconFlag aria-hidden="true" />
-            {taskPriorityLabel(task.priority)}
-          </span>
+          <TaskPriorityLabel priority={task.priority} />
           {task.dueDate && (
             <span>
               <IconCalendar aria-hidden="true" />

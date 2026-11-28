@@ -1,13 +1,18 @@
 import { Combobox } from '@base-ui/react/combobox'
 import { Select as BaseSelect } from '@base-ui/react/select'
 import { IconCheck, IconChevronDown, IconSearch } from '@tabler/icons-react'
-import type { ButtonHTMLAttributes, InputHTMLAttributes } from 'react'
+import type {
+  ButtonHTMLAttributes,
+  InputHTMLAttributes,
+  ReactNode,
+} from 'react'
 import './Select.scss'
 
 export type SelectOption = {
   value: string
   label: string
   group?: string
+  icon?: ReactNode
 }
 
 type SharedSelectProps = {
@@ -31,6 +36,7 @@ export function Select({
   className,
   ...triggerProps
 }: SelectProps) {
+  const selectedIcon = options.find((option) => option.value === value)?.icon
   return (
     <BaseSelect.Root
       items={options}
@@ -43,7 +49,14 @@ export function Select({
         {...triggerProps}
         className={['td-select__trigger', className].filter(Boolean).join(' ')}
       >
-        <BaseSelect.Value placeholder={placeholder} />
+        {selectedIcon ? (
+          <span className="td-select__label">
+            {selectedIcon}
+            <BaseSelect.Value placeholder={placeholder} />
+          </span>
+        ) : (
+          <BaseSelect.Value placeholder={placeholder} />
+        )}
         <BaseSelect.Icon className="td-select__icon">
           <IconChevronDown />
         </BaseSelect.Icon>
@@ -66,7 +79,14 @@ export function Select({
                     <IconCheck />
                   </BaseSelect.ItemIndicator>
                   <BaseSelect.ItemText className="td-select__item-content">
-                    {option.label}
+                    {option.icon ? (
+                      <span className="td-select__label">
+                        {option.icon}
+                        {option.label}
+                      </span>
+                    ) : (
+                      option.label
+                    )}
                   </BaseSelect.ItemText>
                 </BaseSelect.Item>
               ))}

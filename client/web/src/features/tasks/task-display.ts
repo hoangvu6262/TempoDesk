@@ -1,5 +1,13 @@
 import type { TaskPriority, TaskStatus } from '../../api/task-api'
 
+export const TASK_PRIORITIES = [
+  'none',
+  'low',
+  'medium',
+  'high',
+  'urgent',
+] as const
+
 const TASK_STATUS_LABELS = {
   todo: 'To do',
   in_progress: 'In progress',

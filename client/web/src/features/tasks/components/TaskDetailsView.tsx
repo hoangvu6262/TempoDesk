@@ -15,22 +15,18 @@ import { Select } from '../../../ui'
 import {
   formatTaskDate,
   formatTaskEstimate,
-  taskPriorityLabel,
   taskStatusLabel,
 } from '../task-display'
 import { TaskDescription } from './TaskDescription'
 import { TaskInlineField } from './TaskInlineField'
 import { TaskPerson } from './TaskPerson'
+import { TaskPriorityLabel, TaskPrioritySelect } from './TaskPriority'
 
 const STATUS_OPTIONS = [
   { value: 'todo', label: taskStatusLabel('todo') },
   { value: 'in_progress', label: taskStatusLabel('in_progress') },
   { value: 'done', label: taskStatusLabel('done') },
 ]
-
-const PRIORITY_OPTIONS = (
-  ['none', 'low', 'medium', 'high', 'urgent'] as const
-).map((priority) => ({ value: priority, label: taskPriorityLabel(priority) }))
 
 type TaskDetailsViewProps = {
   task: WorkTask
@@ -169,26 +165,19 @@ export function TaskDetailsView({
               </dt>
               <dd>
                 {onUpdate ? (
-                  <Select
+                  <TaskPrioritySelect
                     className="td-task-details__field-trigger"
                     aria-label="Task priority"
-                    options={PRIORITY_OPTIONS}
                     value={task.priority}
                     disabled={disabled}
-                    onValueChange={(value) => {
-                      const option = PRIORITY_OPTIONS.find(
-                        ({ value: priority }) => priority === value,
-                      )
-                      if (option && option.value !== task.priority) {
-                        void onUpdate(
-                          { priority: option.value },
-                          'Priority updated.',
-                        )
+                    onValueChange={(priority) => {
+                      if (priority !== task.priority) {
+                        void onUpdate({ priority }, 'Priority updated.')
                       }
                     }}
                   />
                 ) : (
-                  taskPriorityLabel(task.priority)
+                  <TaskPriorityLabel priority={task.priority} />
                 )}
               </dd>
             </div>
