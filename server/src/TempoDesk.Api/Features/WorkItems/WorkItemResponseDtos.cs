@@ -29,7 +29,8 @@ public sealed record TaskResponseDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<AssigneeResponseDto> Assignees,
-    IReadOnlyList<LabelResponseDto> Labels);
+    IReadOnlyList<LabelResponseDto> Labels,
+    string? ReporterEmail);
 
 public sealed record TaskCommentResponseDto(
     Guid Id,

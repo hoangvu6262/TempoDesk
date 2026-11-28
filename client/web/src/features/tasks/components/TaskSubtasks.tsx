@@ -1,6 +1,9 @@
+import { IconPencil, IconPlus } from '@tabler/icons-react'
 import { Link, useNavigate } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
-import { Button, Checkbox } from '../../../ui'
+import { Checkbox } from '../../../ui'
+import { taskStatusLabel } from '../task-display'
+import { TaskDetailIconAction } from './TaskDetailIconAction'
 
 type TaskSubtasksProps = {
   tasks: WorkTask[] | undefined
@@ -26,13 +29,15 @@ export function TaskSubtasks({
   )
 
   return (
-    <section aria-labelledby="task-subtasks-heading">
+    <section
+      className="td-task-details__subtasks"
+      aria-labelledby="task-subtasks-heading"
+    >
       <div className="td-task-details__section-heading">
         <h3 id="task-subtasks-heading">Subtasks</h3>
         {canManage && (
-          <Button
-            size="small"
-            variant="secondary"
+          <TaskDetailIconAction
+            label="Add subtask"
             disabled={disabled}
             onClick={() =>
               navigate(
@@ -40,36 +45,53 @@ export function TaskSubtasks({
               )
             }
           >
-            Add subtask
-          </Button>
+            <IconPlus />
+          </TaskDetailIconAction>
         )}
       </div>
       {!children && <p role="status">Subtasks are currently unavailable.</p>}
       {children?.length === 0 && <p>No subtasks</p>}
       {children && children.length > 0 && (
-        <ul className="td-task-details__entries">
-          {children.map((child) => (
-            <li key={child.id} className="td-task-details__row">
-              {canManage ? (
-                <Checkbox
-                  label={`Complete ${child.title}`}
-                  checked={child.status === 'done'}
-                  disabled={disabled}
-                  onCheckedChange={(isDone) => onToggle(child, isDone)}
-                />
-              ) : (
-                <span>{child.status === 'done' ? 'Done' : 'Open'}</span>
-              )}
-              <Link to={`${boardPath}/${encodeURIComponent(child.id)}`}>
-                {child.title}
-              </Link>
-              {canManage && !disabled && (
-                <Link to={`${boardPath}/${encodeURIComponent(child.id)}/edit`}>
-                  Edit<span className="td-visually-hidden"> {child.title}</span>
+        <ul className="td-task-details__subtask-list">
+          {children.map((child) => {
+            const childPath = `${boardPath}/${encodeURIComponent(child.id)}`
+            const editLabel = `Edit ${child.title}`
+            return (
+              <li key={child.id} className="td-task-details__subtask">
+                {canManage && (
+                  <Checkbox
+                    label={
+                      <span className="td-visually-hidden">
+                        Complete {child.title}
+                      </span>
+                    }
+                    checked={child.status === 'done'}
+                    disabled={disabled}
+                    onCheckedChange={(isDone) => onToggle(child, isDone)}
+                  />
+                )}
+                <Link className="td-task-details__subtask-link" to={childPath}>
+                  {child.title}
                 </Link>
-              )}
-            </li>
-          ))}
+                <span
+                  className="td-task-details__subtask-status"
+                  data-status={child.status}
+                >
+                  {taskStatusLabel(child.status)}
+                </span>
+                {canManage && !disabled && (
+                  <Link
+                    className="td-task-details__subtask-edit"
+                    to={`${childPath}/edit`}
+                    aria-label={editLabel}
+                    title={editLabel}
+                  >
+                    <IconPencil aria-hidden="true" />
+                  </Link>
+                )}
+              </li>
+            )
+          })}
         </ul>
       )}
     </section>

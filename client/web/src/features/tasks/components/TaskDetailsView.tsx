@@ -1,3 +1,14 @@
+import {
+  IconCalendar,
+  IconCalendarDue,
+  IconClock,
+  IconFlag,
+  IconListDetails,
+  IconSubtask,
+  IconTag,
+  IconUser,
+  IconUsers,
+} from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import type { TaskDraft, WorkTask } from '../../../api/task-api'
 import { Select } from '../../../ui'
@@ -9,6 +20,7 @@ import {
 } from '../task-display'
 import { TaskDescription } from './TaskDescription'
 import { TaskInlineField } from './TaskInlineField'
+import { TaskPerson } from './TaskPerson'
 
 const STATUS_OPTIONS = [
   { value: 'todo', label: taskStatusLabel('todo') },
@@ -26,7 +38,7 @@ type TaskDetailsViewProps = {
   children?: ReactNode
   assigneeEditor?: ReactNode
   labelEditor?: ReactNode
-  titleActions?: ReactNode
+  editor?: ReactNode
   parentLink?: ReactNode
   disabled?: boolean
   onUpdate?: (
@@ -41,7 +53,7 @@ export function TaskDetailsView({
   children,
   assigneeEditor,
   labelEditor,
-  titleActions,
+  editor,
   parentLink,
   disabled = false,
   onUpdate,
@@ -49,21 +61,21 @@ export function TaskDetailsView({
   return (
     <div className="td-task-details__layout">
       <div className="td-task-details__main">
-        <div className="td-task-details__section-heading">
-          {heading}
-          {titleActions}
+        {heading}
+        {editor}
+        <div className="td-task-details__main-content" hidden={!!editor}>
+          <TaskDescription
+            description={task.description}
+            disabled={disabled}
+            onSave={
+              onUpdate
+                ? (description) =>
+                    onUpdate({ description }, 'Description updated.')
+                : undefined
+            }
+          />
+          {children}
         </div>
-        <TaskDescription
-          description={task.description}
-          disabled={disabled}
-          onSave={
-            onUpdate
-              ? (description) =>
-                  onUpdate({ description }, 'Description updated.')
-              : undefined
-          }
-        />
-        {children}
       </div>
 
       <div className="td-task-details__sidebar">
@@ -102,50 +114,63 @@ export function TaskDetailsView({
           <h3 id="task-metadata-heading">Details</h3>
           <dl className="td-task-details__fields">
             <div>
-              <dt>Assignees</dt>
+              <dt>
+                <IconUsers aria-hidden="true" /> Assignees
+              </dt>
               <dd>
-                {task.assignees.length === 0 ? (
-                  <span className="td-task-details__empty">Unassigned</span>
-                ) : (
-                  <ul className="td-task-details__chips">
-                    {task.assignees.map(({ userId, email }) => (
-                      <li key={userId}>{email}</li>
-                    ))}
-                  </ul>
-                )}
-                {assigneeEditor}
+                {assigneeEditor ??
+                  (task.assignees.length === 0 ? (
+                    <span className="td-task-details__empty">Unassigned</span>
+                  ) : (
+                    <ul className="td-task-details__chips">
+                      {task.assignees.map(({ userId, email }) => (
+                        <li key={userId}>
+                          <TaskPerson email={email} />
+                        </li>
+                      ))}
+                    </ul>
+                  ))}
               </dd>
             </div>
             {parentLink && (
               <div>
-                <dt>Parent</dt>
+                <dt>
+                  <IconSubtask aria-hidden="true" /> Parent
+                </dt>
                 <dd>{parentLink}</dd>
               </div>
             )}
             <div>
-              <dt>Labels</dt>
+              <dt>
+                <IconTag aria-hidden="true" /> Labels
+              </dt>
               <dd>
-                {task.labels.length === 0 ? (
-                  <span className="td-task-details__empty">No labels</span>
-                ) : (
-                  <ul className="td-task-details__chips">
-                    {task.labels.map(({ id, name }) => (
-                      <li key={id}>{name}</li>
-                    ))}
-                  </ul>
-                )}
-                {labelEditor}
+                {labelEditor ??
+                  (task.labels.length === 0 ? (
+                    <span className="td-task-details__empty">No labels</span>
+                  ) : (
+                    <ul className="td-task-details__chips">
+                      {task.labels.map(({ id, name }) => (
+                        <li key={id}>{name}</li>
+                      ))}
+                    </ul>
+                  ))}
               </dd>
             </div>
             <div>
-              <dt>Type</dt>
+              <dt>
+                <IconListDetails aria-hidden="true" /> Type
+              </dt>
               <dd>{task.parentTaskId ? 'Subtask' : 'Task'}</dd>
             </div>
             <div>
-              <dt>Priority</dt>
+              <dt>
+                <IconFlag aria-hidden="true" /> Priority
+              </dt>
               <dd>
                 {onUpdate ? (
                   <Select
+                    className="td-task-details__field-trigger"
                     aria-label="Task priority"
                     options={PRIORITY_OPTIONS}
                     value={task.priority}
@@ -168,12 +193,13 @@ export function TaskDetailsView({
               </dd>
             </div>
             <div>
-              <dt>Due date</dt>
+              <dt>
+                <IconCalendarDue aria-hidden="true" /> Due date
+              </dt>
               <dd>
                 {onUpdate ? (
                   <TaskInlineField
                     label="Due date"
-                    displayValue={formatTaskDate(task.dueDate)}
                     value={task.dueDate ?? ''}
                     type="date"
                     disabled={disabled}
@@ -190,12 +216,13 @@ export function TaskDetailsView({
               </dd>
             </div>
             <div>
-              <dt>Start date</dt>
+              <dt>
+                <IconCalendar aria-hidden="true" /> Start date
+              </dt>
               <dd>
                 {onUpdate ? (
                   <TaskInlineField
                     label="Start date"
-                    displayValue={formatTaskDate(task.startDate)}
                     value={task.startDate ?? ''}
                     type="date"
                     disabled={disabled}
@@ -212,12 +239,13 @@ export function TaskDetailsView({
               </dd>
             </div>
             <div>
-              <dt>Estimate</dt>
+              <dt>
+                <IconClock aria-hidden="true" /> Estimate
+              </dt>
               <dd>
                 {onUpdate ? (
                   <TaskInlineField
                     label="Estimate (minutes)"
-                    displayValue={formatTaskEstimate(task.estimatedMinutes)}
                     value={task.estimatedMinutes?.toString() ?? ''}
                     type="number"
                     disabled={disabled}
@@ -230,6 +258,18 @@ export function TaskDetailsView({
                   />
                 ) : (
                   formatTaskEstimate(task.estimatedMinutes)
+                )}
+              </dd>
+            </div>
+            <div>
+              <dt>
+                <IconUser aria-hidden="true" /> Reporter
+              </dt>
+              <dd>
+                {task.reporterEmail ? (
+                  <TaskPerson email={task.reporterEmail} />
+                ) : (
+                  <span className="td-task-details__empty">Not available</span>
                 )}
               </dd>
             </div>

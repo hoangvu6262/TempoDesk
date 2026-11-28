@@ -8,6 +8,9 @@ import type {
 import { Alert, Button, FormField, Spinner } from '../../../ui'
 import { taskActionError } from '../task-errors'
 import { buildTaskTimeline, type TaskTimelineFilter } from '../task-preview'
+import { TaskPerson } from './TaskPerson'
+import { TaskRichTextContent } from './TaskRichTextContent'
+import { TaskRichTextEditor } from './TaskRichTextEditor'
 
 const FILTERS = [
   { value: 'all', label: 'All' },
@@ -141,15 +144,14 @@ export function TaskHistory({
             >
               <FormField label="Add a comment">
                 {(props) => (
-                  <textarea
+                  <TaskRichTextEditor
                     {...props}
+                    label="Add a comment"
                     autoFocus
-                    className="td-task-form__control td-task-form__textarea"
-                    rows={3}
                     value={comment}
                     disabled={disabled}
                     placeholder="Write a comment"
-                    onChange={(event) => setComment(event.target.value)}
+                    onChange={setComment}
                   />
                 )}
               </FormField>
@@ -192,10 +194,14 @@ export function TaskHistory({
               <li key={`${entry.type}-${entry.item.id}`}>
                 <div className="td-task-details__row">
                   {entry.type === 'comment' ? (
-                    <strong>{entry.item.authorEmail}</strong>
+                    <strong>
+                      <TaskPerson email={entry.item.authorEmail} />
+                    </strong>
                   ) : (
                     <>
-                      <strong>{entry.item.actorEmail}</strong>
+                      <strong>
+                        <TaskPerson email={entry.item.actorEmail} />
+                      </strong>
                       <span>
                         {ACTIVITY_LABELS[entry.item.eventType] ??
                           'Updated this task'}
@@ -207,9 +213,7 @@ export function TaskHistory({
                   </time>
                 </div>
                 {entry.type === 'comment' && (
-                  <p className="td-task-details__description">
-                    {entry.item.body}
-                  </p>
+                  <TaskRichTextContent value={entry.item.body} />
                 )}
               </li>
             ))}

@@ -15,6 +15,7 @@ import { useTaskListRoute } from '../routes/task-route-context'
 import { taskActionError, taskFieldError } from '../task-errors'
 import { taskDraftChanges, toTaskDraft } from '../task-draft'
 import { canManageTasks } from '../task-permissions'
+import { TaskRichTextEditor } from './TaskRichTextEditor'
 
 const TASK_TITLE_MAX_LENGTH = 300
 
@@ -140,7 +141,31 @@ function TaskEditEntry({
   )
 }
 
-function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
+export function TaskPreviewEditForm({
+  task,
+  onFinish,
+  onBusyChange,
+}: {
+  task: WorkTask
+  onFinish: (savedTask?: WorkTask) => void
+  onBusyChange: (isBusy: boolean) => void
+}) {
+  return (
+    <TaskFormPanel originalTask={task} embedded={{ onFinish, onBusyChange }} />
+  )
+}
+
+function TaskFormPanel({
+  originalTask: initialTask,
+  embedded,
+}: {
+  originalTask?: WorkTask
+  embedded?: {
+    onFinish: (savedTask?: WorkTask) => void
+    onBusyChange: (isBusy: boolean) => void
+  }
+}) {
+  const [originalTask] = useState(initialTask)
   const navigate = useNavigate()
   const { workspace, project, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
@@ -192,12 +217,15 @@ function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
       : 'New task'
 
   function close() {
-    if (!isBusy) navigate(returnPath, { replace: true })
+    if (isBusy) return
+    if (embedded) embedded.onFinish()
+    else navigate(returnPath, { replace: true })
   }
 
   async function reloadTask() {
     if (!originalTask || isBusy) return
     setReloading(true)
+    embedded?.onBusyChange(true)
     try {
       const latest = await api.getTask(workspace.id, originalTask.id)
       if (latest.id !== originalTask.id || !saveTask(latest)) {
@@ -216,6 +244,7 @@ function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
       )
     } finally {
       setReloading(false)
+      embedded?.onBusyChange(false)
     }
   }
 
@@ -261,6 +290,7 @@ function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
     if (nextTitleError || nextDueDateError || nextEstimateError) return
 
     setSubmitting(true)
+    embedded?.onBusyChange(true)
     setRequestError(undefined)
     setServerError(undefined)
     try {
@@ -287,6 +317,10 @@ function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
         setRequestError(
           'The server returned a task outside the current project.',
         )
+        return
+      }
+      if (embedded) {
+        embedded.onFinish(task)
         return
       }
       navigate(`${tasksPath}/${encodeURIComponent(task.id)}`, {
@@ -332,8 +366,173 @@ function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
       }
     } finally {
       setSubmitting(false)
+      embedded?.onBusyChange(false)
     }
   }
+
+  const form = !allowed ? (
+    <Alert variant="warning" role="alert" title="Task form unavailable">
+      You do not have permission to manage tasks in this workspace.
+    </Alert>
+  ) : (
+    <form className="td-task-form" onSubmit={submit}>
+      {requestError && (
+        <Alert variant="error" role="alert">
+          {requestError}
+        </Alert>
+      )}
+      {hasConflict && (
+        <Button
+          type="button"
+          size="small"
+          variant="secondary"
+          loading={reloading}
+          onClick={() => void reloadTask()}
+        >
+          Reload latest version
+        </Button>
+      )}
+      <FormField
+        label="Title"
+        required
+        error={titleError ?? taskFieldError(serverError, 'title')}
+      >
+        {(props) => (
+          <Input
+            {...props}
+            autoFocus
+            disabled={submitting || disabled}
+            maxLength={TASK_TITLE_MAX_LENGTH + 1}
+            value={draft.title}
+            onChange={(event) => updateDraft('title', event.target.value)}
+          />
+        )}
+      </FormField>
+
+      <FormField
+        label="Description"
+        error={taskFieldError(serverError, 'description')}
+      >
+        {(props) => (
+          <TaskRichTextEditor
+            {...props}
+            label="Description"
+            placeholder="Write a description"
+            disabled={submitting || disabled}
+            value={draft.description}
+            onChange={(value) => updateDraft('description', value)}
+          />
+        )}
+      </FormField>
+
+      <div className="td-task-form__row">
+        <FormField label="Status" error={taskFieldError(serverError, 'status')}>
+          {(props) => (
+            <Select
+              {...props}
+              options={STATUS_OPTIONS}
+              disabled={submitting || disabled}
+              value={draft.status}
+              onValueChange={(value) =>
+                updateDraft('status', value as TaskStatus)
+              }
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Priority"
+          error={taskFieldError(serverError, 'priority')}
+        >
+          {(props) => (
+            <Select
+              {...props}
+              options={PRIORITY_OPTIONS}
+              disabled={submitting || disabled}
+              value={draft.priority}
+              onValueChange={(value) =>
+                updateDraft('priority', value as TaskPriority)
+              }
+            />
+          )}
+        </FormField>
+      </div>
+
+      <div className="td-task-form__row">
+        <FormField
+          label="Start date"
+          error={taskFieldError(serverError, 'startDate')}
+        >
+          {(props) => (
+            <Input
+              {...props}
+              type="date"
+              disabled={submitting || disabled}
+              value={draft.startDate}
+              onChange={(event) => updateDraft('startDate', event.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Due date"
+          error={dueDateError ?? taskFieldError(serverError, 'dueDate')}
+        >
+          {(props) => (
+            <Input
+              {...props}
+              type="date"
+              disabled={submitting || disabled}
+              value={draft.dueDate}
+              onChange={(event) => updateDraft('dueDate', event.target.value)}
+            />
+          )}
+        </FormField>
+      </div>
+
+      <FormField
+        label="Estimate (minutes)"
+        error={estimateError ?? taskFieldError(serverError, 'estimatedMinutes')}
+      >
+        {(props) => (
+          <Input
+            {...props}
+            type="number"
+            inputMode="numeric"
+            min={1}
+            step={1}
+            disabled={submitting || disabled}
+            value={draft.estimatedMinutes}
+            onChange={(event) =>
+              updateDraft('estimatedMinutes', event.target.value)
+            }
+          />
+        )}
+      </FormField>
+
+      <div className="td-task-form__actions">
+        <Button
+          type="submit"
+          loading={submitting}
+          disabled={disabled || hasConflict || reloading}
+        >
+          {originalTask
+            ? 'Save changes'
+            : parentTaskId
+              ? 'Create subtask'
+              : 'Create task'}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          disabled={isBusy}
+          onClick={close}
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
+
+  if (embedded) return form
 
   return (
     <Dialog.Root
@@ -356,188 +555,7 @@ function TaskFormPanel({ originalTask }: { originalTask?: WorkTask }) {
                 Close
               </Dialog.Close>
             </header>
-
-            {!allowed ? (
-              <Alert
-                variant="warning"
-                role="alert"
-                title="Task form unavailable"
-              >
-                You do not have permission to manage tasks in this workspace.
-              </Alert>
-            ) : (
-              <form className="td-task-form" onSubmit={submit}>
-                {requestError && (
-                  <Alert variant="error" role="alert">
-                    {requestError}
-                  </Alert>
-                )}
-                {hasConflict && (
-                  <Button
-                    type="button"
-                    size="small"
-                    variant="secondary"
-                    loading={reloading}
-                    onClick={() => void reloadTask()}
-                  >
-                    Reload latest version
-                  </Button>
-                )}
-                <FormField
-                  label="Title"
-                  required
-                  error={titleError ?? taskFieldError(serverError, 'title')}
-                >
-                  {(props) => (
-                    <Input
-                      {...props}
-                      autoFocus
-                      disabled={submitting || disabled}
-                      maxLength={TASK_TITLE_MAX_LENGTH + 1}
-                      value={draft.title}
-                      onChange={(event) =>
-                        updateDraft('title', event.target.value)
-                      }
-                    />
-                  )}
-                </FormField>
-
-                <FormField
-                  label="Description"
-                  error={taskFieldError(serverError, 'description')}
-                >
-                  {(props) => (
-                    <textarea
-                      {...props}
-                      className="td-task-form__control td-task-form__textarea"
-                      disabled={submitting || disabled}
-                      rows={4}
-                      value={draft.description}
-                      onChange={(event) =>
-                        updateDraft('description', event.target.value)
-                      }
-                    />
-                  )}
-                </FormField>
-
-                <div className="td-task-form__row">
-                  <FormField
-                    label="Status"
-                    error={taskFieldError(serverError, 'status')}
-                  >
-                    {(props) => (
-                      <Select
-                        {...props}
-                        options={STATUS_OPTIONS}
-                        disabled={submitting || disabled}
-                        value={draft.status}
-                        onValueChange={(value) =>
-                          updateDraft('status', value as TaskStatus)
-                        }
-                      />
-                    )}
-                  </FormField>
-                  <FormField
-                    label="Priority"
-                    error={taskFieldError(serverError, 'priority')}
-                  >
-                    {(props) => (
-                      <Select
-                        {...props}
-                        options={PRIORITY_OPTIONS}
-                        disabled={submitting || disabled}
-                        value={draft.priority}
-                        onValueChange={(value) =>
-                          updateDraft('priority', value as TaskPriority)
-                        }
-                      />
-                    )}
-                  </FormField>
-                </div>
-
-                <div className="td-task-form__row">
-                  <FormField
-                    label="Start date"
-                    error={taskFieldError(serverError, 'startDate')}
-                  >
-                    {(props) => (
-                      <Input
-                        {...props}
-                        type="date"
-                        disabled={submitting || disabled}
-                        value={draft.startDate}
-                        onChange={(event) =>
-                          updateDraft('startDate', event.target.value)
-                        }
-                      />
-                    )}
-                  </FormField>
-                  <FormField
-                    label="Due date"
-                    error={
-                      dueDateError ?? taskFieldError(serverError, 'dueDate')
-                    }
-                  >
-                    {(props) => (
-                      <Input
-                        {...props}
-                        type="date"
-                        disabled={submitting || disabled}
-                        value={draft.dueDate}
-                        onChange={(event) =>
-                          updateDraft('dueDate', event.target.value)
-                        }
-                      />
-                    )}
-                  </FormField>
-                </div>
-
-                <FormField
-                  label="Estimate (minutes)"
-                  error={
-                    estimateError ??
-                    taskFieldError(serverError, 'estimatedMinutes')
-                  }
-                >
-                  {(props) => (
-                    <Input
-                      {...props}
-                      type="number"
-                      inputMode="numeric"
-                      min={1}
-                      step={1}
-                      disabled={submitting || disabled}
-                      value={draft.estimatedMinutes}
-                      onChange={(event) =>
-                        updateDraft('estimatedMinutes', event.target.value)
-                      }
-                    />
-                  )}
-                </FormField>
-
-                <div className="td-task-form__actions">
-                  <Button
-                    type="submit"
-                    loading={submitting}
-                    disabled={disabled || hasConflict || reloading}
-                  >
-                    {originalTask
-                      ? 'Save changes'
-                      : parentTaskId
-                        ? 'Create subtask'
-                        : 'Create task'}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    disabled={isBusy}
-                    onClick={close}
-                  >
-                    Cancel
-                  </Button>
-                </div>
-              </form>
-            )}
+            {form}
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>

@@ -1,5 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { IconX } from '@tabler/icons-react'
+import { IconArrowUpRight, IconPencil, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import {
@@ -12,6 +12,7 @@ import { Alert, Button, IconButton, Spinner } from '../../../ui'
 import { useTaskListRoute } from '../routes/task-route-context'
 import { taskActionError } from '../task-errors'
 import { canManageTasks } from '../task-permissions'
+import { TaskPreviewEditForm } from './TaskCreatePanel'
 import { TaskDetailsView } from './TaskDetailsView'
 import { TaskHistory } from './TaskHistory'
 import { TaskAssigneeEditor, TaskLabelEditor } from './TaskMetadataEditors'
@@ -19,6 +20,11 @@ import { TaskSubtasks } from './TaskSubtasks'
 
 type TaskDetailsPanelContentProps = {
   taskId?: string
+}
+
+type TaskFeedback = {
+  variant: 'success' | 'error'
+  message: string
 }
 
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
@@ -38,13 +44,32 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [notFound, setNotFound] = useState(!taskId)
   const [loadVersion, setLoadVersion] = useState(0)
   const task = cachedTask ?? loadedTask
+  const parentTask = tasks?.find(({ id }) => id === task?.parentTaskId)
   const [isSaving, setSaving] = useState(false)
-  const [actionError, setActionError] = useState<string>()
-  const [actionSuccess, setActionSuccess] = useState<string>()
+  const [isEditing, setEditing] = useState(false)
+  const [isEditBusy, setEditBusy] = useState(false)
+  const [feedback, setFeedback] = useState<TaskFeedback | undefined>(() => {
+    const state: unknown = location.state
+    if (
+      state &&
+      typeof state === 'object' &&
+      'success' in state &&
+      typeof state.success === 'string'
+    ) {
+      return { variant: 'success', message: state.success }
+    }
+    return undefined
+  })
   const [historyVersion, setHistoryVersion] = useState(0)
   const [staleTask, setStaleTask] = useState<WorkTask>()
   const canManage = canManageTasks(workspace.role)
   const tasksPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks`
+
+  useEffect(() => {
+    if (feedback?.variant !== 'success') return
+    const timeout = window.setTimeout(() => setFeedback(undefined), 5000)
+    return () => window.clearTimeout(timeout)
+  }, [feedback])
 
   useEffect(() => {
     if (!taskId || cachedTask) return
@@ -105,20 +130,20 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   ) {
     if (!canManage || isSaving) return false
     setSaving(true)
-    setActionError(undefined)
-    setActionSuccess(undefined)
+    setFeedback(undefined)
     try {
       await action()
-      setActionSuccess(successMessage)
+      setFeedback({ variant: 'success', message: successMessage })
       setHistoryVersion((version) => version + 1)
       return true
     } catch (reason: unknown) {
-      setActionError(
-        taskActionError(
+      setFeedback({
+        variant: 'error',
+        message: taskActionError(
           reason,
           'Unable to save this change. Please try again.',
         ),
-      )
+      })
       return false
     } finally {
       setSaving(false)
@@ -161,19 +186,11 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
       {task?.title ?? (notFound ? 'Task not found' : 'Task details')}
     </Dialog.Title>
   )
-  const success =
-    typeof location.state === 'object' &&
-    location.state !== null &&
-    'success' in location.state &&
-    typeof location.state.success === 'string'
-      ? location.state.success
-      : undefined
-
   return (
     <Dialog.Root
       open
       onOpenChange={(isOpen) => {
-        if (!isOpen && !isSaving) close()
+        if (!isOpen && !isSaving && !isEditBusy) close()
       }}
     >
       <Dialog.Portal>
@@ -182,144 +199,187 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
           <Dialog.Popup className="td-task-details" aria-modal="true">
             <header className="td-task-details__topbar">
               <span>{project.name} / Board</span>
-              <Dialog.Close
-                render={
+              <div className="td-task-details__topbar-actions">
+                {task && canManage && !notFound && !error && (
                   <IconButton
                     size="small"
-                    aria-label="Close task details"
-                    disabled={isSaving}
-                  />
-                }
-              >
-                <IconX />
-              </Dialog.Close>
+                    aria-label="Edit task"
+                    title="Edit task"
+                    aria-expanded={isEditing}
+                    disabled={
+                      isSaving || isEditBusy || isEditing || !!staleTask
+                    }
+                    onClick={() => setEditing(true)}
+                  >
+                    <IconPencil />
+                  </IconButton>
+                )}
+                <Dialog.Close
+                  render={
+                    <IconButton
+                      size="small"
+                      aria-label="Close task details"
+                      disabled={isSaving || isEditBusy}
+                    />
+                  }
+                >
+                  <IconX />
+                </Dialog.Close>
+              </div>
             </header>
 
-            {(actionSuccess || success) && (
-              <Alert variant="success" role="status">
-                {actionSuccess || success}
-              </Alert>
-            )}
-            {actionError && (
-              <Alert variant="error" role="alert">
-                <p>{actionError}</p>
-              </Alert>
-            )}
-            {staleTask && (
-              <Button
-                size="small"
-                variant="secondary"
-                loading={isSaving}
-                onClick={() => reloadTask(staleTask)}
-              >
-                Reload latest version
-              </Button>
-            )}
+            <div className="td-task-details__body">
+              {staleTask && (
+                <Button
+                  className="td-task-details__reload"
+                  size="small"
+                  variant="secondary"
+                  loading={isSaving}
+                  onClick={() => reloadTask(staleTask)}
+                >
+                  Reload latest version
+                </Button>
+              )}
 
-            {task && !notFound && !error ? (
-              <TaskDetailsView
-                task={task}
-                heading={heading}
-                disabled={isSaving || !!staleTask}
-                onUpdate={
-                  canManage
-                    ? (patch, message) => updateTask(task, patch, message)
-                    : undefined
-                }
-                titleActions={
-                  canManage &&
-                  !isSaving && (
-                    <Link
-                      to={`${tasksPath}/${encodeURIComponent(task.id)}/edit`}
-                    >
-                      Edit task
-                    </Link>
-                  )
-                }
-                parentLink={
-                  task.parentTaskId && (
-                    <Link
-                      to={`${tasksPath}/${encodeURIComponent(task.parentTaskId)}`}
-                    >
-                      Open parent task
-                    </Link>
-                  )
-                }
-                assigneeEditor={
-                  canManage && (
-                    <TaskAssigneeEditor
-                      task={task}
-                      disabled={isSaving}
-                      onSave={(userIds) =>
-                        runAction(async () => {
-                          acceptTask(
-                            await api.replaceAssignees(task, userIds),
-                            task.id,
-                          )
-                        }, 'Assignees updated.')
-                      }
-                    />
-                  )
-                }
-                labelEditor={
-                  canManage && (
-                    <TaskLabelEditor
-                      task={task}
-                      disabled={isSaving}
-                      onSave={(names) =>
-                        runAction(async () => {
-                          acceptTask(
-                            await api.replaceLabels(task, names),
-                            task.id,
-                          )
-                        }, 'Labels updated.')
-                      }
-                    />
-                  )
-                }
-              >
-                <TaskSubtasks
-                  tasks={tasks}
-                  boardPath={tasksPath}
-                  parent={task}
-                  canManage={canManage}
-                  disabled={isSaving || !!staleTask}
-                  onToggle={toggleSubtask}
-                />
-                <TaskHistory
-                  api={api}
+              {task && !notFound && !error ? (
+                <TaskDetailsView
                   task={task}
-                  version={historyVersion}
-                  disabled={isSaving}
-                  onAddComment={
+                  heading={heading}
+                  disabled={isSaving || isEditing || !!staleTask}
+                  onUpdate={
                     canManage
-                      ? (body) =>
-                          runAction(async () => {
-                            await api.addComment(task, body)
-                          }, 'Comment posted.')
+                      ? (patch, message) => updateTask(task, patch, message)
                       : undefined
                   }
-                />
-              </TaskDetailsView>
-            ) : (
-              <div className="td-task-details__fallback">
-                {heading}
-                {notFound ? (
-                  <p className="td-task-details__empty" role="status">
-                    This task is unavailable in the current project.
-                  </p>
-                ) : error ? (
-                  <Alert variant="error" role="alert" title="Task unavailable">
-                    <p>{error}</p>
-                    <Button size="small" variant="secondary" onClick={retry}>
-                      Try again
-                    </Button>
-                  </Alert>
-                ) : (
-                  <div className="td-task-details__loading" role="status">
-                    <Spinner /> Loading task…
+                  editor={
+                    isEditing && (
+                      <TaskPreviewEditForm
+                        task={task}
+                        onBusyChange={setEditBusy}
+                        onFinish={(savedTask) => {
+                          setEditing(false)
+                          if (!savedTask) return
+                          setLoadedTask(savedTask)
+                          setFeedback({
+                            variant: 'success',
+                            message: 'Task updated.',
+                          })
+                          setHistoryVersion((version) => version + 1)
+                        }}
+                      />
+                    )
+                  }
+                  parentLink={
+                    task.parentTaskId && (
+                      <Link
+                        className="td-task-details__parent-link"
+                        to={`${tasksPath}/${encodeURIComponent(task.parentTaskId)}`}
+                      >
+                        <span>{parentTask?.title ?? 'Open parent task'}</span>
+                        <IconArrowUpRight aria-hidden="true" />
+                      </Link>
+                    )
+                  }
+                  assigneeEditor={
+                    canManage && (
+                      <TaskAssigneeEditor
+                        task={task}
+                        disabled={isSaving || isEditing}
+                        onSave={(userIds) =>
+                          runAction(async () => {
+                            acceptTask(
+                              await api.replaceAssignees(task, userIds),
+                              task.id,
+                            )
+                          }, 'Assignees updated.')
+                        }
+                      />
+                    )
+                  }
+                  labelEditor={
+                    canManage && (
+                      <TaskLabelEditor
+                        task={task}
+                        disabled={isSaving || isEditing}
+                        onSave={(names) =>
+                          runAction(async () => {
+                            acceptTask(
+                              await api.replaceLabels(task, names),
+                              task.id,
+                            )
+                          }, 'Labels updated.')
+                        }
+                      />
+                    )
+                  }
+                >
+                  <TaskSubtasks
+                    tasks={tasks}
+                    boardPath={tasksPath}
+                    parent={task}
+                    canManage={canManage}
+                    disabled={isSaving || !!staleTask}
+                    onToggle={toggleSubtask}
+                  />
+                  <TaskHistory
+                    api={api}
+                    task={task}
+                    version={historyVersion}
+                    disabled={isSaving}
+                    onAddComment={
+                      canManage
+                        ? (body) =>
+                            runAction(async () => {
+                              await api.addComment(task, body)
+                            }, 'Comment posted.')
+                        : undefined
+                    }
+                  />
+                </TaskDetailsView>
+              ) : (
+                <div className="td-task-details__fallback">
+                  {heading}
+                  {notFound ? (
+                    <p className="td-task-details__empty" role="status">
+                      This task is unavailable in the current project.
+                    </p>
+                  ) : error ? (
+                    <Alert
+                      variant="error"
+                      role="alert"
+                      title="Task unavailable"
+                    >
+                      <p>{error}</p>
+                      <Button size="small" variant="secondary" onClick={retry}>
+                        Try again
+                      </Button>
+                    </Alert>
+                  ) : (
+                    <div className="td-task-details__loading" role="status">
+                      <Spinner /> Loading task…
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+            {feedback && (
+              <div className="td-task-details__toast">
+                <Alert variant={feedback.variant}>
+                  <div className="td-task-details__toast-content">
+                    <span
+                      role={feedback.variant === 'error' ? 'alert' : 'status'}
+                    >
+                      {feedback.message}
+                    </span>
+                    <IconButton
+                      size="small"
+                      aria-label="Dismiss notification"
+                      onClick={() => setFeedback(undefined)}
+                    >
+                      <IconX />
+                    </IconButton>
                   </div>
-                )}
+                </Alert>
               </div>
             )}
           </Dialog.Popup>

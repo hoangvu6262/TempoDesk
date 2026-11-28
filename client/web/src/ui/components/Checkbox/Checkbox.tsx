@@ -1,11 +1,12 @@
 import { Checkbox as BaseCheckbox } from '@base-ui/react/checkbox'
 import { IconCheck } from '@tabler/icons-react'
+import type { ReactNode } from 'react'
 import './Checkbox.scss'
 
 export type CheckboxProps = {
   checked: boolean
   onCheckedChange: (checked: boolean) => void
-  label: string
+  label: ReactNode
   disabled?: boolean
   name?: string
   value?: string

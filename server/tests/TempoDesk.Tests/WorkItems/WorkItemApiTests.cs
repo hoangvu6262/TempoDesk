@@ -50,9 +50,9 @@ public sealed class WorkItemApiTests
             typeof(AuthorizeAttribute)));
 
     [Fact]
-    public async Task TaskReadSetsQuotedRowVersionEtag()
+    public async Task TaskReadReturnsReporterAndQuotedRowVersionEtag()
     {
-        var task = TaskSummary(7);
+        var task = TaskSummary(7) with { ReporterEmail = "reporter@example.com" };
         var service = new FakeTaskService
         {
             Result = new(WorkItemResultStatus.Success, task)
@@ -62,7 +62,9 @@ public sealed class WorkItemApiTests
         var action = await controller.Read(
             WorkspaceId, task.Id, CancellationToken.None);
 
-        Assert.IsType<OkObjectResult>(action);
+        var response = Assert.IsType<OkObjectResult>(action);
+        Assert.Equal(task.ReporterEmail,
+            Assert.IsType<TaskResponseDto>(response.Value).ReporterEmail);
         Assert.Equal("\"7\"", controller.Response.Headers.ETag);
     }
 

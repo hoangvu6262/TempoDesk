@@ -37,6 +37,7 @@ export type WorkTask = {
   updatedAt: string
   assignees: TaskAssignee[]
   labels: TaskLabel[]
+  reporterEmail?: string | null
 }
 
 export type TaskDraft = {

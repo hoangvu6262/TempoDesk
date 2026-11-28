@@ -49,7 +49,8 @@ public sealed record TaskSummary(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     IReadOnlyList<AssigneeSummary> Assignees,
-    IReadOnlyList<LabelSummary> Labels);
+    IReadOnlyList<LabelSummary> Labels,
+    string? ReporterEmail = null);
 
 public sealed record TaskMutation(
     string? Title,

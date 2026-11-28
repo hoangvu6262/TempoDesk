@@ -30,12 +30,8 @@ internal sealed class TaskService(
             return new(WorkItemResultStatus.NotFound);
         }
 
-        var tasks = await ActiveTasks(workspaceId)
+        var tasks = await TaskWithDetails(workspaceId)
             .Where(task => task.ProjectId == projectId)
-            .Include(task => task.Assignees)
-            .ThenInclude(link => link.User)
-            .Include(task => task.TaskLabels)
-            .ThenInclude(link => link.Label)
             .AsNoTracking()
             .OrderBy(task => task.ParentTaskId)
             .ThenBy(task => task.SortKey)
@@ -114,6 +110,8 @@ internal sealed class TaskService(
 
         context.Tasks.Add(entity);
         await context.SaveChangesAsync(cancellationToken);
+        await context.Entry(entity).Reference(task => task.CreatedByUser)
+            .LoadAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
         return new(WorkItemResultStatus.Success, ToSummary(entity));
@@ -288,11 +286,7 @@ internal sealed class TaskService(
         if (access is not null)
             return ConvertFailure<TaskSummary>(access);
 
-        var task = await ActiveTasks(workspaceId)
-            .Include(item => item.Assignees)
-            .ThenInclude(link => link.User)
-            .Include(item => item.TaskLabels)
-            .ThenInclude(link => link.Label)
+        var task = await TaskWithDetails(workspaceId)
             .SingleOrDefaultAsync(item => item.Id == taskId,
                 cancellationToken);
         if (task is null)
@@ -349,6 +343,7 @@ internal sealed class TaskService(
                 item.Project.ArchivedAt == null)
             .Include(item => item.Children)
             .ThenInclude(child => child.ActivityLogs)
+            .Include(item => item.CreatedByUser)
             .Include(item => item.Assignees)
             .ThenInclude(link => link.User)
             .Include(item => item.TaskLabels)
@@ -776,6 +771,7 @@ internal sealed class TaskService(
 
     private IQueryable<WorkTask> TaskWithDetails(Guid workspaceId) =>
         ActiveTasks(workspaceId)
+            .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
             .ThenInclude(link => link.User)
             .Include(task => task.TaskLabels)
@@ -876,7 +872,8 @@ internal sealed class TaskService(
             .OrderBy(link => link.Label.Name)
             .Select(link => new LabelSummary(
                 link.LabelId, link.Label.Name))
-            .ToList());
+            .ToList(),
+        task.CreatedByUser?.Email);
 
     private static WorkItemResult<T> Invalid<T>(
         IReadOnlyDictionary<string, string[]> errors) =>

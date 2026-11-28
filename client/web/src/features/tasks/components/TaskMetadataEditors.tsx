@@ -4,6 +4,8 @@ import type { WorkspaceMemberListItem } from '../../../api/workspace-api'
 import { Alert, Button, Checkbox, Input, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { taskActionError } from '../task-errors'
+import { TaskFieldPopover } from './TaskFieldPopover'
+import { TaskPerson } from './TaskPerson'
 
 type TaskAssigneeEditorProps = {
   task: WorkTask
@@ -17,7 +19,7 @@ export function TaskAssigneeEditor({
   onSave,
 }: TaskAssigneeEditorProps) {
   const [isOpen, setOpen] = useState(false)
-  const [selected, setSelected] = useState<string[]>([])
+  const [query, setQuery] = useState('')
   const [members, setMembers] = useState<WorkspaceMemberListItem[]>()
   const [error, setError] = useState<string>()
   const [attempt, setAttempt] = useState(0)
@@ -43,86 +45,106 @@ export function TaskAssigneeEditor({
   function open() {
     setMembers(undefined)
     setError(undefined)
-    setSelected(task.assignees.map(({ userId }) => userId))
+    setQuery('')
     setOpen(true)
   }
 
+  const selected = task.assignees.map(({ userId }) => userId)
   function toggle(userId: string, isChecked: boolean) {
-    setSelected((current) =>
-      isChecked ? [...current, userId] : current.filter((id) => id !== userId),
-    )
+    if (disabled || selected.includes(userId) === isChecked) return
+    const next = isChecked
+      ? [...selected, userId]
+      : selected.filter((id) => id !== userId)
+    void onSave(next)
   }
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (!members || disabled || error) return
-    const active = members.filter(({ userId }) => selected.includes(userId))
-    if (await onSave(active.map(({ userId }) => userId))) setOpen(false)
-  }
-
-  if (!isOpen)
-    return (
-      <Button size="small" variant="ghost" disabled={disabled} onClick={open}>
-        Edit assignees
-      </Button>
-    )
+  const searchTerm = query.trim().toLowerCase()
+  const visibleMembers = members?.filter(({ email }) =>
+    email.toLowerCase().includes(searchTerm),
+  )
+  const displayValue =
+    task.assignees.map(({ email }) => email).join(', ') || 'Unassigned'
+  const [firstAssignee, ...otherAssignees] = task.assignees
   return (
-    <form
-      className="td-task-details__editor"
-      onSubmit={(event) => void submit(event)}
+    <TaskFieldPopover
+      label="Edit assignees"
+      value={displayValue}
+      valueContent={
+        firstAssignee && (
+          <>
+            <TaskPerson email={firstAssignee.email} />
+            {otherAssignees.length > 0 && (
+              <span aria-hidden="true">+{otherAssignees.length}</span>
+            )}
+          </>
+        )
+      }
+      disabled={disabled}
+      isOpen={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) open()
+        else if (!disabled) setOpen(false)
+      }}
     >
-      {error ? (
-        <>
-          <Alert variant="error" role="alert">
-            {error}
-          </Alert>
-          <Button
-            type="button"
-            size="small"
-            variant="secondary"
-            onClick={() => {
-              setError(undefined)
-              setAttempt((value) => value + 1)
-            }}
+      <div className="td-task-details__editor">
+        {error ? (
+          <>
+            <Alert variant="error" role="alert">
+              {error}
+            </Alert>
+            <Button
+              type="button"
+              size="small"
+              variant="secondary"
+              onClick={() => {
+                setError(undefined)
+                setAttempt((value) => value + 1)
+              }}
+            >
+              Retry members
+            </Button>
+          </>
+        ) : !members ? (
+          <p role="status">
+            <Spinner size="small" /> Loading members…
+          </p>
+        ) : (
+          <fieldset
+            className="td-task-details__assignee-list"
+            disabled={disabled}
           >
-            Retry members
-          </Button>
-        </>
-      ) : !members ? (
-        <p role="status">
-          <Spinner size="small" /> Loading members…
-        </p>
-      ) : (
-        <fieldset disabled={disabled}>
-          <legend>Assignees</legend>
-          {members.map(({ userId, email }) => (
-            <Checkbox
-              key={userId}
-              label={email}
-              checked={selected.includes(userId)}
-              onCheckedChange={(isChecked) => toggle(userId, isChecked)}
+            <legend className="td-visually-hidden">Workspace members</legend>
+            <Input
+              aria-label="Search members"
+              placeholder="Search members"
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
             />
-          ))}
-        </fieldset>
-      )}
-      <div className="td-task-form__actions">
-        <Button
-          size="small"
-          type="submit"
-          disabled={!members || !!error || disabled}
-        >
-          Save assignees
-        </Button>
-        <Button
-          size="small"
-          variant="ghost"
-          disabled={disabled}
-          onClick={() => setOpen(false)}
-        >
-          Cancel
-        </Button>
+            <Button
+              size="small"
+              variant="ghost"
+              disabled={selected.length === 0}
+              onClick={() => void onSave([])}
+            >
+              Unassigned
+            </Button>
+            {visibleMembers?.length === 0 && (
+              <p role="status">No matching members</p>
+            )}
+            {visibleMembers?.map(({ userId, email }) => (
+              <Checkbox
+                key={userId}
+                label={<TaskPerson email={email} />}
+                checked={selected.includes(userId)}
+                disabled={disabled}
+                onCheckedChange={(isChecked) => toggle(userId, isChecked)}
+              />
+            ))}
+          </fieldset>
+        )}
       </div>
-    </form>
+    </TaskFieldPopover>
   )
 }
 
@@ -136,6 +158,7 @@ export function TaskLabelEditor({
   onSave: (names: string[]) => Promise<boolean>
 }) {
   const [label, setLabel] = useState('')
+  const [isOpen, setOpen] = useState(false)
   async function submit(event: FormEvent) {
     event.preventDefault()
     const name = label.trim()
@@ -144,8 +167,15 @@ export function TaskLabelEditor({
       setLabel('')
   }
   return (
-    <details className="td-task-details__label-editor">
-      <summary>Edit labels</summary>
+    <TaskFieldPopover
+      label="Edit labels"
+      value={task.labels.map(({ name }) => name).join(', ') || 'No labels'}
+      disabled={disabled}
+      isOpen={isOpen}
+      onOpenChange={(nextOpen) => {
+        if (!disabled) setOpen(nextOpen)
+      }}
+    >
       {task.labels.length > 0 && (
         <div className="td-task-form__actions">
           {task.labels.map((item) => (
@@ -188,6 +218,6 @@ export function TaskLabelEditor({
           Add label
         </Button>
       </form>
-    </details>
+    </TaskFieldPopover>
   )
 }

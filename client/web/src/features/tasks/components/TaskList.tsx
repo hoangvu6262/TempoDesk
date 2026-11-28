@@ -5,6 +5,7 @@ import {
   IconFlag,
   IconPlus,
   IconProgress,
+  IconSubtask,
   IconUser,
 } from '@tabler/icons-react'
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react'
@@ -67,6 +68,7 @@ function TaskItem({
   children,
 }: TaskItemProps) {
   const taskPath = `/app/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`
+  const hasSubtasks = !nested && subtasks.length > 0
   const StatusIcon =
     task.status === 'done'
       ? IconCircleCheck
@@ -76,7 +78,11 @@ function TaskItem({
 
   return (
     <li
-      className={nested ? 'td-task-list__subtask' : 'td-task-board__card'}
+      className={
+        nested
+          ? 'td-task-list__subtask'
+          : `td-task-board__card${hasSubtasks ? ' td-task-board__card--with-subtasks' : ''}`
+      }
       data-drop-before={dropBefore || undefined}
       data-dragging={dragging || undefined}
       data-task-id={nested ? undefined : task.id}
@@ -91,7 +97,7 @@ function TaskItem({
         onDragEnd={onDragEnd}
       >
         <span className="td-task-list__title">
-          <StatusIcon aria-hidden="true" />
+          <StatusIcon aria-hidden="true" data-status={task.status} />
           <strong>{task.title}</strong>
         </span>
         <span className="td-task-list__metadata">
@@ -111,15 +117,16 @@ function TaskItem({
             {task.assignees.length}{' '}
             {task.assignees.length === 1 ? 'assignee' : 'assignees'}
           </span>
-          {!nested && subtasks.length > 0 && (
+          {hasSubtasks && (
             <span>
+              <IconSubtask aria-hidden="true" />
               {subtasks.length} {subtasks.length === 1 ? 'subtask' : 'subtasks'}
             </span>
           )}
         </span>
       </NavLink>
       {children}
-      {!nested && subtasks.length > 0 && (
+      {hasSubtasks && (
         <ul
           className="td-task-list__subtasks"
           aria-label={`Subtasks for ${task.title}`}

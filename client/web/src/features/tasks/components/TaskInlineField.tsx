@@ -1,9 +1,8 @@
-import { useState, type FormEvent } from 'react'
-import { Button, Input } from '../../../ui'
+import { useState } from 'react'
+import { Input } from '../../../ui'
 
 type TaskInlineFieldProps = {
   label: string
-  displayValue: string
   value: string
   type: 'date' | 'number'
   disabled: boolean
@@ -12,7 +11,6 @@ type TaskInlineFieldProps = {
 
 export function TaskInlineField({
   label,
-  displayValue,
   value,
   type,
   disabled,
@@ -21,63 +19,47 @@ export function TaskInlineField({
   const [draft, setDraft] = useState<string>()
   const [isSubmitting, setSubmitting] = useState(false)
 
-  async function submit(event: FormEvent) {
-    event.preventDefault()
-    if (draft === undefined || disabled || isSubmitting) return
-    if (draft === value) {
+  async function commit(input: HTMLInputElement) {
+    if (
+      draft === undefined ||
+      disabled ||
+      isSubmitting ||
+      !input.validity.valid
+    )
+      return
+    const nextValue = input.value
+    if (nextValue === value) {
       setDraft(undefined)
       return
     }
     setSubmitting(true)
     try {
-      if (await onSave(draft)) setDraft(undefined)
+      if (await onSave(nextValue)) setDraft(undefined)
     } finally {
       setSubmitting(false)
     }
   }
 
-  if (draft === undefined) {
-    return (
-      <Button
-        size="small"
-        className="td-task-details__inline-trigger"
-        variant="ghost"
-        aria-label={`Edit ${label.toLowerCase()}: ${displayValue}`}
-        disabled={disabled}
-        onClick={() => setDraft(value)}
-      >
-        {displayValue}
-      </Button>
-    )
-  }
   return (
-    <form
-      className="td-task-details__editor"
-      onSubmit={(event) => void submit(event)}
-    >
-      <Input
-        aria-label={label}
-        type={type}
-        min={type === 'number' ? 1 : undefined}
-        max={type === 'number' ? 2_147_483_647 : undefined}
-        autoFocus
-        disabled={isSubmitting}
-        value={draft}
-        onChange={(event) => setDraft(event.target.value)}
-      />
-      <div className="td-task-form__actions">
-        <Button size="small" type="submit" disabled={disabled || isSubmitting}>
-          Save
-        </Button>
-        <Button
-          size="small"
-          variant="ghost"
-          disabled={isSubmitting}
-          onClick={() => setDraft(undefined)}
-        >
-          Cancel
-        </Button>
-      </div>
-    </form>
+    <Input
+      className="td-task-details__field-trigger"
+      aria-label={label}
+      type={type}
+      min={type === 'number' ? 1 : undefined}
+      max={type === 'number' ? 2_147_483_647 : '9999-12-31'}
+      placeholder={type === 'number' ? 'Not set' : undefined}
+      disabled={disabled || isSubmitting}
+      value={draft ?? value}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={(event) => void commit(event.currentTarget)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') event.currentTarget.blur()
+        if (event.key === 'Escape' && draft !== undefined) {
+          event.preventDefault()
+          event.stopPropagation()
+          setDraft(undefined)
+        }
+      }}
+    />
   )
 }
