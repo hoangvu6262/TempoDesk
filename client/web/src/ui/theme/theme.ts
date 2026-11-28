@@ -1,7 +1,9 @@
-import { THEME_STORAGE_KEY } from '../../constants/storage'
+import { PALETTE_STORAGE_KEY, THEME_STORAGE_KEY } from '../../constants/storage'
 
 export type ThemePreference = 'light' | 'dark' | 'system'
 export type ResolvedTheme = Exclude<ThemePreference, 'system'>
+export const PALETTES = ['cobalt', 'teal', 'plum', 'terracotta'] as const
+export type Palette = (typeof PALETTES)[number]
 
 export function resolveTheme(
   preference: ThemePreference,
@@ -23,6 +25,13 @@ export function readThemePreference(
     : 'light'
 }
 
+export function readPalette(
+  storage: Pick<Storage, 'getItem'> = localStorage,
+): Palette {
+  const value = storage.getItem(PALETTE_STORAGE_KEY)
+  return PALETTES.find((palette) => palette === value) ?? PALETTES[0]
+}
+
 export function applyInitialTheme() {
   const preference = readThemePreference()
   const systemIsDark = matchMedia('(prefers-color-scheme: dark)').matches
@@ -30,4 +39,5 @@ export function applyInitialTheme() {
     preference,
     systemIsDark,
   )
+  document.documentElement.dataset.palette = readPalette()
 }

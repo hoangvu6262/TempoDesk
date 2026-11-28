@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import { AuthenticatedAppShell } from '../app/AuthenticatedAppShell'
 import { HealthStatus } from '../app/HealthStatus'
 import { UiKitPage } from '../app/UiKitPage'
@@ -23,7 +23,6 @@ import {
 } from '../features/tasks/components/TaskCreatePanel'
 import { CreateWorkspacePage } from '../features/workspaces/pages/CreateWorkspacePage'
 import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage'
-import { WorkspaceOverviewPage } from '../features/workspaces/pages/WorkspaceOverviewPage'
 import { WorkspaceMembersPage } from '../features/workspaces/pages/WorkspaceMembersPage'
 import { WorkspaceEntryPage } from '../features/workspaces/routes/WorkspaceEntryPage'
 import { WorkspaceRoute } from '../features/workspaces/routes/WorkspaceRoute'
@@ -159,7 +158,7 @@ export function AppRoutes() {
           <Route path="my-work" element={<MyWorkPage />} />
           <Route path="workspaces/new" element={<CreateWorkspacePage />} />
           <Route path="workspaces/:workspaceId" element={<WorkspaceRoute />}>
-            <Route index element={<WorkspaceOverviewPage />} />
+            <Route index element={<Navigate to="projects" replace />} />
             <Route path="members" element={<WorkspaceMembersPage />} />
             <Route path="projects">
               <Route index element={<ProjectListPage />} />

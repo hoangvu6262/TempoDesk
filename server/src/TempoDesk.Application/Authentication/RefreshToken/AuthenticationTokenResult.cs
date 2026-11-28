@@ -4,4 +4,5 @@ public sealed record AuthenticationTokenResult(
     string AccessToken,
     int ExpiresIn,
     string RefreshToken,
-    DateTimeOffset RefreshTokenExpiresAt);
+    DateTimeOffset RefreshTokenExpiresAt,
+    string? Email = null);

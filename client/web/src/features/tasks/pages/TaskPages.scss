@@ -282,12 +282,32 @@
     background: var(--color-surface-subtle);
   }
 
-  &__subtasks {
-    gap: var(--space-1);
+  &__subtask-disclosure {
     border-block-start: 1px solid var(--color-border);
     border-radius: 0 0 var(--radius-medium) var(--radius-medium);
-    padding: var(--space-1);
     background: var(--color-surface-subtle);
+
+    summary {
+      border-radius: inherit;
+      padding: var(--space-1) var(--space-2);
+      color: var(--color-text-muted);
+      font-size: var(--font-size-caption);
+      cursor: pointer;
+    }
+
+    summary:hover {
+      color: var(--color-text);
+    }
+
+    summary:focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: -2px;
+    }
+  }
+
+  &__subtasks {
+    gap: var(--space-1);
+    padding: 0 var(--space-1) var(--space-1);
   }
 
   &__subtask {
@@ -526,16 +546,22 @@
     transform: rotate(90deg);
   }
 
-  &__description-section,
-  &__subtasks,
-  &__activity {
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-large);
-    padding: var(--space-3) var(--space-4);
+  &__main-content > section {
+    padding: var(--space-3);
   }
 
-  &__subtasks {
-    background: var(--color-surface);
+  &__main-content > section ~ section {
+    border-block-start: 1px solid var(--color-border);
+  }
+
+  @media (hover: hover) {
+    &__main-content > section:hover {
+      background: color-mix(
+        in srgb,
+        var(--color-primary) 8%,
+        var(--color-surface)
+      );
+    }
   }
 
   &__subtasks > p {
@@ -544,9 +570,9 @@
   }
 
   &__subtask-list {
+    display: grid;
+    gap: var(--space-2);
     margin: var(--space-2) 0 0;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-medium);
     padding: 0;
     list-style: none;
   }
@@ -557,10 +583,13 @@
     gap: var(--space-2);
     min-height: var(--control-height-medium);
     padding: var(--space-1) var(--space-2);
+  }
 
-    & + & {
-      border-block-start: 1px solid var(--color-border);
-    }
+  &__subtask,
+  &__entries > li {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-medium);
+    background: var(--color-surface);
   }
 
   &__subtask-link,
@@ -890,10 +919,6 @@
     padding-block: var(--space-1);
   }
 
-  &__fields > div + div {
-    border-top: 1px solid var(--color-border);
-  }
-
   &__fields dt {
     display: flex;
     align-items: center;
@@ -940,9 +965,8 @@
     list-style: none;
   }
 
-  &__entries li {
-    border-bottom: 1px solid var(--color-border);
-    padding-block: var(--space-2);
+  &__entries > li {
+    padding: var(--space-2) var(--space-3);
   }
 
   &__row {

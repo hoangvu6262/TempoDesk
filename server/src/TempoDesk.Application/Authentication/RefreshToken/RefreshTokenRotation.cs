@@ -2,7 +2,8 @@ namespace TempoDesk.Application.Authentication;
 
 public sealed record RefreshTokenRotation(
     RefreshTokenRotation.Status Outcome,
-    Guid? UserId)
+    Guid? UserId,
+    string? Email = null)
 {
     public enum Status
     {

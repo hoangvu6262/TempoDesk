@@ -5,7 +5,6 @@ import {
   IconFlag,
   IconPlus,
   IconProgress,
-  IconSubtask,
   IconUser,
 } from '@tabler/icons-react'
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react'
@@ -117,31 +116,30 @@ function TaskItem({
             {task.assignees.length}{' '}
             {task.assignees.length === 1 ? 'assignee' : 'assignees'}
           </span>
-          {hasSubtasks && (
-            <span>
-              <IconSubtask aria-hidden="true" />
-              {subtasks.length} {subtasks.length === 1 ? 'subtask' : 'subtasks'}
-            </span>
-          )}
         </span>
       </NavLink>
       {children}
       {hasSubtasks && (
-        <ul
-          className="td-task-list__subtasks"
-          aria-label={`Subtasks for ${task.title}`}
-        >
-          {subtasks.map((subtask) => (
-            <TaskItem
-              key={subtask.id}
-              task={subtask}
-              subtasks={[]}
-              workspaceId={workspaceId}
-              projectId={projectId}
-              nested
-            />
-          ))}
-        </ul>
+        <details className="td-task-list__subtask-disclosure">
+          <summary>
+            {subtasks.length} {subtasks.length === 1 ? 'subtask' : 'subtasks'}
+          </summary>
+          <ul
+            className="td-task-list__subtasks"
+            aria-label={`Subtasks for ${task.title}`}
+          >
+            {subtasks.map((subtask) => (
+              <TaskItem
+                key={subtask.id}
+                task={subtask}
+                subtasks={[]}
+                workspaceId={workspaceId}
+                projectId={projectId}
+                nested
+              />
+            ))}
+          </ul>
+        </details>
       )}
     </li>
   )

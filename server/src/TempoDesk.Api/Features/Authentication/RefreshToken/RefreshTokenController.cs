@@ -33,7 +33,7 @@ public sealed class RefreshTokenController(
             Request.IsHttps,
             result.RefreshToken,
             result.RefreshTokenExpiresAt);
-        return Ok(new AccessTokenResponseDto(
-            result.AccessToken, "Bearer", result.ExpiresIn));
+        return Ok(AccessTokenResponseDto.FromToken(
+            result.AccessToken, result.ExpiresIn, result.Email));
     }
 }

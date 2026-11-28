@@ -32,6 +32,7 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
   const activeRef = useRef(true)
   const sessionGenerationRef = useRef(0)
   const [status, setStatus] = useState<AuthStatus>('initializing')
+  const [accountInitial, setAccountInitial] = useState<string | null>(null)
   const [authApi] = useState(() => api ?? createAuthenticationApi(client))
 
   const clearSession = useCallback(() => {
@@ -41,7 +42,10 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
     setAccessToken(null)
     window.clearTimeout(timerRef.current)
     timerRef.current = undefined
-    if (activeRef.current) setStatus('anonymous')
+    if (activeRef.current) {
+      setAccountInitial(null)
+      setStatus('anonymous')
+    }
   }, [setAccessToken])
 
   const applyToken = useCallback(
@@ -49,7 +53,10 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
       hasAccessTokenRef.current = true
       refreshFailureCountRef.current = 0
       setAccessToken(result.accessToken)
-      if (activeRef.current) setStatus('authenticated')
+      if (activeRef.current) {
+        setAccountInitial(result.accountInitial ?? null)
+        setStatus('authenticated')
+      }
       window.clearTimeout(timerRef.current)
       const delay = Math.max(
         MIN_REFRESH_DELAY_MS,
@@ -143,12 +150,13 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
   const value = useMemo(
     () => ({
       status,
+      accountInitial,
       api: authApi,
       login,
       retrySession,
       logoutLocal: clearSession,
     }),
-    [authApi, clearSession, login, retrySession, status],
+    [accountInitial, authApi, clearSession, login, retrySession, status],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

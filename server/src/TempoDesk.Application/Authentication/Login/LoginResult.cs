@@ -4,7 +4,8 @@ public sealed record LoginResult(
     string? AccessToken,
     int ExpiresIn,
     string? RefreshToken = null,
-    DateTimeOffset? RefreshTokenExpiresAt = null)
+    DateTimeOffset? RefreshTokenExpiresAt = null,
+    string? Email = null)
 {
     public bool Succeeded => AccessToken is not null;
 
