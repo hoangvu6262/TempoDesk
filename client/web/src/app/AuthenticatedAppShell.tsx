@@ -1,21 +1,24 @@
+import { Menu } from '@base-ui/react/menu'
 import {
   IconBell,
+  IconDevices,
   IconHelpCircle,
   IconMenu2,
-  IconMoon,
   IconSettings,
-  IconSun,
+  IconUser,
   IconX,
 } from '@tabler/icons-react'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch } from 'react-router'
-import { IconButton, useTheme } from '../ui'
+import { useAuth } from '../features/auth/state/AuthContext'
+import { IconButton } from '../ui'
+import { AppearancePopover } from './AppearancePopover'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import './AuthenticatedAppShell.scss'
 
 export function AuthenticatedAppShell() {
+  const { accountInitial } = useAuth()
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const { resolvedTheme, setPreference } = useTheme()
   const workspaceMatch = useMatch('/app/workspaces/:workspaceId/*')
 
   useEffect(() => {
@@ -28,7 +31,7 @@ export function AuthenticatedAppShell() {
       if (event.key !== 'Escape' || event.defaultPrevented) return
       if (
         event.target instanceof Element &&
-        event.target.closest('[role="dialog"]')
+        event.target.closest('[role="dialog"], [role="menu"]')
       )
         return
       setMobileNavOpen(false)
@@ -76,16 +79,7 @@ export function AuthenticatedAppShell() {
         </div>
 
         <div className="td-workspace-shell__header-actions">
-          <IconButton
-            size="small"
-            aria-label={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
-            title={`Switch to ${resolvedTheme === 'dark' ? 'light' : 'dark'} mode`}
-            onClick={() =>
-              setPreference(resolvedTheme === 'dark' ? 'light' : 'dark')
-            }
-          >
-            {resolvedTheme === 'dark' ? <IconSun /> : <IconMoon />}
-          </IconButton>
+          <AppearancePopover />
           <span title="Notifications — not available yet">
             <IconButton
               size="small"
@@ -113,15 +107,41 @@ export function AuthenticatedAppShell() {
           >
             <IconSettings />
           </NavLink>
-          <NavLink
-            className="td-workspace-shell__avatar"
-            to="/app/account/sessions"
-            aria-label="Account"
-            title="Account"
-            onClick={closeMobileNav}
-          >
-            A
-          </NavLink>
+          <Menu.Root modal={false}>
+            <Menu.Trigger
+              className="td-workspace-shell__avatar"
+              aria-label="Account"
+              title="Account"
+            >
+              {accountInitial || <IconUser aria-hidden="true" size={16} />}
+            </Menu.Trigger>
+            <Menu.Portal>
+              <Menu.Positioner
+                align="end"
+                sideOffset={8}
+                className="td-workspace-shell__account-positioner"
+              >
+                <Menu.Popup
+                  aria-label="Account"
+                  className="td-workspace-shell__account-menu"
+                >
+                  <Menu.LinkItem
+                    className="td-workspace-shell__account-item"
+                    closeOnClick
+                    render={
+                      <Link
+                        to="/app/account/sessions"
+                        onClick={closeMobileNav}
+                      />
+                    }
+                  >
+                    <IconDevices aria-hidden="true" />
+                    Device sessions
+                  </Menu.LinkItem>
+                </Menu.Popup>
+              </Menu.Positioner>
+            </Menu.Portal>
+          </Menu.Root>
         </div>
       </header>
 

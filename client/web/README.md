@@ -12,15 +12,28 @@ npm run build
 npm run format:check
 ```
 
-Run commands from `client/web`. Vite serves http://localhost:3000. The landing page checks `/api/health/ready`; start the API at http://localhost:5023 or use Docker Compose from the repository root. A missing API renders an unavailable status, never a blank page.
+Run commands from `client/web`. Vite serves http://localhost:3000. The landing page checks `/health/ready`; start the API at http://localhost:5023 or use Docker Compose from the repository root.
 
 ## Configuration
 
-`VITE_API_BASE_URL` defaults to `/api`; `VITE_SIGNALR_BASE_URL` defaults to `/hubs`. Both accept HTTP(S) URLs or safe root-relative paths. Configuration is validated before rendering the landing page. Values in `VITE_*` are public build-time configuration: never put credentials in them. Only allowlisted build metadata is displayed.
+`VITE_API_BASE_URL` defaults to `/`. `VITE_SIGNALR_BASE_URL` defaults to `/hubs`. Both accept HTTP(S) URLs or safe root-relative paths. Configuration is validated before rendering the landing page. Values in `VITE_*` are public build-time configuration.
 
-For host development, `API_PROXY_TARGET` defaults to `http://localhost:5023`. The Vite server strips `/api` before proxying to the backend and forwards `/hubs` with WebSocket support. It is server-only configuration. No SignalR connection is implemented in Sprint 0.
+For host development, the server-only `API_PROXY_TARGET` defaults to `http://localhost:5023`. Vite forwards `/api`, `/health` and `/hubs` with their paths intact.
 
-The Dockerfile builds from the repository root and serves static files using non-root nginx on port 8080. Nginx forwards `/api/` to `http://api:8080/` and `/hubs` to the same API service. Client URLs are compiled into the image; changing them requires rebuilding. Runtime Compose values are not injected into browser code. Nginx returns the application shell for client routes, including the not-found page.
+The Dockerfile builds from the repository root and serves static files using non-root nginx on port 8080. Nginx forwards `/api/`, `/health/` and `/hubs` to `http://api:8080` with their paths intact. Client URLs are compiled into the image and changing them requires rebuilding. Nginx returns the application shell for client routes, including the not-found page.
+
+## Sprint 3 browser tests
+
+Run from the repository root. The stack uses a separate Compose project,
+PostgreSQL volume and Mailpit instance on dedicated local ports.
+
+```sh
+npm --prefix client/web ci
+npm --prefix client/web exec -- playwright install chromium
+docker compose --env-file client/web/e2e/compose.env -p tempodesk-e2e up --build -d --wait web
+npm --prefix client/web run test:e2e
+docker compose --env-file client/web/e2e/compose.env -p tempodesk-e2e down --volumes
+```
 
 ## Boundaries and checks
 

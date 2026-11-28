@@ -1,10 +1,12 @@
 import { createContext, useContext } from 'react'
-import type { ResolvedTheme, ThemePreference } from './theme'
+import type { Palette, ResolvedTheme, ThemePreference } from './theme'
 
 export type ThemeContextValue = {
   preference: ThemePreference
   resolvedTheme: ResolvedTheme
   setPreference: (preference: ThemePreference) => void
+  palette: Palette
+  setPalette: (palette: Palette) => void
 }
 
 export const ThemeContext = createContext<ThemeContextValue | null>(null)

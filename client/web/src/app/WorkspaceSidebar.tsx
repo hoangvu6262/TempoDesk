@@ -2,11 +2,11 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Popover } from '@base-ui/react/popover'
 import {
   IconBuilding,
+  IconChecklist,
   IconChevronDown,
   IconDevices,
   IconDots,
   IconFolder,
-  IconLayoutDashboard,
   IconPlus,
   IconSettings2,
   IconUser,
@@ -14,7 +14,8 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import { useState } from 'react'
-import { NavLink } from 'react-router'
+import { Link, NavLink, useNavigate } from 'react-router'
+import { CreateWorkspaceForm } from '../features/workspaces/pages/CreateWorkspacePage'
 import { useWorkspaces } from '../features/workspaces/state/WorkspaceContext'
 import { Button, Checkbox, IconButton, Spinner } from '../ui'
 import {
@@ -24,7 +25,7 @@ import {
 } from './sidebar-preferences'
 
 const SHORTCUTS = {
-  overview: { label: 'Overview', icon: IconLayoutDashboard },
+  'my-work': { label: 'My Work', icon: IconChecklist },
   projects: { label: 'Projects', icon: IconFolder },
   members: { label: 'Members', icon: IconUsers },
   sessions: { label: 'Device sessions', icon: IconDevices },
@@ -66,6 +67,7 @@ function WorkspaceSidebarContent({
   routeWorkspaceId,
   preferenceKey,
 }: WorkspaceSidebarProps & { preferenceKey?: string }) {
+  const navigate = useNavigate()
   const { state, lastSelectedWorkspaceId, refreshWorkspaces } = useWorkspaces()
   const currentWorkspace =
     state.workspaces.find(
@@ -87,8 +89,10 @@ function WorkspaceSidebarContent({
   })
   const [draft, setDraft] = useState<SidebarShortcutId[] | null>(null)
   const [isMoreOpen, setMoreOpen] = useState(false)
+  const [isCreateOpen, setCreateOpen] = useState(false)
+  const [isCreating, setCreating] = useState(false)
   const availableShortcuts = SIDEBAR_SHORTCUT_IDS.filter(
-    (id) => id === 'sessions' || currentPath,
+    (id) => id === 'my-work' || id === 'sessions' || currentPath,
   )
   const hiddenShortcuts = availableShortcuts.filter((id) => hidden.includes(id))
 
@@ -106,18 +110,18 @@ function WorkspaceSidebarContent({
 
   function renderShortcut(id: SidebarShortcutId) {
     const { icon: Icon, label } = SHORTCUTS[id]
+    const ShortcutLink = id === 'projects' || id === 'members' ? Link : NavLink
     const to = {
-      overview: currentPath,
+      'my-work': '/app/my-work',
       projects: currentPath && `${currentPath}/projects`,
       members: currentPath && `${currentPath}/members`,
       sessions: '/app/account/sessions',
     }[id]
     if (!to) return null
     return (
-      <NavLink
+      <ShortcutLink
         key={id}
         to={to}
-        end={id === 'overview'}
         onClick={() => {
           onNavigate()
           setMoreOpen(false)
@@ -125,7 +129,7 @@ function WorkspaceSidebarContent({
       >
         <Icon aria-hidden="true" />
         <span>{label}</span>
-      </NavLink>
+      </ShortcutLink>
     )
   }
 
@@ -170,15 +174,67 @@ function WorkspaceSidebarContent({
       >
         <div className="td-workspace-shell__group-heading">
           <h2 id="sidebar-workspaces-heading">Workspaces</h2>
-          <NavLink
-            className="td-workspace-shell__add-workspace"
-            to="/app/workspaces/new"
-            aria-label="Create team workspace"
-            title="Create team workspace"
-            onClick={onNavigate}
+          <Dialog.Root
+            open={isCreateOpen}
+            onOpenChange={(open) => {
+              if (!isCreating) setCreateOpen(open)
+            }}
           >
-            <IconPlus aria-hidden="true" />
-          </NavLink>
+            <Dialog.Trigger
+              render={
+                <IconButton
+                  size="small"
+                  className="td-workspace-shell__add-workspace"
+                  aria-label="Create team workspace"
+                  title="Create team workspace"
+                />
+              }
+            >
+              <IconPlus />
+            </Dialog.Trigger>
+            <Dialog.Portal>
+              <Dialog.Backdrop className="td-sidebar-dialog__backdrop" />
+              <Dialog.Viewport className="td-sidebar-dialog__viewport">
+                <Dialog.Popup className="td-sidebar-dialog">
+                  <header className="td-sidebar-dialog__header">
+                    <Dialog.Title>Create a workspace</Dialog.Title>
+                    <Dialog.Close
+                      render={
+                        <IconButton
+                          size="small"
+                          aria-label="Close create workspace"
+                          disabled={isCreating}
+                        />
+                      }
+                    >
+                      <IconX />
+                    </Dialog.Close>
+                  </header>
+                  <Dialog.Description>
+                    Create a shared space for your team. You will become its
+                    Owner.
+                  </Dialog.Description>
+                  <CreateWorkspaceForm
+                    onSubmittingChange={setCreating}
+                    onCreated={(workspaceId) => {
+                      setCreateOpen(false)
+                      onNavigate()
+                      navigate(workspacePath(workspaceId))
+                    }}
+                    cancel={
+                      <Dialog.Close
+                        render={
+                          <Button variant="secondary" disabled={isCreating} />
+                        }
+                      >
+                        Cancel
+                      </Dialog.Close>
+                    }
+                  />
+                </Dialog.Popup>
+              </Dialog.Viewport>
+            </Dialog.Portal>
+          </Dialog.Root>
         </div>
         {state.status === 'loading' && (
           <Spinner size="small" label="Loading workspaces" />
@@ -202,14 +258,14 @@ function WorkspaceSidebarContent({
         )}
         {state.workspaces.map((workspace) => {
           const path = workspacePath(workspace.id)
-          const isActive = workspace.id === routeWorkspaceId
+          const isCurrentWorkspace = workspace.id === routeWorkspaceId
           const Icon = workspace.type === 'personal' ? IconUser : IconBuilding
           return (
             <div className="td-workspace-shell__workspace" key={workspace.id}>
-              <NavLink
+              <Link
                 className={
-                  isActive
-                    ? 'td-workspace-shell__workspace-link--selected'
+                  isCurrentWorkspace
+                    ? 'td-workspace-shell__workspace-link--with-options'
                     : undefined
                 }
                 to={`${path}/projects`}
@@ -217,14 +273,14 @@ function WorkspaceSidebarContent({
               >
                 <Icon aria-hidden="true" />
                 <span>{workspace.name}</span>
-              </NavLink>
-              {isActive && (
-                <details className="td-workspace-shell__workspace-options">
+              </Link>
+              {isCurrentWorkspace && (
+                <details className="td-workspace-shell__workspace-options" open>
                   <summary aria-label={`More options for ${workspace.name}`}>
                     <IconChevronDown aria-hidden="true" />
                   </summary>
-                  <NavLink to={path} end onClick={onNavigate}>
-                    <IconLayoutDashboard aria-hidden="true" /> Overview
+                  <NavLink to={`${path}/projects`} onClick={onNavigate}>
+                    <IconFolder aria-hidden="true" /> Projects
                   </NavLink>
                   <NavLink to={`${path}/members`} onClick={onNavigate}>
                     <IconUsers aria-hidden="true" /> Members

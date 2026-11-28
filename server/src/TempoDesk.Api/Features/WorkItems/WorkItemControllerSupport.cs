@@ -38,7 +38,8 @@ internal static class WorkItemControllerSupport
         task.Assignees.Select(item => new AssigneeResponseDto(
             item.UserId, item.Email)).ToList(),
         task.Labels.Select(item => new LabelResponseDto(
-            item.Id, item.Name)).ToList());
+            item.Id, item.Name)).ToList(),
+        task.ReporterEmail);
 
     public static TaskCommentResponseDto ToDto(TaskCommentSummary comment) =>
         new(

@@ -44,6 +44,7 @@ internal sealed class MyWorkService(
                      activity.CreatedAt < windowEndUtc &&
                      (activity.EventType == TaskActivityTypes.Created ||
                       activity.EventType == TaskActivityTypes.Updated))))
+            .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
             .ThenInclude(link => link.User)
             .Include(task => task.TaskLabels)
@@ -217,5 +218,6 @@ internal sealed class MyWorkService(
             .OrderBy(link => link.Label.Name)
             .Select(link => new LabelSummary(
                 link.LabelId, link.Label.Name))
-            .ToList());
+            .ToList(),
+        task.CreatedByUser?.Email);
 }

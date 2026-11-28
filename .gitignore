@@ -30,4 +30,5 @@ TestResults/
 coverage/
 **/coverage/
 artifacts/
+client/web/test-results/
 

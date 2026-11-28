@@ -19,7 +19,8 @@ public sealed class WorkspaceMembershipController(
         var result = await memberships.ListMembersAsync(
             UserId(), workspaceId, cancellationToken);
         return result.Status == WorkspaceMembershipResultStatus.Success
-            ? Ok(result.Members!.Select(ToDto))
+            ? Ok(result.Members!.Select(member => new WorkspaceMemberListItemResponseDto(
+                member.Id, member.Email, member.Role, member.JoinedAt, member.UserId)))
             : Failure(result);
     }
 

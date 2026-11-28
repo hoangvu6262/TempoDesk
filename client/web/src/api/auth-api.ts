@@ -4,6 +4,7 @@ export type AccessTokenResponse = {
   accessToken: string
   tokenType: string
   expiresIn: number
+  accountInitial?: string | null
 }
 
 export type AcceptedResponse = {

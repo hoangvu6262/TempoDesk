@@ -3,9 +3,8 @@ import { IconFilter, IconSearch } from '@tabler/icons-react'
 import type { TaskPriority, WorkTask } from '../../../api/task-api'
 import { Button, Checkbox, Input } from '../../../ui'
 import type { TaskBoardView } from '../task-board-view'
-import { taskPriorityLabel } from '../task-display'
-
-const PRIORITIES: TaskPriority[] = ['none', 'low', 'medium', 'high', 'urgent']
+import { TASK_PRIORITIES } from '../task-display'
+import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskBoardToolbarProps = {
   tasks: WorkTask[]
@@ -83,10 +82,10 @@ export function TaskBoardToolbar({
               </Popover.Title>
               <fieldset>
                 <legend>Priority</legend>
-                {PRIORITIES.map((priority) => (
+                {TASK_PRIORITIES.map((priority) => (
                   <Checkbox
                     key={priority}
-                    label={taskPriorityLabel(priority)}
+                    label={<TaskPriorityLabel priority={priority} />}
                     checked={view.priorities.includes(priority)}
                     onCheckedChange={() => togglePriority(priority)}
                   />

@@ -58,7 +58,8 @@ internal sealed class AuthenticationTokenService(
             accessToken.Value,
             accessToken.ExpiresIn,
             replacementRawToken,
-            replacement.ExpiresAt);
+            replacement.ExpiresAt,
+            rotation.Email);
     }
 
     private NewRefreshToken NewToken(

@@ -50,9 +50,9 @@ public sealed class WorkItemApiTests
             typeof(AuthorizeAttribute)));
 
     [Fact]
-    public async Task TaskReadSetsQuotedRowVersionEtag()
+    public async Task TaskReadReturnsReporterAndQuotedRowVersionEtag()
     {
-        var task = TaskSummary(7);
+        var task = TaskSummary(7) with { ReporterEmail = "reporter@example.com" };
         var service = new FakeTaskService
         {
             Result = new(WorkItemResultStatus.Success, task)
@@ -62,7 +62,9 @@ public sealed class WorkItemApiTests
         var action = await controller.Read(
             WorkspaceId, task.Id, CancellationToken.None);
 
-        Assert.IsType<OkObjectResult>(action);
+        var response = Assert.IsType<OkObjectResult>(action);
+        Assert.Equal(task.ReporterEmail,
+            Assert.IsType<TaskResponseDto>(response.Value).ReporterEmail);
         Assert.Equal("\"7\"", controller.Response.Headers.ETag);
     }
 
@@ -92,6 +94,31 @@ public sealed class WorkItemApiTests
         var invalid = Assert.IsType<ObjectResult>(action);
         Assert.IsType<ValidationProblemDetails>(invalid.Value);
         Assert.False(service.UpdateCalled);
+    }
+
+    [Fact]
+    public async Task TaskPatchDistinguishesClearedAndOmittedFields()
+    {
+        var service = new FakeTaskService
+        {
+            Result = new(WorkItemResultStatus.Success, TaskSummary(7))
+        };
+        var controller = Authenticate(new TasksController(service));
+        controller.Request.Headers.IfMatch = "\"7\"";
+        var request = JsonSerializer.Deserialize<UpdateTaskRequestDto>(
+            """{"description":null,"startDate":null,"dueDate":null,"estimatedMinutes":null}""",
+            JsonSerializerOptions.Web)!;
+
+        var result = await controller.Update(WorkspaceId, service.Result.Value!.Id,
+            request, CancellationToken.None);
+
+        Assert.IsType<OkObjectResult>(result);
+        var patch = Assert.IsType<TaskPatch>(service.LastPatch);
+        Assert.Equal(new FieldUpdate<string?>(true, null), patch.Description);
+        Assert.Equal(new FieldUpdate<DateOnly?>(true, null), patch.StartDate);
+        Assert.Equal(new FieldUpdate<DateOnly?>(true, null), patch.DueDate);
+        Assert.Equal(new FieldUpdate<int?>(true, null), patch.EstimatedMinutes);
+        Assert.False(patch.Title.IsSpecified);
     }
 
     [Fact]
@@ -266,8 +293,11 @@ public sealed class WorkItemApiTests
             CancellationToken cancellationToken = default)
         {
             UpdateCalled = true;
+            LastPatch = patch;
             return Return();
         }
+
+        public TaskPatch? LastPatch { get; private set; }
 
         public Task<WorkItemResult<TaskSummary>> DeleteAsync(
             Guid actorUserId, Guid workspaceId, Guid taskId, long rowVersion,

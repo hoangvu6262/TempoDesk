@@ -4,7 +4,8 @@ public sealed record WorkspaceMemberSummary(
     Guid Id,
     string Email,
     string Role,
-    DateTimeOffset JoinedAt);
+    DateTimeOffset JoinedAt,
+    Guid UserId);
 
 public sealed record WorkspaceInvitationSummary(
     Guid Id,

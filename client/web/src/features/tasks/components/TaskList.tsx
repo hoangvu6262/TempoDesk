@@ -2,7 +2,6 @@ import {
   IconCalendar,
   IconCircle,
   IconCircleCheck,
-  IconFlag,
   IconPlus,
   IconProgress,
   IconUser,
@@ -12,12 +11,9 @@ import { NavLink } from 'react-router'
 import type { TaskStatus, WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
 import { nextBoardAnchor } from '../task-board-view'
-import {
-  formatTaskDate,
-  taskPriorityLabel,
-  taskStatusLabel,
-} from '../task-display'
+import { formatTaskDate, taskStatusLabel } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
+import { TaskPriorityLabel } from './TaskPriority'
 
 const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 
@@ -67,6 +63,7 @@ function TaskItem({
   children,
 }: TaskItemProps) {
   const taskPath = `/app/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`
+  const hasSubtasks = !nested && subtasks.length > 0
   const StatusIcon =
     task.status === 'done'
       ? IconCircleCheck
@@ -76,7 +73,11 @@ function TaskItem({
 
   return (
     <li
-      className={nested ? 'td-task-list__subtask' : 'td-task-board__card'}
+      className={
+        nested
+          ? 'td-task-list__subtask'
+          : `td-task-board__card${hasSubtasks ? ' td-task-board__card--with-subtasks' : ''}`
+      }
       data-drop-before={dropBefore || undefined}
       data-dragging={dragging || undefined}
       data-task-id={nested ? undefined : task.id}
@@ -91,15 +92,12 @@ function TaskItem({
         onDragEnd={onDragEnd}
       >
         <span className="td-task-list__title">
-          <StatusIcon aria-hidden="true" />
+          <StatusIcon aria-hidden="true" data-status={task.status} />
           <strong>{task.title}</strong>
         </span>
         <span className="td-task-list__metadata">
           {nested && <span>{taskStatusLabel(task.status)}</span>}
-          <span>
-            <IconFlag aria-hidden="true" />
-            {taskPriorityLabel(task.priority)}
-          </span>
+          <TaskPriorityLabel priority={task.priority} />
           {task.dueDate && (
             <span>
               <IconCalendar aria-hidden="true" />
@@ -111,30 +109,30 @@ function TaskItem({
             {task.assignees.length}{' '}
             {task.assignees.length === 1 ? 'assignee' : 'assignees'}
           </span>
-          {!nested && subtasks.length > 0 && (
-            <span>
-              {subtasks.length} {subtasks.length === 1 ? 'subtask' : 'subtasks'}
-            </span>
-          )}
         </span>
       </NavLink>
       {children}
-      {!nested && subtasks.length > 0 && (
-        <ul
-          className="td-task-list__subtasks"
-          aria-label={`Subtasks for ${task.title}`}
-        >
-          {subtasks.map((subtask) => (
-            <TaskItem
-              key={subtask.id}
-              task={subtask}
-              subtasks={[]}
-              workspaceId={workspaceId}
-              projectId={projectId}
-              nested
-            />
-          ))}
-        </ul>
+      {hasSubtasks && (
+        <details className="td-task-list__subtask-disclosure">
+          <summary>
+            {subtasks.length} {subtasks.length === 1 ? 'subtask' : 'subtasks'}
+          </summary>
+          <ul
+            className="td-task-list__subtasks"
+            aria-label={`Subtasks for ${task.title}`}
+          >
+            {subtasks.map((subtask) => (
+              <TaskItem
+                key={subtask.id}
+                task={subtask}
+                subtasks={[]}
+                workspaceId={workspaceId}
+                projectId={projectId}
+                nested
+              />
+            ))}
+          </ul>
+        </details>
       )}
     </li>
   )

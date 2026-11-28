@@ -69,6 +69,10 @@ internal sealed class RefreshTokenRepository(
                 RefreshTokenRotation.Status.Reused, token.UserId);
         }
 
+        var email = await context.Users
+            .Where(user => user.Id == token.UserId)
+            .Select(user => user.Email)
+            .SingleOrDefaultAsync(cancellationToken);
         context.RefreshTokens.Add(new RefreshToken
         {
             Id = replacement.Id,
@@ -88,7 +92,7 @@ internal sealed class RefreshTokenRepository(
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new RefreshTokenRotation(
-            RefreshTokenRotation.Status.Succeeded, token.UserId);
+            RefreshTokenRotation.Status.Succeeded, token.UserId, email);
     }
 
     public async Task RecordRejectedAsync(

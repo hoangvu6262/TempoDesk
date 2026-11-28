@@ -41,7 +41,8 @@ internal sealed class AccountLoginService(
             issued.AccessToken,
             issued.ExpiresIn,
             issued.RefreshToken,
-            issued.RefreshTokenExpiresAt);
+            issued.RefreshTokenExpiresAt,
+            user.Email);
     }
 
     private async Task<LoginResult> RejectAsync(

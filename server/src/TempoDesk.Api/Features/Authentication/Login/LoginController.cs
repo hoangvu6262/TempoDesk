@@ -40,7 +40,7 @@ public sealed class LoginController(
                 result.RefreshToken,
                 result.RefreshTokenExpiresAt.Value);
 
-        return Ok(new AccessTokenResponseDto(
-            result.AccessToken!, "Bearer", result.ExpiresIn));
+        return Ok(AccessTokenResponseDto.FromToken(
+            result.AccessToken!, result.ExpiresIn, result.Email));
     }
 }

@@ -41,6 +41,32 @@ public sealed class TaskServiceTests(
     }
 
     [Fact]
+    public async Task ReporterRemainsTheCreatorWhenAnotherMemberUpdatesTask()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var projectId = await SeedProjectAsync(scenario.TeamWorkspaceId, "Delivery");
+        await using var context = database.CreateContext();
+        var reporterEmail = await context.Users
+            .Where(user => user.Id == scenario.MemberUserId)
+            .Select(user => user.Email)
+            .SingleAsync();
+        var service = Service(context);
+        var created = (await service.CreateAsync(
+            scenario.MemberUserId, scenario.TeamWorkspaceId, projectId,
+            Mutation("Reported task"))).Value!;
+        var updated = (await service.UpdateAsync(
+            scenario.OwnerUserId, scenario.TeamWorkspaceId, created.Id,
+            TitlePatch("Updated by owner"), created.RowVersion)).Value!;
+        var listed = (await service.ListAsync(
+            scenario.OwnerUserId, scenario.TeamWorkspaceId, projectId)).Value!;
+
+        Assert.NotNull(reporterEmail);
+        Assert.Equal(reporterEmail, created.ReporterEmail);
+        Assert.Equal(reporterEmail, updated.ReporterEmail);
+        Assert.Equal(reporterEmail, Assert.Single(listed).ReporterEmail);
+    }
+
+    [Fact]
     public async Task CreateTaskUsesMatchingApplicationTimestamps()
     {
         var scenario = await WorkItemScenario.CreateAsync(database, Now);
@@ -372,6 +398,40 @@ public sealed class TaskServiceTests(
 
         Assert.Equal(WorkItemResultStatus.Conflict, result.Status);
         Assert.True(result.CurrentRowVersion > deletedVersion);
+    }
+
+    [Fact]
+    public async Task ConcurrentUpdatesAllowExactlyOneWriter()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var workspaceId = scenario.TeamWorkspaceId;
+        var actor = scenario.MemberUserId;
+        var projectId = await SeedProjectAsync(workspaceId, "Delivery");
+        await using var create = database.CreateContext();
+        var original = Assert.IsType<TaskSummary>((await Service(create).CreateAsync(
+            actor, workspaceId, projectId, Mutation("Original"))).Value);
+
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<(string Title, WorkItemResult<TaskSummary> Result)> Write(string title)
+        {
+            await using var context = database.CreateContext();
+            await ready.Task;
+            return (title, await Service(context).UpdateAsync(
+                actor, workspaceId, original.Id, TitlePatch(title), original.RowVersion));
+        }
+
+        var writers = new[] { Write("Writer one"), Write("Writer two") };
+        ready.SetResult();
+        var results = await Task.WhenAll(writers);
+        var winner = Assert.Single(results, result =>
+            result.Result.Status == WorkItemResultStatus.Success);
+        var loser = Assert.Single(results, result =>
+            result.Result.Status == WorkItemResultStatus.Conflict);
+        Assert.Equal(winner.Result.Value!.RowVersion, loser.Result.CurrentRowVersion);
+
+        await using var verification = database.CreateContext();
+        var stored = await verification.Tasks.SingleAsync(item => item.Id == original.Id);
+        Assert.Equal(winner.Title, stored.Title);
     }
 
     private async Task<Guid> SeedProjectAsync(

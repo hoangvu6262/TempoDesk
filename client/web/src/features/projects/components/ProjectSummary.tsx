@@ -8,6 +8,7 @@ import { useState, type CSSProperties } from 'react'
 import { Link } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
 import { Select } from '../../../ui'
+import { TaskPriorityLabel } from '../../tasks/components/TaskPriority'
 import { taskPriorityLabel, taskStatusLabel } from '../../tasks/task-display'
 import { summarizeProjectWork } from '../project-summary'
 
@@ -159,7 +160,7 @@ export function ProjectSummary({ tasks, description }: ProjectSummaryProps) {
           <ul className="td-project-summary__breakdown">
             {PRIORITIES.map((priority) => (
               <li key={priority}>
-                <span>{taskPriorityLabel(priority)}</span>
+                <TaskPriorityLabel priority={priority} />
                 <meter
                   aria-label={taskPriorityLabel(priority)}
                   min={0}

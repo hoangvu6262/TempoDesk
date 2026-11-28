@@ -91,12 +91,17 @@ export function ProjectTasksPage() {
     navigate(`${path}?status=${encodeURIComponent(status)}`)
   }
 
-  const addTask = useCallback(
+  const saveTask = useCallback(
     (task: WorkTask) => {
       if (task.workspaceId !== workspace.id || task.projectId !== project.id) {
         return false
       }
-      setTasks((current) => [...(current ?? []), task])
+      setTasks((current) => {
+        if (!current?.some((item) => item.id === task.id)) {
+          return [...(current ?? []), task]
+        }
+        return current.map((item) => (item.id === task.id ? task : item))
+      })
       return true
     },
     [project.id, workspace.id],
@@ -202,7 +207,7 @@ export function ProjectTasksPage() {
             workspace,
             project,
             tasks,
-            addTask,
+            saveTask,
           } satisfies TaskListRouteContext
         }
       />

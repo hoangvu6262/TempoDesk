@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Link, Route, Routes } from 'react-router'
+import { Link, Navigate, Route, Routes } from 'react-router'
 import { AuthenticatedAppShell } from '../app/AuthenticatedAppShell'
 import { HealthStatus } from '../app/HealthStatus'
 import { UiKitPage } from '../app/UiKitPage'
@@ -15,11 +15,14 @@ import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
 import { ProjectWorkPage } from '../features/projects/pages/ProjectWorkPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
 import { ProjectTasksPage } from '../features/tasks/pages/ProjectTasksPage'
+import { MyWorkPage } from '../features/tasks/pages/MyWorkPage'
 import { TaskDetailsPanel } from '../features/tasks/components/TaskDetailsPanel'
-import { TaskCreatePanel } from '../features/tasks/components/TaskCreatePanel'
+import {
+  TaskCreatePanel,
+  TaskEditPanel,
+} from '../features/tasks/components/TaskCreatePanel'
 import { CreateWorkspacePage } from '../features/workspaces/pages/CreateWorkspacePage'
 import { AcceptInvitationPage } from '../features/workspaces/pages/AcceptInvitationPage'
-import { WorkspaceOverviewPage } from '../features/workspaces/pages/WorkspaceOverviewPage'
 import { WorkspaceMembersPage } from '../features/workspaces/pages/WorkspaceMembersPage'
 import { WorkspaceEntryPage } from '../features/workspaces/routes/WorkspaceEntryPage'
 import { WorkspaceRoute } from '../features/workspaces/routes/WorkspaceRoute'
@@ -152,9 +155,10 @@ export function AppRoutes() {
       >
         <Route path="/app" element={<AuthenticatedAppShell />}>
           <Route index element={<WorkspaceEntryPage />} />
+          <Route path="my-work" element={<MyWorkPage />} />
           <Route path="workspaces/new" element={<CreateWorkspacePage />} />
           <Route path="workspaces/:workspaceId" element={<WorkspaceRoute />}>
-            <Route index element={<WorkspaceOverviewPage />} />
+            <Route index element={<Navigate to="projects" replace />} />
             <Route path="members" element={<WorkspaceMembersPage />} />
             <Route path="projects">
               <Route index element={<ProjectListPage />} />
@@ -176,6 +180,7 @@ export function AppRoutes() {
                   <Route index />
                   <Route path="new" element={<TaskCreatePanel />} />
                   <Route path=":taskId" element={<TaskDetailsPanel />} />
+                  <Route path=":taskId/edit" element={<TaskEditPanel />} />
                 </Route>
               </Route>
             </Route>

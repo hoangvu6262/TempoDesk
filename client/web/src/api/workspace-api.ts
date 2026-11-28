@@ -18,6 +18,8 @@ export type WorkspaceMember = {
   joinedAt: string
 }
 
+export type WorkspaceMemberListItem = WorkspaceMember & { userId: string }
+
 export type WorkspaceInvitation = {
   id: string
   email: string
@@ -29,7 +31,7 @@ export type WorkspaceInvitation = {
 export type WorkspaceApi = {
   listWorkspaces(): Promise<Workspace[]>
   createWorkspace(name: string): Promise<Workspace>
-  listMembers(workspaceId: string): Promise<WorkspaceMember[]>
+  listMembers(workspaceId: string): Promise<WorkspaceMemberListItem[]>
   listInvitations(workspaceId: string): Promise<WorkspaceInvitation[]>
   invite(
     workspaceId: string,
@@ -58,7 +60,7 @@ export function createWorkspaceApi(client: AxiosInstance): WorkspaceApi {
       (await client.post<Workspace>('/api/workspaces', { name })).data,
     listMembers: async (workspaceId) =>
       (
-        await client.get<WorkspaceMember[]>(
+        await client.get<WorkspaceMemberListItem[]>(
           `/api/workspaces/${pathId(workspaceId)}/members`,
         )
       ).data,
