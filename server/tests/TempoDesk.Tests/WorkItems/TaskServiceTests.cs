@@ -400,6 +400,40 @@ public sealed class TaskServiceTests(
         Assert.True(result.CurrentRowVersion > deletedVersion);
     }
 
+    [Fact]
+    public async Task ConcurrentUpdatesAllowExactlyOneWriter()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var workspaceId = scenario.TeamWorkspaceId;
+        var actor = scenario.MemberUserId;
+        var projectId = await SeedProjectAsync(workspaceId, "Delivery");
+        await using var create = database.CreateContext();
+        var original = Assert.IsType<TaskSummary>((await Service(create).CreateAsync(
+            actor, workspaceId, projectId, Mutation("Original"))).Value);
+
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        async Task<(string Title, WorkItemResult<TaskSummary> Result)> Write(string title)
+        {
+            await using var context = database.CreateContext();
+            await ready.Task;
+            return (title, await Service(context).UpdateAsync(
+                actor, workspaceId, original.Id, TitlePatch(title), original.RowVersion));
+        }
+
+        var writers = new[] { Write("Writer one"), Write("Writer two") };
+        ready.SetResult();
+        var results = await Task.WhenAll(writers);
+        var winner = Assert.Single(results, result =>
+            result.Result.Status == WorkItemResultStatus.Success);
+        var loser = Assert.Single(results, result =>
+            result.Result.Status == WorkItemResultStatus.Conflict);
+        Assert.Equal(winner.Result.Value!.RowVersion, loser.Result.CurrentRowVersion);
+
+        await using var verification = database.CreateContext();
+        var stored = await verification.Tasks.SingleAsync(item => item.Id == original.Id);
+        Assert.Equal(winner.Title, stored.Title);
+    }
+
     private async Task<Guid> SeedProjectAsync(
         Guid workspaceId,
         string name)

@@ -131,10 +131,9 @@ npm --prefix client/web ci
 npm --prefix client/web run dev
 ```
 
-Vite proxies `/api` to `http://localhost:5023` and strips the prefix. Set the
-server-only `API_PROXY_TARGET` if the API uses another address. Browser defaults
-are `/api` and `/hubs`; `VITE_*` values are public build-time configuration, never
-secrets. See [web configuration](client/web/README.md).
+Vite forwards `/api` and `/health` to `http://localhost:5023` with their paths
+intact. Set the server-only `API_PROXY_TARGET` if the API uses another address.
+Browser defaults are `/` and `/hubs`. See [web configuration](client/web/README.md).
 
 ### Configuration and diagnostics
 

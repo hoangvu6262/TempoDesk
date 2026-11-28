@@ -7,4 +7,5 @@ artifacts
 **/obj
 **/node_modules
 **/dist
+**/test-results
 **/appsettings.Local.json
