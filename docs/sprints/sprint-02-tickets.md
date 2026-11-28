@@ -1,5 +1,7 @@
 # TempoDesk Sprint 2 Tickets — Workspace and Authorization
 
+> **Roadmap update (2026-11-28):** This document preserves the original sprint scope and ticket history. For remaining MVP work and acceptance priorities, use [roadmap v4: MVP-R1–MVP-R6](../roadmap/tempo-desk-sprints.md). This notice does not mark the original tickets complete.
+
 **Sprint:** 2  
 **Duration:** 2 weeks  
 **Sprint goal:** Let one account use a private Personal Workspace and multiple Team Workspaces while every API operation enforces an explicit workspace permission model.

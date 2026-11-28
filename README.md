@@ -232,8 +232,10 @@ docker compose down
 volume and its data. Use it only when you explicitly intend to discard that database
 and can restore any required data. It is not a normal recovery step.
 
-Planning/design/roadmap files under `/docs/` are local-only and are not included in
-a fresh clone. The versioned setup guides above are self-contained; do not stage `/docs/`.
+Planning, design and roadmap files under `/docs/` are tracked and committed like
+other project files. See the [current MVP roadmap](docs/roadmap/tempo-desk-sprints.md)
+for the remaining six delivery sprints and the complete MVP scope, including sprint
+management, project templates and custom board statuses.
 
 ## License
 
