@@ -1,4 +1,5 @@
 export const SIDEBAR_SHORTCUT_IDS = [
+  'my-work',
   'overview',
   'projects',
   'members',

@@ -21,14 +21,14 @@ public sealed record CreateTaskRequestDto(
     Guid? ParentTaskId);
 
 public sealed record UpdateTaskRequestDto(
-    JsonElement? Title = null,
-    JsonElement? Description = null,
-    JsonElement? Priority = null,
-    JsonElement? Status = null,
-    JsonElement? StartDate = null,
-    JsonElement? DueDate = null,
-    JsonElement? EstimatedMinutes = null,
-    JsonElement? ParentTaskId = null,
+    JsonElement Title = default,
+    JsonElement Description = default,
+    JsonElement Priority = default,
+    JsonElement Status = default,
+    JsonElement StartDate = default,
+    JsonElement DueDate = default,
+    JsonElement EstimatedMinutes = default,
+    JsonElement ParentTaskId = default,
     TaskBoardPositionRequestDto? BoardPosition = null);
 
 public sealed record TaskBoardPositionRequestDto(Guid? BeforeTaskId);

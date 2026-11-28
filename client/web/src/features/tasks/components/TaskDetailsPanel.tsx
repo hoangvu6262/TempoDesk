@@ -1,12 +1,17 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
-import { useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useLocation, useNavigate, useParams } from 'react-router'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, IconButton, Spinner } from '../../../ui'
 import { useTaskListRoute } from '../routes/task-route-context'
+import { taskActionError } from '../task-errors'
+import { canManageTasks } from '../task-permissions'
 import { TaskDetailsView } from './TaskDetailsView'
+import { TaskHistory } from './TaskHistory'
+import { TaskAssigneeEditor, TaskLabelEditor } from './TaskMetadataEditors'
+import { TaskSubtasks } from './TaskSubtasks'
 
 type TaskDetailsPanelContentProps = {
   taskId?: string
@@ -15,7 +20,7 @@ type TaskDetailsPanelContentProps = {
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { workspace, project, tasks } = useTaskListRoute()
+  const { workspace, project, tasks, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
   const api = useMemo(() => createTaskApi(client), [client])
   const cachedTask = tasks?.find(
@@ -29,6 +34,12 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [notFound, setNotFound] = useState(!taskId)
   const [loadVersion, setLoadVersion] = useState(0)
   const task = cachedTask ?? loadedTask
+  const [isSaving, setSaving] = useState(false)
+  const [actionError, setActionError] = useState<string>()
+  const [actionSuccess, setActionSuccess] = useState<string>()
+  const [historyVersion, setHistoryVersion] = useState(0)
+  const [staleSubtask, setStaleSubtask] = useState<WorkTask>()
+  const canManage = canManageTasks(workspace.role)
   const tasksPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks`
 
   useEffect(() => {
@@ -75,6 +86,63 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     setLoadVersion((value) => value + 1)
   }
 
+  function acceptTask(item: WorkTask, expectedId: string) {
+    if (item.id !== expectedId || !saveTask(item)) {
+      throw new Error(
+        'Task response did not match the requested project and task.',
+      )
+    }
+    if (item.id === taskId) setLoadedTask(item)
+  }
+
+  async function runAction(
+    action: () => Promise<void>,
+    successMessage: string,
+  ) {
+    if (!canManage || isSaving) return false
+    setSaving(true)
+    setActionError(undefined)
+    setActionSuccess(undefined)
+    try {
+      await action()
+      setActionSuccess(successMessage)
+      setHistoryVersion((version) => version + 1)
+      return true
+    } catch (reason: unknown) {
+      setActionError(
+        taskActionError(
+          reason,
+          'Unable to save this change. Please try again.',
+        ),
+      )
+      return false
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  function toggleSubtask(child: WorkTask, isDone: boolean) {
+    void runAction(async () => {
+      try {
+        const updated = await api.updateTask(child, {
+          status: isDone ? 'done' : 'todo',
+        })
+        acceptTask(updated, child.id)
+      } catch (reason: unknown) {
+        if (reason instanceof ApiError && reason.status === 409)
+          setStaleSubtask(child)
+        throw reason
+      }
+    }, 'Subtask updated.')
+  }
+
+  function reloadSubtask(child: WorkTask) {
+    void runAction(async () => {
+      acceptTask(await api.getTask(workspace.id, child.id), child.id)
+      setStaleSubtask(undefined)
+    }, 'Subtask reloaded.')
+  }
+
   const heading = (
     <Dialog.Title className="td-task-details__title">
       {task?.title ?? (notFound ? 'Task not found' : 'Task details')}
@@ -92,7 +160,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     <Dialog.Root
       open
       onOpenChange={(isOpen) => {
-        if (!isOpen) close()
+        if (!isOpen && !isSaving) close()
       }}
     >
       <Dialog.Portal>
@@ -100,24 +168,113 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
         <Dialog.Viewport className="td-task-details__viewport">
           <Dialog.Popup className="td-task-details" aria-modal="true">
             <header className="td-task-details__topbar">
-              <span>{project.name} / Tasks</span>
+              <span>{project.name} / Board</span>
               <Dialog.Close
                 render={
-                  <IconButton size="small" aria-label="Close task details" />
+                  <IconButton
+                    size="small"
+                    aria-label="Close task details"
+                    disabled={isSaving}
+                  />
                 }
               >
                 <IconX />
               </Dialog.Close>
             </header>
 
-            {success && (
+            {(actionSuccess || success) && (
               <Alert variant="success" role="status">
-                {success}
+                {actionSuccess || success}
               </Alert>
+            )}
+            {actionError && (
+              <Alert variant="error" role="alert">
+                <p>{actionError}</p>
+              </Alert>
+            )}
+            {staleSubtask && (
+              <Button
+                size="small"
+                variant="secondary"
+                loading={isSaving}
+                onClick={() => reloadSubtask(staleSubtask)}
+              >
+                Reload subtask
+              </Button>
             )}
 
             {task && !notFound && !error ? (
-              <TaskDetailsView task={task} heading={heading} />
+              <TaskDetailsView
+                task={task}
+                heading={heading}
+                assigneeEditor={
+                  canManage && (
+                    <TaskAssigneeEditor
+                      task={task}
+                      disabled={isSaving}
+                      onSave={(userIds) =>
+                        runAction(async () => {
+                          acceptTask(
+                            await api.replaceAssignees(task, userIds),
+                            task.id,
+                          )
+                        }, 'Assignees updated.')
+                      }
+                    />
+                  )
+                }
+                labelEditor={
+                  canManage && (
+                    <TaskLabelEditor
+                      task={task}
+                      disabled={isSaving}
+                      onSave={(names) =>
+                        runAction(async () => {
+                          acceptTask(
+                            await api.replaceLabels(task, names),
+                            task.id,
+                          )
+                        }, 'Labels updated.')
+                      }
+                    />
+                  )
+                }
+              >
+                {canManage && !isSaving && (
+                  <Link to={`${tasksPath}/${encodeURIComponent(task.id)}/edit`}>
+                    Edit task
+                  </Link>
+                )}
+                {task.parentTaskId && (
+                  <Link
+                    to={`${tasksPath}/${encodeURIComponent(task.parentTaskId)}`}
+                  >
+                    Open parent task
+                  </Link>
+                )}
+                <TaskSubtasks
+                  tasks={tasks}
+                  boardPath={tasksPath}
+                  parent={task}
+                  canManage={canManage}
+                  disabled={isSaving || !!staleSubtask}
+                  onToggle={toggleSubtask}
+                />
+                <TaskHistory
+                  api={api}
+                  task={task}
+                  version={historyVersion}
+                  disabled={isSaving}
+                  onAddComment={
+                    canManage
+                      ? (body) =>
+                          runAction(async () => {
+                            await api.addComment(task, body)
+                          }, 'Comment posted.')
+                      : undefined
+                  }
+                />
+              </TaskDetailsView>
             ) : (
               <div className="td-task-details__fallback">
                 {heading}

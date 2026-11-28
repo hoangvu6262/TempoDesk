@@ -61,7 +61,8 @@ public sealed class WorkspaceMembershipApiTests
             Guid.NewGuid(),
             "member@example.com",
             WorkspaceRoles.Viewer,
-            new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero));
+            new DateTimeOffset(2026, 11, 16, 0, 0, 0, TimeSpan.Zero),
+            Guid.NewGuid());
         var service = new FakeMembershipService
         {
             Result = WorkspaceMembershipResult.WithMember(member)

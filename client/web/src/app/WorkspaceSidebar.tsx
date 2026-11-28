@@ -2,6 +2,7 @@ import { Dialog } from '@base-ui/react/dialog'
 import { Popover } from '@base-ui/react/popover'
 import {
   IconBuilding,
+  IconChecklist,
   IconChevronDown,
   IconDevices,
   IconDots,
@@ -24,6 +25,7 @@ import {
 } from './sidebar-preferences'
 
 const SHORTCUTS = {
+  'my-work': { label: 'My Work', icon: IconChecklist },
   overview: { label: 'Overview', icon: IconLayoutDashboard },
   projects: { label: 'Projects', icon: IconFolder },
   members: { label: 'Members', icon: IconUsers },
@@ -88,7 +90,7 @@ function WorkspaceSidebarContent({
   const [draft, setDraft] = useState<SidebarShortcutId[] | null>(null)
   const [isMoreOpen, setMoreOpen] = useState(false)
   const availableShortcuts = SIDEBAR_SHORTCUT_IDS.filter(
-    (id) => id === 'sessions' || currentPath,
+    (id) => id === 'my-work' || id === 'sessions' || currentPath,
   )
   const hiddenShortcuts = availableShortcuts.filter((id) => hidden.includes(id))
 
@@ -107,6 +109,7 @@ function WorkspaceSidebarContent({
   function renderShortcut(id: SidebarShortcutId) {
     const { icon: Icon, label } = SHORTCUTS[id]
     const to = {
+      'my-work': '/app/my-work',
       overview: currentPath,
       projects: currentPath && `${currentPath}/projects`,
       members: currentPath && `${currentPath}/members`,

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TempoDesk.Application.WorkItems;
@@ -145,30 +146,30 @@ public sealed class TasksController(
     {
         var found = new Dictionary<string, string[]>();
         Read(WorkItemControllerSupport.TryRequiredString(
-            request.Title, out var title, out var titleError),
+            Present(request.Title), out var title, out var titleError),
             "title", titleError, found);
         Read(WorkItemControllerSupport.TryNullableString(
-            request.Description, out var description, out var descriptionError),
+            Present(request.Description), out var description, out var descriptionError),
             "description", descriptionError, found);
         Read(WorkItemControllerSupport.TryRequiredString(
-            request.Priority, out var priority, out var priorityError),
+            Present(request.Priority), out var priority, out var priorityError),
             "priority", priorityError, found);
         Read(WorkItemControllerSupport.TryRequiredString(
-            request.Status, out var status, out var statusError),
+            Present(request.Status), out var status, out var statusError),
             "status", statusError, found);
         Read(WorkItemControllerSupport.TryNullableDate(
-            request.StartDate, out var startDate, out var startDateError),
+            Present(request.StartDate), out var startDate, out var startDateError),
             "startDate", startDateError, found);
         Read(WorkItemControllerSupport.TryNullableDate(
-            request.DueDate, out var dueDate, out var dueDateError),
+            Present(request.DueDate), out var dueDate, out var dueDateError),
             "dueDate", dueDateError, found);
         Read(WorkItemControllerSupport.TryNullableInt(
-            request.EstimatedMinutes,
+            Present(request.EstimatedMinutes),
             out var estimatedMinutes,
             out var estimatedMinutesError),
             "estimatedMinutes", estimatedMinutesError, found);
         Read(WorkItemControllerSupport.TryNullableGuid(
-            request.ParentTaskId,
+            Present(request.ParentTaskId),
             out var parentTaskId,
             out var parentTaskIdError),
             "parentTaskId", parentTaskIdError, found);
@@ -182,6 +183,9 @@ public sealed class TasksController(
         errors = found;
         return found.Count == 0;
     }
+
+    private static JsonElement? Present(JsonElement value) =>
+        value.ValueKind == JsonValueKind.Undefined ? null : value;
 
     private static void Read(
         bool valid,

@@ -38,7 +38,8 @@ internal sealed class WorkspaceMembershipService(
                 member.Id,
                 member.User.Email!,
                 member.Role,
-                member.CreatedAt))
+                member.CreatedAt,
+                member.UserId))
             .ToListAsync(cancellationToken);
 
         return WorkspaceMembershipResult.WithMembers(members);
@@ -342,7 +343,8 @@ internal sealed class WorkspaceMembershipService(
             membership.Id,
             user.Email!,
             membership.Role,
-            membership.CreatedAt));
+            membership.CreatedAt,
+            membership.UserId));
     }
 
     public async Task<WorkspaceMembershipResult> ChangeRoleAsync(
@@ -572,7 +574,8 @@ internal sealed class WorkspaceMembershipService(
             member.Id,
             member.User.Email!,
             member.Role,
-            member.CreatedAt);
+            member.CreatedAt,
+            member.UserId);
 
     private static WorkspaceMembershipResult AuthorizationFailure(
         WorkspaceAuthorizationResult authorization) =>

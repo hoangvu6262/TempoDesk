@@ -10,9 +10,18 @@ import {
 type TaskDetailsViewProps = {
   task: WorkTask
   heading: ReactNode
+  children?: ReactNode
+  assigneeEditor?: ReactNode
+  labelEditor?: ReactNode
 }
 
-export function TaskDetailsView({ task, heading }: TaskDetailsViewProps) {
+export function TaskDetailsView({
+  task,
+  heading,
+  children,
+  assigneeEditor,
+  labelEditor,
+}: TaskDetailsViewProps) {
   return (
     <div className="td-task-details__layout">
       <div className="td-task-details__main">
@@ -25,6 +34,7 @@ export function TaskDetailsView({ task, heading }: TaskDetailsViewProps) {
             <p className="td-task-details__empty">No description</p>
           )}
         </section>
+        {children}
       </div>
 
       <div className="td-task-details__sidebar">
@@ -54,6 +64,7 @@ export function TaskDetailsView({ task, heading }: TaskDetailsViewProps) {
                     ))}
                   </ul>
                 )}
+                {assigneeEditor}
               </dd>
             </div>
             <div>
@@ -68,6 +79,7 @@ export function TaskDetailsView({ task, heading }: TaskDetailsViewProps) {
                     ))}
                   </ul>
                 )}
+                {labelEditor}
               </dd>
             </div>
             <div>

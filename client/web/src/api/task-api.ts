@@ -5,6 +5,18 @@ export type TaskPriority = 'none' | 'low' | 'medium' | 'high' | 'urgent'
 
 export type TaskAssignee = { userId: string; email: string }
 export type TaskLabel = { id: string; name: string }
+export type TaskComment = {
+  id: string
+  authorEmail: string
+  body: string
+  createdAt: string
+}
+export type TaskActivity = {
+  id: string
+  actorEmail: string
+  eventType: string
+  createdAt: string
+}
 
 export type WorkTask = {
   id: string
@@ -37,6 +49,16 @@ export type TaskDraft = {
   estimatedMinutes: number | null
 }
 
+export type MyWork = Record<
+  | 'recentlyCompleted'
+  | 'overdue'
+  | 'today'
+  | 'upcoming'
+  | 'later'
+  | 'unscheduled',
+  WorkTask[]
+>
+
 export type TaskApi = {
   listTasks(workspaceId: string, projectId: string): Promise<WorkTask[]>
   getTask(workspaceId: string, taskId: string): Promise<WorkTask>
@@ -48,11 +70,20 @@ export type TaskApi = {
   createTask(
     workspaceId: string,
     projectId: string,
-    draft: TaskDraft,
+    draft: TaskDraft & { parentTaskId?: string },
   ): Promise<WorkTask>
+  updateTask(task: WorkTask, patch: Partial<TaskDraft>): Promise<WorkTask>
+  replaceAssignees(task: WorkTask, userIds: string[]): Promise<WorkTask>
+  replaceLabels(task: WorkTask, names: string[]): Promise<WorkTask>
+  listComments(task: WorkTask): Promise<TaskComment[]>
+  addComment(task: WorkTask, body: string): Promise<TaskComment>
+  listActivity(task: WorkTask): Promise<TaskActivity[]>
+  getMyWork(timeZone: string): Promise<MyWork>
 }
 
 const pathId = (value: string) => encodeURIComponent(value)
+const taskPath = (workspaceId: string, taskId: string) =>
+  `/api/workspaces/${pathId(workspaceId)}/tasks/${pathId(taskId)}`
 
 export function createTaskApi(client: AxiosInstance): TaskApi {
   return {
@@ -63,14 +94,10 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
         )
       ).data,
     getTask: async (workspaceId, taskId) =>
-      (
-        await client.get<WorkTask>(
-          `/api/workspaces/${pathId(workspaceId)}/tasks/${pathId(taskId)}`,
-        )
-      ).data,
+      (await client.get<WorkTask>(taskPath(workspaceId, taskId))).data,
     moveTask: async (task, status, beforeTaskId) => {
       await client.patch(
-        `/api/workspaces/${pathId(task.workspaceId)}/tasks/${pathId(task.id)}`,
+        taskPath(task.workspaceId, task.id),
         { status, boardPosition: { beforeTaskId } },
         { headers: { 'If-Match': `"${task.rowVersion}"` } },
       )
@@ -82,5 +109,50 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
           draft,
         )
       ).data,
+    updateTask: async (task, patch) =>
+      (
+        await client.patch<WorkTask>(
+          taskPath(task.workspaceId, task.id),
+          patch,
+          {
+            headers: { 'If-Match': `"${task.rowVersion}"` },
+          },
+        )
+      ).data,
+    replaceAssignees: async (task, userIds) =>
+      (
+        await client.put<WorkTask>(
+          `${taskPath(task.workspaceId, task.id)}/assignees`,
+          { userIds },
+        )
+      ).data,
+    replaceLabels: async (task, names) =>
+      (
+        await client.put<WorkTask>(
+          `${taskPath(task.workspaceId, task.id)}/labels`,
+          { names },
+        )
+      ).data,
+    listComments: async (task) =>
+      (
+        await client.get<TaskComment[]>(
+          `${taskPath(task.workspaceId, task.id)}/comments`,
+        )
+      ).data,
+    addComment: async (task, body) =>
+      (
+        await client.post<TaskComment>(
+          `${taskPath(task.workspaceId, task.id)}/comments`,
+          { body },
+        )
+      ).data,
+    listActivity: async (task) =>
+      (
+        await client.get<TaskActivity[]>(
+          `${taskPath(task.workspaceId, task.id)}/activity`,
+        )
+      ).data,
+    getMyWork: async (timeZone) =>
+      (await client.get<MyWork>('/api/my-work', { params: { timeZone } })).data,
   }
 }

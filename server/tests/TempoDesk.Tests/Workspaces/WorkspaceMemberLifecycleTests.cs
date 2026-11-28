@@ -25,6 +25,19 @@ public sealed class WorkspaceMemberLifecycleTests(
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
+    public async Task ListingMembersProvidesDistinctAssignmentAndMembershipIds()
+    {
+        await using var context = database.CreateContext();
+        var result = await CreateService(context).ListMembersAsync(
+            scenario.MemberUserId, scenario.TeamWorkspaceId);
+
+        Assert.Equal(WorkspaceMembershipResultStatus.Success, result.Status);
+        var member = Assert.Single(result.Members!,
+            item => item.Id == scenario.MemberMembershipId);
+        Assert.Equal(scenario.MemberUserId, member.UserId);
+    }
+
+    [Fact]
     public async Task AdminChangesMemberViewerButCannotManageAdminOrOwner()
     {
         await using var context = database.CreateContext();
