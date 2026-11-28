@@ -27,7 +27,23 @@ export function TaskSubtasks({
 
   return (
     <section aria-labelledby="task-subtasks-heading">
-      <h3 id="task-subtasks-heading">Subtasks</h3>
+      <div className="td-task-details__section-heading">
+        <h3 id="task-subtasks-heading">Subtasks</h3>
+        {canManage && (
+          <Button
+            size="small"
+            variant="secondary"
+            disabled={disabled}
+            onClick={() =>
+              navigate(
+                `${boardPath}/new?parent=${encodeURIComponent(parent.id)}`,
+              )
+            }
+          >
+            Add subtask
+          </Button>
+        )}
+      </div>
       {!children && <p role="status">Subtasks are currently unavailable.</p>}
       {children?.length === 0 && <p>No subtasks</p>}
       {children && children.length > 0 && (
@@ -55,18 +71,6 @@ export function TaskSubtasks({
             </li>
           ))}
         </ul>
-      )}
-      {canManage && (
-        <Button
-          size="small"
-          variant="secondary"
-          disabled={disabled}
-          onClick={() =>
-            navigate(`${boardPath}/new?parent=${encodeURIComponent(parent.id)}`)
-          }
-        >
-          Add subtask
-        </Button>
       )}
     </section>
   )

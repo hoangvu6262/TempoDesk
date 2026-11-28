@@ -303,7 +303,7 @@
 }
 
 .td-task-details {
-  width: min(70rem, 100%);
+  width: min(76rem, 100%);
   margin: auto;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-large);
@@ -316,7 +316,7 @@
   &__backdrop,
   &__viewport {
     position: fixed;
-    z-index: 10;
+    z-index: 40;
     inset: 0;
   }
 
@@ -343,7 +343,7 @@
 
   &__layout {
     display: grid;
-    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-columns: minmax(0, 1fr) minmax(0, 22rem);
     align-items: start;
     gap: var(--space-6);
     margin-top: var(--space-4);
@@ -376,6 +376,67 @@
     margin: 0;
   }
 
+  &__description-section,
+  &__activity,
+  &__composer {
+    display: grid;
+    gap: var(--space-2);
+    justify-items: start;
+  }
+
+  &__section-heading,
+  &__activity-filters {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+
+  &__section-heading {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  &__main &__section-heading h3 {
+    margin: 0;
+  }
+
+  &__composer,
+  &__activity &__comment-trigger,
+  &__activity &__entries,
+  &__description-section &__editor {
+    width: 100%;
+  }
+
+  &__composer {
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    padding: var(--space-3);
+    background: var(--color-surface-subtle);
+  }
+
+  &__composer > :first-child {
+    width: 100%;
+  }
+
+  &__activity &__comment-trigger {
+    justify-content: flex-start;
+  }
+
+  &__fields &__inline-trigger {
+    padding-inline: var(--space-1);
+  }
+
+  &__label-editor {
+    margin-top: var(--space-2);
+  }
+
+  &__label-editor summary {
+    width: fit-content;
+    color: var(--color-primary);
+    cursor: pointer;
+  }
+
   &__empty,
   &__loading {
     color: var(--color-text-muted);
@@ -397,8 +458,9 @@
     background: var(--color-surface-subtle);
   }
 
-  &__status {
+  &__status-bar &__status {
     display: inline-flex;
+    width: auto;
     align-items: center;
     gap: var(--space-2);
     border: 1px solid currentColor;
@@ -417,12 +479,12 @@
     content: '';
   }
 
-  &__status--in_progress {
+  &__status-bar &__status--in_progress {
     background: var(--color-info-subtle);
     color: var(--color-info);
   }
 
-  &__status--done {
+  &__status-bar &__status--done {
     background: var(--color-success-subtle);
     color: var(--color-success);
   }

@@ -144,7 +144,8 @@ export function TaskLabelEditor({
       setLabel('')
   }
   return (
-    <div className="td-task-details__editor">
+    <details className="td-task-details__label-editor">
+      <summary>Edit labels</summary>
       {task.labels.length > 0 && (
         <div className="td-task-form__actions">
           {task.labels.map((item) => (
@@ -187,6 +188,6 @@ export function TaskLabelEditor({
           Add label
         </Button>
       </form>
-    </div>
+    </details>
   )
 }

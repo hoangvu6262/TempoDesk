@@ -2,7 +2,11 @@ import { Dialog } from '@base-ui/react/dialog'
 import { IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router'
-import { createTaskApi, type WorkTask } from '../../../api/task-api'
+import {
+  createTaskApi,
+  type TaskDraft,
+  type WorkTask,
+} from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, IconButton, Spinner } from '../../../ui'
 import { useTaskListRoute } from '../routes/task-route-context'
@@ -38,7 +42,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [actionError, setActionError] = useState<string>()
   const [actionSuccess, setActionSuccess] = useState<string>()
   const [historyVersion, setHistoryVersion] = useState(0)
-  const [staleSubtask, setStaleSubtask] = useState<WorkTask>()
+  const [staleTask, setStaleTask] = useState<WorkTask>()
   const canManage = canManageTasks(workspace.role)
   const tasksPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks`
 
@@ -121,26 +125,35 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     }
   }
 
-  function toggleSubtask(child: WorkTask, isDone: boolean) {
-    void runAction(async () => {
+  function updateTask(
+    item: WorkTask,
+    patch: Partial<TaskDraft>,
+    successMessage: string,
+  ) {
+    return runAction(async () => {
       try {
-        const updated = await api.updateTask(child, {
-          status: isDone ? 'done' : 'todo',
-        })
-        acceptTask(updated, child.id)
+        acceptTask(await api.updateTask(item, patch), item.id)
       } catch (reason: unknown) {
         if (reason instanceof ApiError && reason.status === 409)
-          setStaleSubtask(child)
+          setStaleTask(item)
         throw reason
       }
-    }, 'Subtask updated.')
+    }, successMessage)
   }
 
-  function reloadSubtask(child: WorkTask) {
+  function toggleSubtask(child: WorkTask, isDone: boolean) {
+    void updateTask(
+      child,
+      { status: isDone ? 'done' : 'todo' },
+      'Subtask updated.',
+    )
+  }
+
+  function reloadTask(item: WorkTask) {
     void runAction(async () => {
-      acceptTask(await api.getTask(workspace.id, child.id), child.id)
-      setStaleSubtask(undefined)
-    }, 'Subtask reloaded.')
+      acceptTask(await api.getTask(workspace.id, item.id), item.id)
+      setStaleTask(undefined)
+    }, 'Latest version loaded.')
   }
 
   const heading = (
@@ -192,14 +205,14 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                 <p>{actionError}</p>
               </Alert>
             )}
-            {staleSubtask && (
+            {staleTask && (
               <Button
                 size="small"
                 variant="secondary"
                 loading={isSaving}
-                onClick={() => reloadSubtask(staleSubtask)}
+                onClick={() => reloadTask(staleTask)}
               >
-                Reload subtask
+                Reload latest version
               </Button>
             )}
 
@@ -207,6 +220,31 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
               <TaskDetailsView
                 task={task}
                 heading={heading}
+                disabled={isSaving || !!staleTask}
+                onUpdate={
+                  canManage
+                    ? (patch, message) => updateTask(task, patch, message)
+                    : undefined
+                }
+                titleActions={
+                  canManage &&
+                  !isSaving && (
+                    <Link
+                      to={`${tasksPath}/${encodeURIComponent(task.id)}/edit`}
+                    >
+                      Edit task
+                    </Link>
+                  )
+                }
+                parentLink={
+                  task.parentTaskId && (
+                    <Link
+                      to={`${tasksPath}/${encodeURIComponent(task.parentTaskId)}`}
+                    >
+                      Open parent task
+                    </Link>
+                  )
+                }
                 assigneeEditor={
                   canManage && (
                     <TaskAssigneeEditor
@@ -240,24 +278,12 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                   )
                 }
               >
-                {canManage && !isSaving && (
-                  <Link to={`${tasksPath}/${encodeURIComponent(task.id)}/edit`}>
-                    Edit task
-                  </Link>
-                )}
-                {task.parentTaskId && (
-                  <Link
-                    to={`${tasksPath}/${encodeURIComponent(task.parentTaskId)}`}
-                  >
-                    Open parent task
-                  </Link>
-                )}
                 <TaskSubtasks
                   tasks={tasks}
                   boardPath={tasksPath}
                   parent={task}
                   canManage={canManage}
-                  disabled={isSaving || !!staleSubtask}
+                  disabled={isSaving || !!staleTask}
                   onToggle={toggleSubtask}
                 />
                 <TaskHistory

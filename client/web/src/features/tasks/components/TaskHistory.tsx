@@ -7,6 +7,13 @@ import type {
 } from '../../../api/task-api'
 import { Alert, Button, FormField, Spinner } from '../../../ui'
 import { taskActionError } from '../task-errors'
+import { buildTaskTimeline, type TaskTimelineFilter } from '../task-preview'
+
+const FILTERS = [
+  { value: 'all', label: 'All' },
+  { value: 'comments', label: 'Comments' },
+  { value: 'history', label: 'History' },
+] as const
 
 const ACTIVITY_LABELS: Record<string, string> = {
   task_created: 'Created this task',
@@ -45,6 +52,11 @@ export function TaskHistory({
   const [error, setError] = useState<string>()
   const [attempt, setAttempt] = useState(0)
   const [comment, setComment] = useState('')
+  const [filter, setFilter] = useState<TaskTimelineFilter>('all')
+  const [isComposing, setComposing] = useState(false)
+  const entries = history
+    ? buildTaskTimeline(history.comments, history.activity, filter)
+    : []
 
   useEffect(() => {
     let isCurrent = true
@@ -68,7 +80,11 @@ export function TaskHistory({
     event.preventDefault()
     const body = comment.trim()
     if (!body || !onAddComment || disabled) return
-    if (await onAddComment(body)) setComment('')
+    if (await onAddComment(body)) {
+      setComment('')
+      setComposing(false)
+      if (filter === 'history') setFilter('comments')
+    }
   }
 
   return (
@@ -93,69 +109,110 @@ export function TaskHistory({
           <Spinner size="small" /> Loading history…
         </p>
       )}
-      <section aria-labelledby="task-comments-heading">
-        <h3 id="task-comments-heading">Comments</h3>
-        {history?.comments.length === 0 && <p>No comments yet</p>}
-        {!!history?.comments.length && (
+      <section
+        className="td-task-details__activity"
+        aria-labelledby="task-activity-heading"
+      >
+        <div className="td-task-details__section-heading">
+          <h3 id="task-activity-heading">Activity</h3>
+          <div
+            className="td-task-details__activity-filters"
+            role="group"
+            aria-label="Activity filter"
+          >
+            {FILTERS.map(({ value, label }) => (
+              <Button
+                key={value}
+                size="small"
+                variant={filter === value ? 'secondary' : 'ghost'}
+                aria-pressed={filter === value}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {onAddComment &&
+          (isComposing ? (
+            <form
+              className="td-task-details__composer"
+              onSubmit={(event) => void submit(event)}
+            >
+              <FormField label="Add a comment">
+                {(props) => (
+                  <textarea
+                    {...props}
+                    autoFocus
+                    className="td-task-form__control td-task-form__textarea"
+                    rows={3}
+                    value={comment}
+                    disabled={disabled}
+                    placeholder="Write a comment"
+                    onChange={(event) => setComment(event.target.value)}
+                  />
+                )}
+              </FormField>
+              <div className="td-task-form__actions">
+                <Button
+                  size="small"
+                  type="submit"
+                  disabled={disabled || !comment.trim()}
+                >
+                  Post comment
+                </Button>
+                <Button
+                  size="small"
+                  variant="ghost"
+                  disabled={disabled}
+                  onClick={() => setComposing(false)}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </form>
+          ) : (
+            <Button
+              className="td-task-details__comment-trigger"
+              variant="secondary"
+              disabled={disabled}
+              onClick={() => setComposing(true)}
+            >
+              Add a comment
+            </Button>
+          ))}
+        {history && entries.length === 0 && (
+          <p className="td-task-details__empty" role="status">
+            No {filter === 'comments' ? 'comments' : 'activity'} yet
+          </p>
+        )}
+        {entries.length > 0 && (
           <ul className="td-task-details__entries">
-            {history.comments.map(({ id, authorEmail, body, createdAt }) => (
-              <li key={id}>
+            {entries.map((entry) => (
+              <li key={`${entry.type}-${entry.item.id}`}>
                 <div className="td-task-details__row">
-                  <strong>{authorEmail}</strong>
-                  <time dateTime={createdAt}>
-                    {historyDate.format(new Date(createdAt))}
+                  {entry.type === 'comment' ? (
+                    <strong>{entry.item.authorEmail}</strong>
+                  ) : (
+                    <>
+                      <strong>{entry.item.actorEmail}</strong>
+                      <span>
+                        {ACTIVITY_LABELS[entry.item.eventType] ??
+                          'Updated this task'}
+                      </span>
+                    </>
+                  )}
+                  <time dateTime={entry.item.createdAt}>
+                    {historyDate.format(new Date(entry.item.createdAt))}
                   </time>
                 </div>
-                <p className="td-task-details__description">{body}</p>
+                {entry.type === 'comment' && (
+                  <p className="td-task-details__description">
+                    {entry.item.body}
+                  </p>
+                )}
               </li>
             ))}
-          </ul>
-        )}
-        {onAddComment && (
-          <form
-            className="td-task-details__editor"
-            onSubmit={(event) => void submit(event)}
-          >
-            <FormField label="Add a comment">
-              {(props) => (
-                <textarea
-                  {...props}
-                  className="td-task-form__control td-task-form__textarea"
-                  rows={3}
-                  value={comment}
-                  disabled={disabled}
-                  onChange={(event) => setComment(event.target.value)}
-                />
-              )}
-            </FormField>
-            <Button
-              size="small"
-              type="submit"
-              disabled={disabled || !comment.trim()}
-            >
-              Post comment
-            </Button>
-          </form>
-        )}
-      </section>
-      <section aria-labelledby="task-activity-heading">
-        <h3 id="task-activity-heading">Activity</h3>
-        {history?.activity.length === 0 && <p>No activity yet</p>}
-        {!!history?.activity.length && (
-          <ul className="td-task-details__entries">
-            {history.activity.map(
-              ({ id, actorEmail, eventType, createdAt }) => (
-                <li key={id} className="td-task-details__row">
-                  <strong>{actorEmail}</strong>
-                  <span>
-                    {ACTIVITY_LABELS[eventType] ?? 'Updated this task'}
-                  </span>
-                  <time dateTime={createdAt}>
-                    {historyDate.format(new Date(createdAt))}
-                  </time>
-                </li>
-              ),
-            )}
           </ul>
         )}
       </section>
