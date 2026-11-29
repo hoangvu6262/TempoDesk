@@ -63,8 +63,9 @@ public sealed class ProjectSprintTests(PostgreSqlFixture database) : IAsyncLifet
         var scenario = await ArrangeAsync();
         await using var context = database.CreateContext();
         var sprint = await DraftAsync(context, scenario, "Draft");
+        var ahead = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(1), TimeSpan.Zero).AddTicks(9);
         var tasks = new TaskService(context, new WorkspaceAuthorizationService(context),
-            new FixedTimeProvider(DateTimeOffset.UtcNow.AddDays(1)));
+            new FixedTimeProvider(ahead));
         var task = Assert.IsType<TaskSummary>((await tasks.CreateAsync(scenario.Member, scenario.Workspace,
             scenario.Project, new("Move me", null, "none", null, null, null, null, null))).Value);
 
@@ -72,7 +73,7 @@ public sealed class ProjectSprintTests(PostgreSqlFixture database) : IAsyncLifet
             scenario.Workspace, scenario.Project, task.Id, task.RowVersion, sprint.Id)).Value);
 
         Assert.Equal(sprint.Id, moved.SprintId);
-        Assert.True(moved.UpdatedAt >= moved.CreatedAt);
+        Assert.Equal(moved.CreatedAt, moved.UpdatedAt);
         Assert.True(moved.RowVersion > task.RowVersion);
     }
 

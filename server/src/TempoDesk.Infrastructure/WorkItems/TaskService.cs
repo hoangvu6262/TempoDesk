@@ -101,6 +101,8 @@ internal sealed class TaskService(
             .Select(item => (decimal?)item.SortKey)
             .MaxAsync(cancellationToken) ?? 0m;
         var now = timeProvider.GetUtcNow();
+        // Match PostgreSQL's timestamp precision before EF tracks the new task.
+        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         var entity = new WorkTask
         {
             Id = Guid.NewGuid(),
