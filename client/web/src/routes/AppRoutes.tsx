@@ -13,6 +13,7 @@ import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
 import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPage'
 import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
 import { ProjectWorkPage } from '../features/projects/pages/ProjectWorkPage'
+import { ProjectBacklogPage } from '../features/projects/pages/ProjectBacklogPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
 import { ProjectTasksPage } from '../features/tasks/pages/ProjectTasksPage'
 import { MyWorkPage } from '../features/tasks/pages/MyWorkPage'
@@ -166,7 +167,7 @@ export function AppRoutes() {
                 <Route index element={<ProjectWorkPage view="summary" />} />
                 <Route
                   path="backlog"
-                  element={<ProjectWorkPage view="backlog" />}
+                  element={<ProjectBacklogPage />}
                 />
                 <Route
                   path="calendar"

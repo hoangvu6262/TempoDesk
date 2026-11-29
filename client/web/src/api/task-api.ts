@@ -77,7 +77,7 @@ export type TaskApi = {
   createTask(
     workspaceId: string,
     projectId: string,
-    draft: TaskDraft & { parentTaskId?: string },
+    draft: TaskDraft & { parentTaskId?: string; sprintId?: string },
   ): Promise<WorkTask>
   updateTask(task: WorkTask, patch: Partial<TaskDraft>): Promise<WorkTask>
   replaceAssignees(task: WorkTask, userIds: string[]): Promise<WorkTask>

@@ -16,6 +16,7 @@ import { TaskPerson } from './TaskPerson'
 import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskBoardToolbarProps = {
+  surface?: 'board' | 'backlog'
   tasks: WorkTask[]
   statuses: ProjectTaskStatus[]
   view: TaskBoardView
@@ -43,6 +44,7 @@ function toggle<T>(selected: T[], value: T) {
 }
 
 export function TaskBoardToolbar({
+  surface = 'board',
   tasks,
   statuses,
   view,
@@ -78,8 +80,8 @@ export function TaskBoardToolbar({
         <Input
           className="td-task-toolbar__search-input"
           type="search"
-          aria-label="Search board"
-          placeholder="Search board"
+          aria-label={`Search ${surface}`}
+          placeholder={`Search ${surface}`}
           value={view.query}
           onChange={(event) => onChange({ ...view, query: event.target.value })}
         />
@@ -105,7 +107,7 @@ export function TaskBoardToolbar({
           >
             <Popover.Popup className="td-task-board__popup td-task-toolbar__filters">
               <Popover.Title className="td-task-toolbar__filter-title">
-                Filter board
+                Filter {surface}
               </Popover.Title>
               <div className="td-task-toolbar__filter-body">
                 <div

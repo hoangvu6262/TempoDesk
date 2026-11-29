@@ -16,9 +16,12 @@ import {
   type WorkTask,
 } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, FormField, Input, Select, Spinner } from '../../../ui'
+import { Alert, Button, FormField, Input, Select, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
-import { useTaskListRoute } from '../routes/task-route-context'
+import {
+  useTaskListRoute,
+  type TaskListRouteContext,
+} from '../routes/task-route-context'
 import { isTaskKey, taskPath } from '../routes/task-path'
 import { projectPath } from '../../projects/project-path'
 import { taskActionError, taskFieldError } from '../task-errors'
@@ -56,6 +59,26 @@ export function TaskCreatePanel() {
   return <TaskFormPanel />
 }
 
+export function ContextualTaskCreatePanel({
+  context,
+  sprintId,
+  onFinish,
+  onBusyChange,
+}: {
+  context: TaskListRouteContext
+  sprintId?: string
+  onFinish: (savedTask?: WorkTask) => void
+  onBusyChange: (isBusy: boolean) => void
+}) {
+  return (
+    <TaskFormPanel
+      context={context}
+      sprintId={sprintId}
+      embedded={{ onFinish, onBusyChange }}
+    />
+  )
+}
+
 export function TaskEditPanel() {
   const { taskId } = useParams()
   const { workspace, project, tasks, loadError } = useTaskListRoute()
@@ -69,11 +92,7 @@ export function TaskEditPanel() {
         </Alert>
       )
     }
-    return (
-      <p className="td-task-workspace__state" role="status">
-        <Spinner /> Loading task…
-      </p>
-    )
+    return <Skeleton label="Loading task" layout="form" />
   }
   return (
     <TaskEditEntry
@@ -141,12 +160,7 @@ function TaskEditEntry({
         }}
       />
     )
-  if (!error)
-    return (
-      <p className="td-task-workspace__state" role="status">
-        <Spinner /> Loading task…
-      </p>
-    )
+  if (!error) return <Skeleton label="Loading task" layout="form" />
   return (
     <Alert variant="error" role="alert" title="Task unavailable">
       <p>{error}</p>
@@ -184,8 +198,12 @@ export function TaskPreviewEditForm({
 function TaskFormPanel({
   originalTask: initialTask,
   embedded,
+  context,
+  sprintId,
 }: {
   originalTask?: WorkTask
+  context?: TaskListRouteContext
+  sprintId?: string
   embedded?: {
     onFinish: (savedTask?: WorkTask) => void
     onBusyChange: (isBusy: boolean) => void
@@ -194,14 +212,14 @@ function TaskFormPanel({
   const [originalTask] = useState(initialTask)
   const { add: notify } = Toast.useToastManager()
   const navigate = useNavigate()
-  const { workspace, project, tasks, statuses, saveTask } = useTaskListRoute()
+  const route = useTaskListRoute()
+  const { workspace, project, tasks, statuses, saveTask } = context ?? route
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
   const [params] = useSearchParams()
-  const parentTaskId = originalTask
-    ? undefined
-    : params.get('parent') || undefined
+  const parentTaskId =
+    originalTask || context ? undefined : params.get('parent') || undefined
   const [currentTask, setCurrentTask] = useState(originalTask)
   const [hasConflict, setConflict] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -220,7 +238,7 @@ function TaskFormPanel({
     return {
       ...initialDraft,
       type: parentTaskId ? 'subtask' : 'task',
-      statusId: params.get('statusId'),
+      statusId: context ? null : params.get('statusId'),
     }
   })
   const [submitting, setSubmitting] = useState(false)
@@ -343,6 +361,7 @@ function TaskFormPanel({
           : await api.createTask(workspace.id, project.id, {
               ...values,
               parentTaskId,
+              sprintId,
             })
       if (!saveTask(task)) {
         setRequestError(
@@ -404,8 +423,11 @@ function TaskFormPanel({
             'Unable to save this task. Please try again.',
           ),
         )
-      } else if (reason.errors.parentTaskId?.length) {
-        setRequestError(reason.errors.parentTaskId[0])
+      } else {
+        setRequestError(
+          taskFieldError(reason, 'parentTaskId') ??
+            taskFieldError(reason, 'sprintId'),
+        )
       }
     } finally {
       setSubmitting(false)
