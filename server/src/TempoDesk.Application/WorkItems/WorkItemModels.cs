@@ -69,7 +69,8 @@ public sealed record TaskMutation(
     DateOnly? DueDate,
     int? EstimatedMinutes,
     Guid? ParentTaskId,
-    string? Type = null);
+    string? Type = null,
+    Guid? SprintId = null);
 
 public sealed record TaskPatch(
     FieldUpdate<string> Title,

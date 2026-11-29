@@ -98,8 +98,9 @@ internal sealed class ProjectSprintService(
             var completion = PlanCompletion(tasks);
             var done = completion.Visible.Count(task => task.Status.Category == WorkItemStatusValues.Done &&
                 !completion.CarryRoots.Contains(task.ParentTaskId ?? task.Id));
+            var finished = completion.Visible.Count(task => task.Status.Category == WorkItemStatusValues.Done);
             return Success(new SprintCompletionPreview(sprint.RowVersion, CompletionToken(sprint, tasks),
-                done, completion.CarriedCount, completion.BlockedParents));
+                done, completion.CarriedCount, completion.BlockedParents, finished, completion.Visible.Count - finished));
         }, cancellationToken);
 
     public Task<WorkItemResult<SprintSummary>> CompleteAsync(
