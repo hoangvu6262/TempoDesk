@@ -746,12 +746,26 @@ for (const scope of ['personal', 'team'] as const) {
       page.getByRole('button', { name: 'Edit labels: Release' }),
     ).toBeVisible()
     await taskHeading.click()
+    const activity = page.getByRole('region', { name: 'Activity', exact: true })
+    const comments = activity.getByRole('button', { name: 'Comments' })
+    await expect(comments).toHaveAttribute('aria-pressed', 'true')
     await page
       .getByRole('button', { name: 'Add a comment', exact: true })
       .click()
     await page.getByRole('textbox', { name: 'Add a comment' }).fill(comment)
     await page.getByRole('button', { name: 'Post comment' }).click()
     await expect(page.getByText(comment, { exact: true })).toBeVisible()
+    await expect(activity.getByRole('listitem')).toHaveCount(1)
+    await expect(activity.getByRole('listitem')).toHaveCSS(
+      'border-top-width',
+      '0px',
+    )
+    await activity.getByRole('button', { name: 'History' }).click()
+    await expect(activity.getByText(comment, { exact: true })).toHaveCount(0)
+    await expect(activity.getByText('Created this task')).toBeVisible()
+    await activity.getByRole('button', { name: 'All', exact: true }).click()
+    await expect(activity.getByText(comment, { exact: true })).toBeVisible()
+    await comments.click()
     await page.getByRole('combobox', { name: 'Task status' }).click()
     await page.getByRole('option', { name: 'Done', exact: true }).click()
     await expect(
