@@ -443,7 +443,7 @@
   border-radius: var(--radius-small);
   padding-inline: var(--space-2);
   color: var(--color-text-muted);
-  font-size: var(--font-size-body);
+  font-size: var(--font-size-caption);
   font-weight: var(--font-weight-semibold);
   background: color-mix(
     in srgb,
@@ -526,7 +526,7 @@
 
   &__title strong {
     display: -webkit-box;
-    font-weight: var(--font-weight-semibold);
+    font-weight: var(--font-weight-medium);
     overflow: hidden;
     overflow-wrap: anywhere;
     -webkit-box-orient: vertical;
