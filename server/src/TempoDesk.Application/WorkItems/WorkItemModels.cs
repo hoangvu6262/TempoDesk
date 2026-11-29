@@ -57,7 +57,8 @@ public sealed record TaskSummary(
     IReadOnlyList<LabelSummary> Labels,
     string? ReporterEmail,
     string Key,
-    string Type);
+    string Type,
+    Guid? SprintId = null);
 
 public sealed record TaskMutation(
     string? Title,

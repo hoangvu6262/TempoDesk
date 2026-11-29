@@ -42,7 +42,8 @@ internal static class WorkItemControllerSupport
             item.Id, item.Name)).ToList(),
         task.ReporterEmail,
         task.Key,
-        task.Type);
+        task.Type,
+        task.SprintId);
 
     public static TaskCommentResponseDto ToDto(TaskCommentSummary comment) =>
         new(

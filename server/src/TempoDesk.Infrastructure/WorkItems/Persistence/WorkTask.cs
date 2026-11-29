@@ -8,6 +8,8 @@ public sealed class WorkTask
     public Guid Id { get; set; }
     public Guid WorkspaceId { get; set; }
     public Guid ProjectId { get; set; }
+    public Guid? SprintId { get; set; }
+    public ProjectSprint? Sprint { get; set; }
     public Guid? ParentTaskId { get; set; }
     public long Number { get; set; }
     public string Type { get; set; } = WorkItemTypeValues.Task;

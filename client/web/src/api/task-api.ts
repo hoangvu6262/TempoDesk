@@ -25,6 +25,7 @@ export type WorkTask = {
   workspaceId: string
   projectId: string
   parentTaskId: string | null
+  sprintId: string | null
   key: string
   type: TaskType
   title: string

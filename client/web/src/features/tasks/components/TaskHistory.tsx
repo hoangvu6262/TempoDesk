@@ -26,6 +26,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   comment_added: 'Added a comment',
   task_deleted: 'Deleted this task',
   task_restored: 'Restored this task',
+  sprint_changed: 'Changed the sprint',
+  sprint_completed: 'Recorded this task in the sprint completion',
 }
 
 const historyDate = new Intl.DateTimeFormat(undefined, {

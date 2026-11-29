@@ -9,6 +9,7 @@ public static class WorkItemPersistenceConfiguration
     public static void Configure(ModelBuilder builder)
     {
         ConfigureProjects(builder);
+        ConfigureSprints(builder);
         ConfigureProjectTaskStatuses(builder);
         ConfigureTasks(builder);
         ConfigureAssignees(builder);
@@ -66,6 +67,39 @@ public static class WorkItemPersistenceConfiguration
                 { project.WorkspaceId, project.Name, project.Id })
                 .HasDatabaseName("ix_projects_workspace_active")
                 .HasFilter("archived_at IS NULL");
+        });
+    }
+
+    private static void ConfigureSprints(ModelBuilder builder)
+    {
+        builder.Entity<ProjectSprint>(entity =>
+        {
+            entity.ToTable("project_sprints", "public");
+            entity.HasKey(item => item.Id);
+            entity.HasAlternateKey(item => new { item.WorkspaceId, item.ProjectId, item.Id })
+                .HasName("uq_project_sprints_scope");
+            entity.HasOne<Project>().WithMany()
+                .HasForeignKey(item => new { item.WorkspaceId, item.ProjectId })
+                .HasPrincipalKey(project => new { project.WorkspaceId, project.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+            entity.HasIndex(item => item.ProjectId).IsUnique()
+                .HasDatabaseName("uq_project_sprints_one_active").HasFilter("status = 'active'");
+            entity.Property(item => item.Id).HasColumnName("id");
+            entity.Property(item => item.WorkspaceId).HasColumnName("workspace_id");
+            entity.Property(item => item.ProjectId).HasColumnName("project_id");
+            entity.Property(item => item.Name).HasColumnName("name").HasMaxLength(200);
+            entity.Property(item => item.Goal).HasColumnName("goal");
+            entity.Property(item => item.StartDate).HasColumnName("start_date");
+            entity.Property(item => item.EndDate).HasColumnName("end_date");
+            entity.Property(item => item.Status).HasColumnName("status").HasMaxLength(20);
+            entity.Property(item => item.StartedAt).HasColumnName("started_at");
+            entity.Property(item => item.CompletedAt).HasColumnName("completed_at");
+            entity.Property(item => item.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(item => item.CompletedByUserId).HasColumnName("completed_by_user_id");
+            entity.Property(item => item.CreatedAt).HasColumnName("created_at");
+            entity.Property(item => item.UpdatedAt).HasColumnName("updated_at");
+            entity.Property(item => item.RowVersion).HasColumnName("row_version").IsConcurrencyToken();
+            entity.Property(item => item.CompletionSnapshot).HasColumnName("completion_snapshot").HasColumnType("jsonb");
         });
     }
 
@@ -139,6 +173,13 @@ public static class WorkItemPersistenceConfiguration
                 .HasColumnName("workspace_id");
             entity.Property(task => task.ProjectId)
                 .HasColumnName("project_id");
+            entity.Property(task => task.SprintId).HasColumnName("sprint_id");
+            entity.HasOne(task => task.Sprint).WithMany()
+                .HasForeignKey(task => new { task.WorkspaceId, task.ProjectId, task.SprintId })
+                .HasPrincipalKey(sprint => new { sprint.WorkspaceId, sprint.ProjectId, sprint.Id })
+                .OnDelete(DeleteBehavior.NoAction).HasConstraintName("fk_tasks_project_sprint");
+            entity.HasIndex(task => new { task.WorkspaceId, task.ProjectId, task.SprintId })
+                .HasDatabaseName("ix_tasks_workspace_project_sprint_id");
             entity.Property(task => task.ParentTaskId)
                 .HasColumnName("parent_task_id");
             entity.Property(task => task.Number).HasColumnName("task_number");

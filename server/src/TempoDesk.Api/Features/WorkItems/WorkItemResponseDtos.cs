@@ -35,7 +35,8 @@ public sealed record TaskResponseDto(
     IReadOnlyList<LabelResponseDto> Labels,
     string? ReporterEmail,
     string Key,
-    string Type);
+    string Type,
+    Guid? SprintId);
 
 public sealed record TaskCommentResponseDto(
     Guid Id,

@@ -52,4 +52,6 @@ public static class TaskActivityTypes
     public const string CommentAdded = "comment_added";
     public const string Deleted = "task_deleted";
     public const string Restored = "task_restored";
+    public const string SprintChanged = "sprint_changed";
+    public const string SprintCompleted = "sprint_completed";
 }

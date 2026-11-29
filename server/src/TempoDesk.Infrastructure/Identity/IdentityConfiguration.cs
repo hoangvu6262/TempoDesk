@@ -111,6 +111,7 @@ public static class IdentityConfiguration
         services.AddScoped<IWorkspaceService, WorkspaceService>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<ITaskService, TaskService>();
+        services.AddScoped<IProjectSprintService, ProjectSprintService>();
         services.AddScoped<IProjectTaskStatusService, ProjectTaskStatusService>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IWorkspaceMembershipService,

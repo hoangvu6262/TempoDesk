@@ -77,14 +77,14 @@ internal sealed class TaskService(
         if (status is null)
             return Invalid<TaskSummary>("statusId", "Select a status in this project.");
 
-        if (task.ParentTaskId is not null &&
-            !await IsValidParentAsync(
-                workspaceId, projectId, task.ParentTaskId.Value, null,
-                cancellationToken))
+        var parent = await FindParentAsync(workspaceId, projectId, task.ParentTaskId, null, cancellationToken);
+        if (task.ParentTaskId is not null && parent is null)
         {
             return Invalid<TaskSummary>("parentTaskId",
                 "Parent task must be an active top-level task in the project.");
         }
+        if (parent?.Sprint?.Status == SprintStatuses.Completed)
+            return new(WorkItemResultStatus.Conflict);
 
         var sortKey = await context.Tasks
             .Where(item => item.WorkspaceId == workspaceId &&
@@ -99,6 +99,7 @@ internal sealed class TaskService(
             WorkspaceId = workspaceId,
             Project = project,
             ParentTaskId = task.ParentTaskId,
+            SprintId = parent?.SprintId,
             Number = ++project.LastTaskNumber,
             Type = type,
             CreatedByUserId = actorUserId,
@@ -205,22 +206,23 @@ internal sealed class TaskService(
         if (errors.Count > 0)
             return Invalid<TaskSummary>(errors);
 
-        if (next.ParentTaskId is not null &&
-            !await IsValidParentAsync(
-                workspaceId, task.ProjectId, next.ParentTaskId.Value, task.Id,
-                cancellationToken))
+        var parent = await FindParentAsync(workspaceId, task.ProjectId, next.ParentTaskId, task.Id, cancellationToken);
+        if (next.ParentTaskId is not null && parent is null)
         {
             return Invalid<TaskSummary>("parentTaskId",
                 "Parent task must be an active top-level task in the project.");
         }
         if (next.ParentTaskId is not null &&
-            await ActiveTasks(workspaceId).AnyAsync(
-                child => child.ParentTaskId == task.Id,
+            await context.Tasks.IgnoreQueryFilters().AnyAsync(
+                child => child.WorkspaceId == workspaceId && child.ProjectId == task.ProjectId && child.ParentTaskId == task.Id,
                 cancellationToken))
         {
             return Invalid<TaskSummary>("parentTaskId",
-                "A task with active subtasks cannot become a subtask.");
+                "A task with subtasks cannot become a subtask.");
         }
+        if (task.ParentTaskId != next.ParentTaskId &&
+            (task.Sprint?.Status == SprintStatuses.Completed || parent?.Sprint?.Status == SprintStatuses.Completed))
+            return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
 
         decimal? boardSortKey = null;
         if (patch.BoardPosition is { } position)
@@ -236,6 +238,8 @@ internal sealed class TaskService(
         }
 
         var changes = Apply(task, next);
+        if (parent is not null)
+            Change(changes, "sprintId", task.SprintId, parent.SprintId, value => task.SprintId = value);
         if (task.StatusId != status.Id)
         {
             changes["status"] = new { from = task.Status.ActivityValue(), to = status.ActivityValue() };
@@ -322,6 +326,9 @@ internal sealed class TaskService(
         if (task is null)
             return new(WorkItemResultStatus.NotFound);
 
+        if (task.Sprint?.Status == SprintStatuses.Completed)
+            return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
+
         var activeChildren = await ActiveTasks(workspaceId)
             .Where(child => child.ParentTaskId == task.Id)
             .ToListAsync(cancellationToken);
@@ -374,6 +381,7 @@ internal sealed class TaskService(
             .Include(item => item.Children)
             .ThenInclude(child => child.ActivityLogs)
             .Include(item => item.Project)
+            .Include(item => item.Sprint)
             .Include(item => item.Status)
             .Include(item => item.CreatedByUser)
             .Include(item => item.Assignees)
@@ -384,6 +392,12 @@ internal sealed class TaskService(
                 cancellationToken);
         if (task?.DeletedAt is null)
             return new(WorkItemResultStatus.NotFound);
+
+        if (task.Sprint?.Status == SprintStatuses.Completed)
+            return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
+        if (task.SprintId is not null && task.ParentTaskId is not null &&
+            await FindParentAsync(workspaceId, task.ProjectId, task.ParentTaskId, task.Id, cancellationToken) is null)
+            return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
 
         context.Entry(task).Property(item => item.RowVersion)
             .OriginalValue = rowVersion;
@@ -784,13 +798,14 @@ internal sealed class TaskService(
             project.ArchivedAt == null,
         cancellationToken);
 
-    private Task<bool> IsValidParentAsync(
+    private Task<WorkTask?> FindParentAsync(
         Guid workspaceId,
         Guid projectId,
-        Guid parentTaskId,
+        Guid? parentTaskId,
         Guid? currentTaskId,
-        CancellationToken cancellationToken) => ActiveTasks(workspaceId)
-        .AnyAsync(parent => parent.Id == parentTaskId &&
+        CancellationToken cancellationToken) => parentTaskId is null ? Task.FromResult<WorkTask?>(null) :
+        ActiveTasks(workspaceId).Include(parent => parent.Sprint)
+        .SingleOrDefaultAsync(parent => parent.Id == parentTaskId &&
             parent.ProjectId == projectId &&
             parent.ParentTaskId == null &&
             parent.Id != currentTaskId,
@@ -801,9 +816,12 @@ internal sealed class TaskService(
             task.WorkspaceId == workspaceId &&
             task.Project.ArchivedAt == null);
 
-    private IQueryable<WorkTask> TaskWithDetails(Guid workspaceId) =>
-        ActiveTasks(workspaceId)
+    private IQueryable<WorkTask> TaskWithDetails(Guid workspaceId) => WithDetails(ActiveTasks(workspaceId));
+
+    internal static IQueryable<WorkTask> WithDetails(IQueryable<WorkTask> tasks) =>
+        tasks
             .Include(task => task.Project)
+            .Include(task => task.Sprint)
             .Include(task => task.Status)
             .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
@@ -849,7 +867,7 @@ internal sealed class TaskService(
         apply(after);
     }
 
-    private static TaskActivityLog Activity(
+    internal static TaskActivityLog Activity(
         WorkTask task,
         Guid actorUserId,
         string eventType,
@@ -908,7 +926,8 @@ internal sealed class TaskService(
             .ToList(),
         task.CreatedByUser?.Email,
         FormattableString.Invariant($"{task.Project.Key}-{task.Number}"),
-        task.Type);
+        task.Type,
+        task.SprintId);
 
     private Task<ProjectTaskStatus?> FindStatusAsync(
         Guid workspaceId, Guid projectId, Guid? statusId,
