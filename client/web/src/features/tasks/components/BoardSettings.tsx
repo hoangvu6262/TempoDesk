@@ -18,6 +18,7 @@ import {
   IconButton,
   Input,
   Select,
+  Skeleton,
 } from '../../../ui'
 import { taskStatusLabel } from '../task-display'
 
@@ -208,7 +209,12 @@ export function BoardSettings({
             </header>
             <div className="td-board-settings__body">
               {error && <Alert variant="error" role="alert" title={error} />}
-              {busy && <p role="status">Working…</p>}
+              {busy &&
+                (panel === 'delete' && !impact ? (
+                  <Skeleton label="Loading affected tasks" layout="form" />
+                ) : (
+                  <p role="status">Saving Board settings…</p>
+                ))}
               {panel === 'list' && (
                 <section className="td-board-settings__view" aria-label="View">
                   <h3>View</h3>

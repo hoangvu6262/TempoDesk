@@ -1,6 +1,6 @@
 import { useEffect } from 'react'
 import { Navigate, Outlet, useParams } from 'react-router'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../state/WorkspaceContext'
 import type { WorkspaceRouteContext } from './useSelectedWorkspace'
 import { resolveWorkspaceReference } from './workspace-reference'
@@ -18,11 +18,7 @@ export function WorkspaceRoute() {
   }, [selectWorkspace, workspace])
 
   if (state.status === 'loading') {
-    return (
-      <div className="td-workspace-page__state" role="status">
-        <Spinner /> Loading workspace…
-      </div>
-    )
+    return <Skeleton label="Loading workspace" layout="cards" />
   }
 
   if (!workspace && state.status === 'error') {

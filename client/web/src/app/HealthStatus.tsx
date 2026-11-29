@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ApiError, createApiClient } from '../lib/api-client'
+import { Skeleton } from '../ui'
 type HealthState = 'loading' | 'healthy' | 'unavailable' | 'malformed'
 export function HealthStatus({ baseUrl }: { baseUrl: string }) {
   const [state, setState] = useState<HealthState>('loading')
@@ -32,8 +33,9 @@ export function HealthStatus({ baseUrl }: { baseUrl: string }) {
       })
     return () => controller.abort()
   }, [baseUrl])
+  if (state === 'loading')
+    return <Skeleton label="Checking API" layout="line" />
   const labels = {
-    loading: 'Checking API…',
     healthy: 'API is ready',
     unavailable: 'API is unavailable',
     malformed: 'The health response is invalid',

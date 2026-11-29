@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import type { AuthenticationSession } from '../../api/auth-api'
-import { Alert, Button, Spinner } from '../../ui'
+import { Alert, Button, Skeleton } from '../../ui'
 import { useAuth } from '../auth/state/AuthContext'
 import { describeDevice, formatSessionDate } from './session-display'
 import './SessionManagementPage.scss'
@@ -146,11 +146,7 @@ export function SessionManagementPage() {
         )}
       </div>
 
-      {sessions === null && !loadError && (
-        <div className="td-sessions__loading" role="status">
-          <Spinner /> Loading sessions…
-        </div>
-      )}
+      {sessions === null && !loadError && <Skeleton label="Loading sessions" />}
 
       {sessions?.length === 0 && (
         <div className="td-sessions__empty">

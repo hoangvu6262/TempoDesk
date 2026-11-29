@@ -86,6 +86,14 @@ internal sealed class TaskService(
         if (parent?.Sprint?.Status == SprintStatuses.Completed)
             return new(WorkItemResultStatus.Conflict);
 
+        if (task.SprintId is { } sprintId &&
+            (parent is not null || !await context.ProjectSprints.AnyAsync(item =>
+                item.Id == sprintId && item.WorkspaceId == workspaceId && item.ProjectId == projectId &&
+                (item.Status == SprintStatuses.Draft || item.Status == SprintStatuses.Active), cancellationToken)))
+        {
+            return Invalid<TaskSummary>("sprintId", "Choose a draft or active sprint in this project for a top-level task.");
+        }
+
         var sortKey = await context.Tasks
             .Where(item => item.WorkspaceId == workspaceId &&
                 item.ProjectId == projectId &&
@@ -93,13 +101,15 @@ internal sealed class TaskService(
             .Select(item => (decimal?)item.SortKey)
             .MaxAsync(cancellationToken) ?? 0m;
         var now = timeProvider.GetUtcNow();
+        // Match PostgreSQL's timestamp precision before EF tracks the new task.
+        now = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         var entity = new WorkTask
         {
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
             Project = project,
             ParentTaskId = task.ParentTaskId,
-            SprintId = parent?.SprintId,
+            SprintId = parent?.SprintId ?? task.SprintId,
             Number = ++project.LastTaskNumber,
             Type = type,
             CreatedByUserId = actorUserId,

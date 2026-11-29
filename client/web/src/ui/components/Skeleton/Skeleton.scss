@@ -1,0 +1,96 @@
+.td-skeleton {
+  --skeleton-fill: color-mix(
+    in srgb,
+    var(--color-text) 10%,
+    var(--color-surface)
+  );
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  width: 100%;
+
+  &[data-layout='board'],
+  &[data-layout='cards'] {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  }
+
+  &__panel {
+    display: grid;
+    gap: var(--space-2);
+    min-width: 0;
+  }
+
+  &[data-layout='board'] &__panel,
+  &[data-layout='cards'] &__panel,
+  &[data-layout='backlog'] &__panel {
+    padding: var(--space-3);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
+    background: var(--color-surface);
+  }
+
+  &__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    min-height: var(--space-6);
+  }
+
+  &__block,
+  &__detail,
+  &__label {
+    display: block;
+    height: 0.875rem;
+    border-radius: var(--radius-small);
+    background: var(--skeleton-fill);
+    animation: td-skeleton-pulse 1.5s ease-in-out infinite alternate;
+  }
+
+  &__block {
+    width: 55%;
+  }
+  &__row:nth-child(even) &__block {
+    width: 72%;
+  }
+  &__detail {
+    width: min(22%, 7rem);
+  }
+
+  &[data-layout='form'] &__row {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  &[data-layout='form'] &__label {
+    width: 5rem;
+  }
+  &[data-layout='form'] &__block {
+    width: 100%;
+    height: var(--control-height-small);
+  }
+
+  &[data-layout='board'] &__row:not(:first-child) &__block {
+    width: 100%;
+    height: 3.25rem;
+  }
+
+  &[data-layout='line'] {
+    padding-block: var(--space-1);
+  }
+}
+
+@keyframes td-skeleton-pulse {
+  from {
+    opacity: 0.55;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .td-skeleton span {
+    animation: none;
+  }
+}

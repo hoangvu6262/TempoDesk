@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { createTaskApi, type MyWork } from '../../../api/task-api'
 import { useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { taskPath } from '../routes/task-path'
 import { formatTaskDate } from '../task-display'
@@ -70,11 +70,7 @@ export function MyWorkPage() {
           </Button>
         </Alert>
       )}
-      {!work && !error && (
-        <p role="status">
-          <Spinner size="small" /> Loading your work…
-        </p>
-      )}
+      {!work && !error && <Skeleton label="Loading your work" />}
       {work &&
         WORK_GROUPS.map(({ key, label }) => (
           <section

@@ -17,9 +17,10 @@ All paths below start with `/api/workspaces/{workspaceId}/projects/{projectId}`.
 - `GET /sprints` lists sprint metadata, including row versions, for the project.
 - `POST /sprints` creates a draft. `PUT /sprints/{sprintId}` replaces draft metadata. Both accept `name`, `goal`, `startDate` and `endDate`. Planned dates use `YYYY-MM-DD`.
 - `POST /sprints/{sprintId}/start` starts a draft. `DELETE /sprints/{sprintId}` removes an empty draft.
-- `GET /sprints/{sprintId}/completion-preview` returns `rowVersion`, `completionToken`, counts for finished and carried items, and IDs of blocking parents.
+- `GET /sprints/{sprintId}/completion-preview` returns `rowVersion`, `completionToken`, and IDs of blocking parents. `finishedCount` and `unfinishedCount` reflect current task statuses. `carriedCount` includes all visible members of unfinished trees, even finished subtasks. `doneCount` excludes carried items.
 - `POST /sprints/{sprintId}/complete` accepts the preview's `completionToken` and an explicit `destinationSprintId`. Use null to carry unfinished trees back to backlog.
 - `GET /sprints/{sprintId}/snapshot` returns the archived work items and status values recorded at completion. The snapshot identifies carried items and their destination.
 - `PUT /tasks/{taskId}/sprint` assigns a top-level task and its children. Send an explicit `destinationSprintId` or null for backlog. Task responses expose `sprintId`.
+- `POST /tasks` accepts an optional `sprintId` for a new top-level task. The sprint must be a draft or active sprint in the same project. Subtasks inherit their parent's sprint. Creation and allocation take place in the same transaction.
 
 For update, start, complete, delete and move, send the sprint or task row version as a quoted `If-Match` value. A stale version or completion token returns HTTP 409. Validation errors include the invalid field. Completed sprints and their allocations are read-only. Current task metadata and status configuration can evolve independently of the recorded snapshot.

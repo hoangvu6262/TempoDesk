@@ -61,6 +61,7 @@ services:
     command: [dotnet, TempoDesk.Api.dll]
     environment:
       ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Development}
+      Security__Register__PermitLimit: ${AUTH_REGISTER_PERMIT_LIMIT:-5}
       Database__Host: postgres
       Database__Port: "5432"
       Database__Name: ${POSTGRES_DB:?Set POSTGRES_DB in .env}

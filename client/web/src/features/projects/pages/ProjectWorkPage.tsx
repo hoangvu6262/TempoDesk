@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import type { Project } from '../../../api/project-api'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { useProjectTaskRoute } from '../../tasks/routes/task-route-context'
 import { formatTaskDate } from '../../tasks/task-display'
 import { ProjectSummary } from '../components/ProjectSummary'
@@ -11,7 +11,6 @@ import './ProjectWorkPage.scss'
 import { taskPath } from '../../tasks/routes/task-path'
 
 const WORK_VIEWS = {
-  backlog: { label: 'Backlog', empty: 'No work items in To do.' },
   calendar: { label: 'Calendar', empty: 'No work items with a due date.' },
   timeline: {
     label: 'Timeline',
@@ -76,9 +75,10 @@ function ProjectWorkContent({
 
   if (state.status === 'loading') {
     return (
-      <div className="td-project-page__state" role="status">
-        <Spinner /> Loading project work…
-      </div>
+      <Skeleton
+        label="Loading project work"
+        layout={view === 'summary' ? 'cards' : 'list'}
+      />
     )
   }
   if (state.status === 'error') {
@@ -115,17 +115,14 @@ function ProjectWorkList({
 }) {
   const { label, empty } = WORK_VIEWS[view]
   const workItems = tasks.filter((task) => {
-    if (view === 'backlog') return task.status.category === 'todo'
     if (view === 'calendar') return task.dueDate !== null
     return task.startDate !== null || task.dueDate !== null
   })
-  if (view !== 'backlog') {
-    const dateKey = (task: WorkTask) =>
-      view === 'calendar'
-        ? (task.dueDate ?? '')
-        : (task.startDate ?? task.dueDate ?? '')
-    workItems.sort((left, right) => dateKey(left).localeCompare(dateKey(right)))
-  }
+  const dateKey = (task: WorkTask) =>
+    view === 'calendar'
+      ? (task.dueDate ?? '')
+      : (task.startDate ?? task.dueDate ?? '')
+  workItems.sort((left, right) => dateKey(left).localeCompare(dateKey(right)))
   return (
     <section className="td-project-work" aria-label={label}>
       {workItems.length === 0 ? (

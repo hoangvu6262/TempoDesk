@@ -1,5 +1,5 @@
 import { Link, Navigate } from 'react-router'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../state/WorkspaceContext'
 import '../pages/WorkspacePages.scss'
 
@@ -7,11 +7,7 @@ export function WorkspaceEntryPage() {
   const { state, lastSelectedWorkspaceId, refreshWorkspaces } = useWorkspaces()
 
   if (state.status === 'loading') {
-    return (
-      <div className="td-workspace-page__state" role="status">
-        <Spinner /> Loading workspaces…
-      </div>
-    )
+    return <Skeleton label="Loading workspaces" layout="cards" />
   }
 
   const lastSelectedWorkspace = state.workspaces.find(

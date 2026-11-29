@@ -7,7 +7,7 @@ import {
   type ProjectDraft,
 } from '../../../api/project-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Input, Spinner } from '../../../ui'
+import { Alert, Button, Input, Skeleton } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
@@ -167,11 +167,7 @@ export function ProjectListPage() {
   }
 
   if (!projects) {
-    return (
-      <div className="td-project-page__state" role="status">
-        <Spinner /> Loading projects…
-      </div>
-    )
+    return <Skeleton label="Loading projects" layout="cards" />
   }
 
   const searchTerm = query.trim().toLowerCase()

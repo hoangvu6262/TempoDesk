@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Spinner } from '../../../ui'
+import { Skeleton } from '../../../ui'
 
 const TaskRichTextEditorBody = lazy(() => import('./TaskRichTextEditorBody'))
 
@@ -17,7 +17,7 @@ export type TaskRichTextEditorProps = {
 
 export function TaskRichTextEditor(props: TaskRichTextEditorProps) {
   return (
-    <Suspense fallback={<Spinner size="small" aria-label="Loading editor" />}>
+    <Suspense fallback={<Skeleton label="Loading editor" layout="form" />}>
       <TaskRichTextEditorBody {...props} />
     </Suspense>
   )

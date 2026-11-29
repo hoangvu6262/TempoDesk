@@ -15,7 +15,7 @@ import {
   type ProjectTaskStatus,
 } from '../../../api/project-task-status-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { canManageProjects } from '../../projects/project-permissions'
 import { projectPath } from '../../projects/project-path'
@@ -224,11 +224,7 @@ function ProjectTasksBoard() {
       </Alert>
     )
   } else if (!tasks || !statuses) {
-    content = (
-      <div className="td-task-workspace__state" role="status">
-        <Spinner /> Loading tasks…
-      </div>
-    )
+    content = <Skeleton label="Loading tasks" layout="board" />
   } else {
     const query = view.query.trim().toLowerCase()
     const matchedSubtaskParents = new Set<string>()

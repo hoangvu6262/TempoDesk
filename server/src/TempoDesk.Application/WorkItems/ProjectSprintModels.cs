@@ -18,7 +18,7 @@ public sealed record SprintSummary(
 
 public sealed record SprintCompletionPreview(
     long RowVersion, string CompletionToken, int DoneCount, int CarriedCount,
-    IReadOnlyList<Guid> BlockedParentIds);
+    IReadOnlyList<Guid> BlockedParentIds, int FinishedCount, int UnfinishedCount);
 
 public sealed record SprintTaskSnapshot(
     Guid TaskId, Guid? ParentTaskId, string Key, string Title, string? Description,

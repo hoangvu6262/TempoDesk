@@ -17,7 +17,7 @@ import { useState } from 'react'
 import { Link, NavLink, useMatch, useNavigate } from 'react-router'
 import { CreateWorkspaceForm } from '../features/workspaces/pages/CreateWorkspacePage'
 import { useWorkspaces } from '../features/workspaces/state/WorkspaceContext'
-import { Button, Checkbox, IconButton, Spinner } from '../ui'
+import { Button, Checkbox, IconButton, Skeleton } from '../ui'
 import {
   readHiddenShortcuts,
   SIDEBAR_SHORTCUT_IDS,
@@ -244,7 +244,7 @@ function WorkspaceSidebarContent({
           </Dialog.Root>
         </div>
         {state.status === 'loading' && (
-          <Spinner size="small" label="Loading workspaces" />
+          <Skeleton label="Loading workspaces" layout="line" />
         )}
         {state.status === 'error' && (
           <div className="td-workspace-shell__workspace-message">

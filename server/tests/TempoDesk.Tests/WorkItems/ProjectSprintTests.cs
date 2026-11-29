@@ -58,6 +58,26 @@ public sealed class ProjectSprintTests(PostgreSqlFixture database) : IAsyncLifet
     }
 
     [Fact]
+    public async Task MovingTaskKeepsItsTimestampWhenDatabaseClockIsBehind()
+    {
+        var scenario = await ArrangeAsync();
+        await using var context = database.CreateContext();
+        var sprint = await DraftAsync(context, scenario, "Draft");
+        var ahead = new DateTimeOffset(DateTime.UtcNow.Date.AddDays(1), TimeSpan.Zero).AddTicks(9);
+        var tasks = new TaskService(context, new WorkspaceAuthorizationService(context),
+            new FixedTimeProvider(ahead));
+        var task = Assert.IsType<TaskSummary>((await tasks.CreateAsync(scenario.Member, scenario.Workspace,
+            scenario.Project, new("Move me", null, "none", null, null, null, null, null))).Value);
+
+        var moved = Assert.IsType<TaskSummary>((await Sprints(context).MoveTaskAsync(scenario.Member,
+            scenario.Workspace, scenario.Project, task.Id, task.RowVersion, sprint.Id)).Value);
+
+        Assert.Equal(sprint.Id, moved.SprintId);
+        Assert.Equal(moved.CreatedAt, moved.UpdatedAt);
+        Assert.True(moved.RowVersion > task.RowVersion);
+    }
+
+    [Fact]
     public async Task MovesInheritSprintAndRejectStaleOrForeignDestinations()
     {
         var scenario = await ArrangeAsync();
@@ -139,6 +159,8 @@ public sealed class ProjectSprintTests(PostgreSqlFixture database) : IAsyncLifet
         Assert.Empty(preview.BlockedParentIds);
         Assert.Equal(2, preview.DoneCount);
         Assert.Equal(2, preview.CarriedCount);
+        Assert.Equal(3, preview.FinishedCount);
+        Assert.Equal(1, preview.UnfinishedCount);
         Assert.Equal(WorkItemResultStatus.Invalid, (await CompleteAsync(context, scenario, active, preview, foreignDraft.Id)).Status);
 
         var completed = (await CompleteAsync(context, scenario, active, preview, next.Id)).Value!;
@@ -330,6 +352,11 @@ public sealed class ProjectSprintTests(PostgreSqlFixture database) : IAsyncLifet
 
     private static ProjectService Projects(TempoDeskIdentityDbContext context) =>
         new(context, new WorkspaceAuthorizationService(context), TimeProvider.System);
+
+    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
 
     private sealed record Scenario(Guid Workspace, Guid Project, Guid OtherProject, Guid Owner,
         Guid Admin, Guid Member, Guid Viewer, Guid Outsider);

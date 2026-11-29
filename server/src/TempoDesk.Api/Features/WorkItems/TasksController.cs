@@ -41,7 +41,8 @@ public sealed class TasksController(
             request.DueDate,
             request.EstimatedMinutes,
             request.ParentTaskId,
-            request.Type);
+            request.Type,
+            request.SprintId);
         var result = await tasks.CreateAsync(
             WorkItemControllerSupport.UserId(this), workspaceId, projectId,
             mutation, cancellationToken);
