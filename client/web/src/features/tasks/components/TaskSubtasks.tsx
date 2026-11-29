@@ -2,7 +2,6 @@ import { IconPencil, IconPlus } from '@tabler/icons-react'
 import { Link, useNavigate } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
 import { Checkbox } from '../../../ui'
-import { taskStatusLabel } from '../task-display'
 import { TaskDetailIconAction } from './TaskDetailIconAction'
 
 type TaskSubtasksProps = {
@@ -65,7 +64,7 @@ export function TaskSubtasks({
                         Complete {child.title}
                       </span>
                     }
-                    checked={child.status === 'done'}
+                    checked={child.status.category === 'done'}
                     disabled={disabled}
                     onCheckedChange={(isDone) => onToggle(child, isDone)}
                   />
@@ -75,9 +74,9 @@ export function TaskSubtasks({
                 </Link>
                 <span
                   className="td-task-details__subtask-status"
-                  data-status={child.status}
+                  data-status={child.status.category}
                 >
-                  {taskStatusLabel(child.status)}
+                  {child.status.name}
                 </span>
                 {canManage && !disabled && (
                   <Link

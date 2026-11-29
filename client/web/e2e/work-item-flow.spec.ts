@@ -75,6 +75,88 @@ async function signIn(page: Page, email: string) {
   ).toBeVisible()
 }
 
+test('Custom Board status and replacement survive reload', async ({
+  page,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const id = randomUUID().slice(0, 12)
+  const owner = `board-${id}@example.test`
+  await register(request, owner)
+  await signIn(page, owner)
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByLabel('Project name').fill(`Custom board ${id}`)
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  await page.getByRole('button', { name: 'Add status', exact: true }).click()
+  await page.getByLabel('Status name').fill('Review')
+  await page.getByLabel('Category').selectOption('in_progress')
+  await page.getByRole('button', { name: 'Create status' }).click()
+  await expect(
+    page.getByRole('region', { name: 'Review', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Create task in To do' }).click()
+  await page.getByLabel('Title').fill('Review me')
+  await page.getByRole('button', { name: 'Create task', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Task status' })).toHaveText(
+    'To do',
+  )
+  await page.keyboard.press('Escape')
+  const reviewColumn = page.getByRole('region', { name: 'Review', exact: true })
+  await page
+    .getByRole('region', { name: 'To do', exact: true })
+    .getByRole('link', { name: /^Review me\b/ })
+    .dragTo(reviewColumn, { targetPosition: { x: 16, y: 16 } })
+  await expect(
+    reviewColumn.getByRole('link', { name: /^Review me\b/ }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Board settings' }).click()
+  await page.getByRole('button', { name: 'Edit Review' }).click()
+  await page.getByLabel('Status name').fill('Peer review')
+  await page.getByLabel('Color').selectOption('purple')
+  await page.getByRole('button', { name: 'Save status' }).click()
+  await page.getByRole('button', { name: 'Move Peer review left' }).click()
+  await expect(page.locator('.td-task-board__column').nth(2)).toHaveAttribute(
+    'aria-label',
+    'Peer review',
+  )
+  await page.reload()
+  const review = page.getByRole('region', { name: 'Peer review', exact: true })
+  await expect(review.getByRole('link', { name: /^Review me\b/ })).toBeVisible()
+  await expect(review).toHaveAttribute('data-color', 'purple')
+  await expect(page.locator('.td-task-board__column').nth(2)).toHaveAttribute(
+    'aria-label',
+    'Peer review',
+  )
+  await page.getByRole('button', { name: 'Board settings' }).click()
+  await page.getByRole('button', { name: 'Delete Peer review' }).click()
+  await expect(page.getByText('1 task affected')).toBeVisible()
+  await page.getByLabel('Replacement status').selectOption({ label: 'Done' })
+  await page.getByText('I understand that the category will change').click()
+  await page.getByRole('button', { name: 'Delete status', exact: true }).click()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(
+    page
+      .getByRole('region', { name: 'Done', exact: true })
+      .getByRole('link', { name: /^Review me\b/ }),
+  ).toBeVisible()
+  await expect(review).toHaveCount(0)
+
+  await page.getByRole('button', { name: 'Add status', exact: true }).click()
+  await page.getByLabel('Status name').fill('Ready')
+  await page.getByRole('button', { name: 'Create status' }).click()
+  await page.getByRole('button', { name: 'Board settings' }).click()
+  await page.getByRole('button', { name: 'Set Ready as default' }).click()
+  await expect(page.getByText('Ready · To do · Default')).toBeVisible()
+  await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('button', { name: 'New task' }).click()
+  await page.getByLabel('Title').fill('Default status task')
+  await page.getByRole('button', { name: 'Create task', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Task status' })).toHaveText(
+    'Ready',
+  )
+})
+
 for (const scope of ['personal', 'team'] as const) {
   test(`Sprint 3 work items in a ${scope} workspace`, async ({
     page,

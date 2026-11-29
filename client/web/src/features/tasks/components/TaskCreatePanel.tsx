@@ -5,7 +5,6 @@ import {
   createTaskApi,
   type TaskDraft,
   type TaskPriority,
-  type TaskStatus,
   type WorkTask,
 } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
@@ -23,7 +22,7 @@ const TASK_TITLE_MAX_LENGTH = 300
 type FormDraft = {
   title: string
   description: string
-  status: TaskStatus
+  statusId: string | null
   priority: TaskPriority
   startDate: string
   dueDate: string
@@ -33,18 +32,12 @@ type FormDraft = {
 const initialDraft: FormDraft = {
   title: '',
   description: '',
-  status: 'todo',
+  statusId: null,
   priority: 'none',
   startDate: '',
   dueDate: '',
   estimatedMinutes: '',
 }
-
-const STATUS_OPTIONS = [
-  { value: 'todo', label: 'To do' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'done', label: 'Done' },
-]
 
 export function TaskCreatePanel() {
   return <TaskFormPanel />
@@ -160,7 +153,7 @@ function TaskFormPanel({
 }) {
   const [originalTask] = useState(initialTask)
   const navigate = useNavigate()
-  const { workspace, project, saveTask } = useTaskListRoute()
+  const { workspace, project, statuses, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
@@ -176,16 +169,15 @@ function TaskFormPanel({
       return {
         title: originalTask.title,
         description: originalTask.description ?? '',
-        status: originalTask.status,
+        statusId: originalTask.status.id,
         priority: originalTask.priority,
         startDate: originalTask.startDate ?? '',
         dueDate: originalTask.dueDate ?? '',
         estimatedMinutes: originalTask.estimatedMinutes?.toString() ?? '',
       }
-    const status = params.get('status')
     return {
       ...initialDraft,
-      status: status === 'in_progress' || status === 'done' ? status : 'todo',
+      statusId: params.get('statusId'),
     }
   })
   const [submitting, setSubmitting] = useState(false)
@@ -290,7 +282,7 @@ function TaskFormPanel({
       const values: TaskDraft = {
         title,
         description: draft.description.trim() || null,
-        status: draft.status,
+        statusId: draft.statusId,
         priority: draft.priority,
         startDate: draft.startDate || null,
         dueDate: draft.dueDate || null,
@@ -419,16 +411,24 @@ function TaskFormPanel({
       </FormField>
 
       <div className="td-task-form__row">
-        <FormField label="Status" error={taskFieldError(serverError, 'status')}>
+        <FormField
+          label="Status"
+          error={taskFieldError(serverError, 'statusId')}
+        >
           {(props) => (
             <Select
               {...props}
-              options={STATUS_OPTIONS}
-              disabled={submitting || disabled}
-              value={draft.status}
-              onValueChange={(value) =>
-                updateDraft('status', value as TaskStatus)
+              options={(statuses ?? []).map(({ id, name }) => ({
+                value: id,
+                label: name,
+              }))}
+              disabled={submitting || disabled || !statuses}
+              value={
+                draft.statusId ??
+                statuses?.find((status) => status.isDefault)?.id ??
+                ''
               }
+              onValueChange={(value) => updateDraft('statusId', value)}
             />
           )}
         </FormField>

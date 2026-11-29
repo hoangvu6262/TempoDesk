@@ -1,6 +1,7 @@
 import { Popover } from '@base-ui/react/popover'
 import { IconFilter, IconSearch } from '@tabler/icons-react'
 import type { TaskPriority, WorkTask } from '../../../api/task-api'
+import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import { Button, Checkbox, Input } from '../../../ui'
 import type { TaskBoardView } from '../task-board-view'
 import { TASK_PRIORITIES } from '../task-display'
@@ -8,6 +9,7 @@ import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskBoardToolbarProps = {
   tasks: WorkTask[]
+  statuses: ProjectTaskStatus[]
   view: TaskBoardView
   onChange: (view: TaskBoardView) => void
 }
@@ -20,6 +22,7 @@ function toggle<T>(selected: T[], value: T) {
 
 export function TaskBoardToolbar({
   tasks,
+  statuses,
   view,
   onChange,
 }: TaskBoardToolbarProps) {
@@ -31,7 +34,8 @@ export function TaskBoardToolbar({
   const assigneeOptions = [...assignees].sort(([, left], [, right]) =>
     left.localeCompare(right),
   )
-  const filterCount = view.priorities.length + view.assigneeIds.length
+  const filterCount =
+    view.priorities.length + view.assigneeIds.length + view.statusIds.length
 
   function toggleAssignee(userId: string | null) {
     onChange({ ...view, assigneeIds: toggle(view.assigneeIds, userId) })
@@ -81,6 +85,22 @@ export function TaskBoardToolbar({
                 Filter board
               </Popover.Title>
               <fieldset>
+                <legend>Status</legend>
+                {statuses.map(({ id, name }) => (
+                  <Checkbox
+                    key={id}
+                    label={name}
+                    checked={view.statusIds.includes(id)}
+                    onCheckedChange={() =>
+                      onChange({
+                        ...view,
+                        statusIds: toggle(view.statusIds, id),
+                      })
+                    }
+                  />
+                ))}
+              </fieldset>
+              <fieldset>
                 <legend>Priority</legend>
                 {TASK_PRIORITIES.map((priority) => (
                   <Checkbox
@@ -112,7 +132,12 @@ export function TaskBoardToolbar({
                 variant="secondary"
                 disabled={filterCount === 0}
                 onClick={() =>
-                  onChange({ ...view, priorities: [], assigneeIds: [] })
+                  onChange({
+                    ...view,
+                    priorities: [],
+                    assigneeIds: [],
+                    statusIds: [],
+                  })
                 }
               >
                 Reset filters

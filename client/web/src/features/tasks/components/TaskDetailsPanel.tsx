@@ -30,7 +30,7 @@ type TaskFeedback = {
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { workspace, project, tasks, saveTask } = useTaskListRoute()
+  const { workspace, project, tasks, statuses, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
   const api = useMemo(() => createTaskApi(client), [client])
   const cachedTask = tasks?.find(
@@ -167,11 +167,11 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   }
 
   function toggleSubtask(child: WorkTask, isDone: boolean) {
-    void updateTask(
-      child,
-      { status: isDone ? 'done' : 'todo' },
-      'Subtask updated.',
+    const status = statuses?.find((item) =>
+      isDone ? item.category === 'done' : item.isDefault,
     )
+    if (status)
+      void updateTask(child, { statusId: status.id }, 'Subtask updated.')
   }
 
   function reloadTask(item: WorkTask) {
@@ -244,6 +244,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
               {task && !notFound && !error ? (
                 <TaskDetailsView
                   task={task}
+                  statuses={statuses}
                   heading={heading}
                   disabled={isSaving || isEditing || !!staleTask}
                   onUpdate={

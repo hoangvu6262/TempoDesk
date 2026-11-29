@@ -11,25 +11,17 @@ import {
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import type { TaskDraft, WorkTask } from '../../../api/task-api'
+import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import { Select } from '../../../ui'
-import {
-  formatTaskDate,
-  formatTaskEstimate,
-  taskStatusLabel,
-} from '../task-display'
+import { formatTaskDate, formatTaskEstimate } from '../task-display'
 import { TaskDescription } from './TaskDescription'
 import { TaskInlineField } from './TaskInlineField'
 import { TaskPerson } from './TaskPerson'
 import { TaskPriorityLabel, TaskPrioritySelect } from './TaskPriority'
 
-const STATUS_OPTIONS = [
-  { value: 'todo', label: taskStatusLabel('todo') },
-  { value: 'in_progress', label: taskStatusLabel('in_progress') },
-  { value: 'done', label: taskStatusLabel('done') },
-]
-
 type TaskDetailsViewProps = {
   task: WorkTask
+  statuses: ProjectTaskStatus[] | undefined
   heading: ReactNode
   children?: ReactNode
   assigneeEditor?: ReactNode
@@ -45,6 +37,7 @@ type TaskDetailsViewProps = {
 
 export function TaskDetailsView({
   task,
+  statuses,
   heading,
   children,
   assigneeEditor,
@@ -78,28 +71,29 @@ export function TaskDetailsView({
         <div className="td-task-details__status-bar">
           {onUpdate ? (
             <Select
-              className={`td-task-details__status td-task-details__status--${task.status}`}
+              className={`td-task-details__status td-task-details__status--${task.status.category}`}
               aria-label="Task status"
-              value={task.status}
-              options={STATUS_OPTIONS}
-              disabled={disabled}
+              value={task.status.id}
+              options={(statuses ?? [task.status]).map(({ id, name }) => ({
+                value: id,
+                label: name,
+              }))}
+              disabled={disabled || !statuses}
               onValueChange={(value) => {
                 if (
-                  value !== task.status &&
-                  (value === 'todo' ||
-                    value === 'in_progress' ||
-                    value === 'done')
+                  value !== task.status.id &&
+                  statuses?.some(({ id }) => id === value)
                 ) {
-                  void onUpdate({ status: value }, 'Status updated.')
+                  void onUpdate({ statusId: value }, 'Status updated.')
                 }
               }}
             />
           ) : (
             <span
-              className={`td-task-details__status td-task-details__status--${task.status}`}
+              className={`td-task-details__status td-task-details__status--${task.status.category}`}
             >
               <span className="td-visually-hidden">Status: </span>
-              {taskStatusLabel(task.status)}
+              {task.status.name}
             </span>
           )}
         </div>

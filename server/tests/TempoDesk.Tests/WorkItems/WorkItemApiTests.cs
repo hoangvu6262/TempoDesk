@@ -249,7 +249,7 @@ public sealed class WorkItemApiTests
         "Task",
         null,
         WorkItemPriorityValues.None,
-        WorkItemStatusValues.Todo,
+        new(Guid.NewGuid(), "To do", "gray", WorkItemStatusValues.Todo, 0, true, 1),
         null,
         null,
         null,

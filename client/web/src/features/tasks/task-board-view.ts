@@ -4,16 +4,18 @@ export type TaskBoardView = {
   query: string
   priorities: TaskPriority[]
   assigneeIds: (string | null)[]
+  statusIds: string[]
 }
 
 export const EMPTY_BOARD_VIEW: TaskBoardView = {
   query: '',
   priorities: [],
   assigneeIds: [],
+  statusIds: [],
 }
 
 export function matchesBoardView(
-  task: Pick<WorkTask, 'title' | 'priority' | 'assignees'>,
+  task: Pick<WorkTask, 'title' | 'priority' | 'assignees' | 'status'>,
   view: TaskBoardView,
 ) {
   if (!task.title.toLowerCase().includes(view.query.trim().toLowerCase())) {
@@ -22,6 +24,8 @@ export function matchesBoardView(
   if (view.priorities.length && !view.priorities.includes(task.priority)) {
     return false
   }
+  if (view.statusIds.length && !view.statusIds.includes(task.status.id))
+    return false
   if (!view.assigneeIds.length) return true
   if (!task.assignees.length) return view.assigneeIds.includes(null)
   return task.assignees.some(({ userId }) => view.assigneeIds.includes(userId))

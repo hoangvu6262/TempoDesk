@@ -30,6 +30,7 @@ public sealed class ProjectTaskPersistenceTests(
             CreatedAt = Now,
             UpdatedAt = Now
         };
+        var statuses = ProjectTaskStatus.Defaults(project).ToArray();
         var task = new WorkTask
         {
             Id = Guid.NewGuid(),
@@ -38,7 +39,7 @@ public sealed class ProjectTaskPersistenceTests(
             CreatedByUserId = scenario.UserId,
             Title = "Ship schema",
             Priority = WorkItemPriorityValues.High,
-            Status = WorkItemStatusValues.InProgress,
+            Status = statuses[1],
             SourceType = WorkItemSourceTypeValues.Manual,
             StartDate = new DateOnly(2026, 11, 16),
             DueDate = new DateOnly(2026, 11, 20),
@@ -55,6 +56,7 @@ public sealed class ProjectTaskPersistenceTests(
             ParentTaskId = task.Id,
             CreatedByUserId = scenario.UserId,
             Title = "Verify schema",
+            Status = statuses[0],
             SortKey = 2000m,
             CreatedAt = Now,
             UpdatedAt = Now
@@ -258,6 +260,7 @@ public sealed class ProjectTaskPersistenceTests(
             ProjectId = project.Id,
             CreatedByUserId = scenario.UserId,
             Title = "Task",
+            Status = ProjectTaskStatus.Defaults(project).First(),
             SortKey = 1000m,
             CreatedAt = Now,
             UpdatedAt = Now

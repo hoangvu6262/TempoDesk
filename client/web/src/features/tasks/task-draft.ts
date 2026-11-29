@@ -13,7 +13,7 @@ export function toTaskDraft(task: WorkTask): TaskDraft {
   return {
     title,
     description,
-    status,
+    statusId: status.id,
     priority,
     startDate,
     dueDate,

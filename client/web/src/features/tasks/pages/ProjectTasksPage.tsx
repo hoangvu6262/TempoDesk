@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useMatch, useNavigate } from 'react-router'
+import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import {
-  createTaskApi,
-  type TaskStatus,
-  type WorkTask,
-} from '../../../api/task-api'
+  projectTaskStatusApi,
+  type ProjectTaskStatus,
+} from '../../../api/project-task-status-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { canManageProjects } from '../../projects/project-permissions'
+import { BoardSettings } from '../components/BoardSettings'
 import { TaskBoardToolbar } from '../components/TaskBoardToolbar'
 import { TaskBoard } from '../components/TaskList'
 import {
@@ -19,6 +21,11 @@ import { canManageTasks } from '../task-permissions'
 import './TaskPages.scss'
 
 export function ProjectTasksPage() {
+  const { workspace, project } = useProjectTaskRoute()
+  return <ProjectTasksBoard key={`${workspace.id}/${project.id}`} />
+}
+
+function ProjectTasksBoard() {
   const navigate = useNavigate()
   const { workspace, project } = useProjectTaskRoute()
   const taskCreateMatch = useMatch(
@@ -27,7 +34,12 @@ export function ProjectTasksPage() {
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
+  const statusApi = useMemo(
+    () => projectTaskStatusApi(client, workspace.id, project.id),
+    [client, workspace.id, project.id],
+  )
   const [tasks, setTasks] = useState<WorkTask[]>()
+  const [statuses, setStatuses] = useState<ProjectTaskStatus[]>()
   const [error, setError] = useState<string>()
   const [loadVersion, setLoadVersion] = useState(0)
   const [moving, setMoving] = useState(false)
@@ -37,10 +49,13 @@ export function ProjectTasksPage() {
 
   useEffect(() => {
     let active = true
-    void api
-      .listTasks(workspace.id, project.id)
-      .then((items) => {
+    void Promise.all([
+      api.listTasks(workspace.id, project.id),
+      statusApi.list(),
+    ])
+      .then(([items, columns]) => {
         if (active) {
+          setStatuses(columns)
           setTasks((current) =>
             current
               ? [
@@ -77,18 +92,27 @@ export function ProjectTasksPage() {
     return () => {
       active = false
     }
-  }, [api, loadVersion, navigate, project.id, refreshWorkspaces, workspace.id])
+  }, [
+    api,
+    loadVersion,
+    navigate,
+    project.id,
+    refreshWorkspaces,
+    statusApi,
+    workspace.id,
+  ])
 
   function retry() {
     setTasks(undefined)
+    setStatuses(undefined)
     setError(undefined)
     setMoveError(undefined)
     setLoadVersion((value) => value + 1)
   }
 
-  function openCreate(status: TaskStatus) {
+  function openCreate(status?: string) {
     const path = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`
-    navigate(`${path}?status=${encodeURIComponent(status)}`)
+    navigate(status ? `${path}?statusId=${encodeURIComponent(status)}` : path)
   }
 
   const saveTask = useCallback(
@@ -109,7 +133,7 @@ export function ProjectTasksPage() {
 
   async function moveTask(
     task: WorkTask,
-    status: TaskStatus,
+    status: string,
     beforeTaskId: string | null,
   ) {
     if (moving || !canManage) return
@@ -125,12 +149,27 @@ export function ProjectTasksPage() {
       )
     }
     try {
-      setTasks(await api.listTasks(workspace.id, project.id))
+      await refreshBoard()
     } catch {
       setError('Unable to refresh tasks. Please try again.')
     } finally {
       setMoving(false)
     }
+  }
+
+  async function refreshBoard() {
+    const [items, columns] = await Promise.all([
+      api.listTasks(workspace.id, project.id),
+      statusApi.list(),
+    ])
+    setTasks(items)
+    setStatuses(columns)
+    setView((current) => ({
+      ...current,
+      statusIds: current.statusIds.filter((id) =>
+        columns.some((column) => column.id === id),
+      ),
+    }))
   }
 
   let content
@@ -143,7 +182,7 @@ export function ProjectTasksPage() {
         </Button>
       </Alert>
     )
-  } else if (!tasks) {
+  } else if (!tasks || !statuses) {
     content = (
       <div className="td-task-workspace__state" role="status">
         <Spinner /> Loading tasks…
@@ -160,11 +199,31 @@ export function ProjectTasksPage() {
     const hasActiveView = !!(
       view.query.trim() ||
       view.priorities.length ||
-      view.assigneeIds.length
+      view.assigneeIds.length ||
+      view.statusIds.length
     )
     content = (
       <>
-        <TaskBoardToolbar tasks={tasks} view={view} onChange={setView} />
+        <div className="td-board-options">
+          <TaskBoardToolbar
+            tasks={tasks}
+            statuses={statuses}
+            view={view}
+            onChange={setView}
+          />
+          {canManage && !taskCreateMatch && (
+            <Button size="small" onClick={() => openCreate()}>
+              New task
+            </Button>
+          )}
+          {canManageProjects(workspace.role) && (
+            <BoardSettings
+              statuses={statuses}
+              api={statusApi}
+              refresh={refreshBoard}
+            />
+          )}
+        </div>
         {hasActiveView && visibleTaskIds.size === 0 && (
           <div className="td-task-toolbar__empty">
             <span role="status">No matching tasks</span>
@@ -179,6 +238,7 @@ export function ProjectTasksPage() {
         )}
         <TaskBoard
           tasks={tasks}
+          statuses={statuses}
           visibleTaskIds={visibleTaskIds}
           workspaceId={workspace.id}
           projectId={project.id}
@@ -207,6 +267,7 @@ export function ProjectTasksPage() {
             workspace,
             project,
             tasks,
+            statuses,
             saveTask,
           } satisfies TaskListRouteContext
         }

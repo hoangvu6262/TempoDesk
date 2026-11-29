@@ -67,6 +67,7 @@ internal sealed class ProjectService(
             UpdatedAt = now
         };
         context.Projects.Add(project);
+        context.ProjectTaskStatuses.AddRange(ProjectTaskStatus.Defaults(project));
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 

@@ -8,31 +8,27 @@ import {
 } from '@tabler/icons-react'
 import { useLayoutEffect, useRef, useState, type DragEvent } from 'react'
 import { NavLink } from 'react-router'
-import type { TaskStatus, WorkTask } from '../../../api/task-api'
+import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
+import type { WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
 import { nextBoardAnchor } from '../task-board-view'
-import { formatTaskDate, taskStatusLabel } from '../task-display'
+import { formatTaskDate } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
 import { TaskPriorityLabel } from './TaskPriority'
 
-const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
-
 type TaskBoardProps = {
   tasks: WorkTask[]
+  statuses: ProjectTaskStatus[]
   visibleTaskIds: ReadonlySet<string>
   workspaceId: string
   projectId: string
   moving: boolean
-  onCreate?: (status: TaskStatus) => void
-  onMove?: (
-    task: WorkTask,
-    status: TaskStatus,
-    beforeTaskId: string | null,
-  ) => void
+  onCreate?: (status: string) => void
+  onMove?: (task: WorkTask, status: string, beforeTaskId: string | null) => void
 }
 
 type BoardPosition = {
-  status: TaskStatus
+  status: string
   beforeTaskId: string | null
   markerBeforeId: string | null
 }
@@ -65,9 +61,9 @@ function TaskItem({
   const taskPath = `/app/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`
   const hasSubtasks = !nested && subtasks.length > 0
   const StatusIcon =
-    task.status === 'done'
+    task.status.category === 'done'
       ? IconCircleCheck
-      : task.status === 'in_progress'
+      : task.status.category === 'in_progress'
         ? IconProgress
         : IconCircle
 
@@ -92,11 +88,11 @@ function TaskItem({
         onDragEnd={onDragEnd}
       >
         <span className="td-task-list__title">
-          <StatusIcon aria-hidden="true" data-status={task.status} />
+          <StatusIcon aria-hidden="true" data-status={task.status.category} />
           <strong>{task.title}</strong>
         </span>
         <span className="td-task-list__metadata">
-          {nested && <span>{taskStatusLabel(task.status)}</span>}
+          {nested && <span>{task.status.name}</span>}
           <TaskPriorityLabel priority={task.priority} />
           {task.dueDate && (
             <span>
@@ -140,6 +136,7 @@ function TaskItem({
 
 export function TaskBoard({
   tasks,
+  statuses,
   visibleTaskIds,
   workspaceId,
   projectId,
@@ -201,12 +198,13 @@ export function TaskBoard({
       return
     }
     const sourceColumn = tasks.filter(
-      (task) => task.parentTaskId === null && task.status === dragged.status,
+      (task) =>
+        task.parentTaskId === null && task.status.id === dragged.status.id,
     )
     const next =
       sourceColumn[sourceColumn.findIndex((task) => task.id === dragged.id) + 1]
     if (
-      position.status !== dragged.status ||
+      position.status !== dragged.status.id ||
       position.beforeTaskId !== (next?.id ?? null)
     ) {
       onMove?.(dragged, position.status, position.beforeTaskId)
@@ -216,7 +214,7 @@ export function TaskBoard({
 
   function moveFromMenu(
     task: WorkTask,
-    status: TaskStatus,
+    status: string,
     beforeTaskId: string | null,
   ) {
     actionFocus.current = task.id
@@ -236,9 +234,9 @@ export function TaskBoard({
           setTarget(undefined)
       }}
     >
-      {STATUSES.map((status) => {
+      {statuses.map(({ id: status, name, color }) => {
         const fullColumn = tasks.filter(
-          (task) => !task.parentTaskId && task.status === status,
+          (task) => !task.parentTaskId && task.status.id === status,
         )
         const column = fullColumn.filter(({ id }) => visibleTaskIds.has(id))
         function position(event: DragEvent<HTMLElement>): BoardPosition {
@@ -262,7 +260,8 @@ export function TaskBoard({
           <section
             key={status}
             className="td-task-board__column"
-            aria-label={taskStatusLabel(status)}
+            aria-label={name}
+            data-color={color}
             onDragOver={
               dragged && canMove
                 ? (event) => preview(event, position(event))
@@ -275,7 +274,7 @@ export function TaskBoard({
             }
           >
             <h3>
-              {taskStatusLabel(status)} <span>{column.length}</span>
+              {name} <span>{column.length}</span>
             </h3>
             <ul className="td-task-list">
               {column.map((task, index) => {
@@ -327,12 +326,12 @@ export function TaskBoard({
                                 )
                             : undefined
                         }
-                        destinations={STATUSES.filter(
-                          (item) => item !== status,
-                        ).map((item) => ({
-                          label: `Move to ${taskStatusLabel(item)}`,
-                          run: () => moveFromMenu(task, item, null),
-                        }))}
+                        destinations={statuses
+                          .filter((item) => item.id !== status)
+                          .map((item) => ({
+                            label: `Move to ${item.name}`,
+                            run: () => moveFromMenu(task, item.id, null),
+                          }))}
                       />
                     )}
                   </TaskItem>
@@ -351,7 +350,7 @@ export function TaskBoard({
                 <IconButton
                   className="td-task-board__add"
                   size="small"
-                  aria-label={`Create task in ${taskStatusLabel(status)}`}
+                  aria-label={`Create task in ${name}`}
                   disabled={moving}
                   onClick={() => onCreate(status)}
                 >

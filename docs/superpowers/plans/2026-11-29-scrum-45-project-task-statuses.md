@@ -61,7 +61,7 @@
       decimal SortKey, bool IsDefault, long RowVersion);
   ```
 
-- [ ] Replace legacy task mutation status strings with `Guid? StatusId` for create and presence-aware `FieldUpdate<Guid>` for patch. Return the shared `Status` summary on task responses. Seed the three status entities when creating a project. Look up supplied status IDs in the locked project, or select its default on create. Use the status FK for Board ordering and anchor checks, and use the related category in My Work. Preserve task `If-Match` behavior and update status activity details to identify the old and new status.
+- [ ] Replace legacy task mutation status strings with `Guid? StatusId` for create and presence-aware `FieldUpdate<Guid?>` for patch. Return the shared `Status` summary on task responses. Seed the three status entities when creating a project. Look up supplied status IDs in the locked project, or select its default on create. Use the status FK for Board ordering and anchor checks, and use the related category in My Work. Preserve task `If-Match` behavior and update status activity details to identify the old and new status.
 - [ ] Run `dotnet test server/TempoDesk.sln --filter FullyQualifiedName~WorkItems` and verify the converted paths pass. Commit the schema and task cutover together.
 
 ### Task 3: Implement status management API
@@ -106,9 +106,9 @@
 - Modify `TaskList.tsx`, `TaskBoardToolbar.tsx`, `TaskCardActions.tsx`, `TaskCreatePanel.tsx`, `TaskDetailsPanel.tsx`, `TaskDetailsView.tsx`, and `TaskSubtasks.tsx` under `client/web/src/features/tasks/components/`.
 - Modify `client/web/src/features/tasks/task-board-view.ts`, `task-display.ts`, `task-draft.ts` in the same directory, and `client/web/src/features/tasks/pages/TaskPages.scss`.
 - Modify `client/web/src/features/projects/project-summary.ts`, `client/web/src/features/projects/components/ProjectSummary.tsx`, and `client/web/src/features/tasks/pages/MyWorkPage.tsx`.
-- Create `client/web/e2e/project-task-statuses.spec.ts` and adapt `client/web/e2e/work-item-flow.spec.ts` for the new contract.
+- Add the custom-status flow to `client/web/e2e/work-item-flow.spec.ts` to reuse its project setup.
 
-- [ ] Write a Playwright scenario using the existing project/task setup. Create Review, move a task to it, rename and recolor it, reorder the column, reload, and assert the column and card order. Set another todo column as default and create a task without preselecting a column. Delete Review with a replacement from another category and verify warning, confirmation, and task survival. Run `npm run test:e2e -- project-task-statuses.spec.ts` and verify the new flow fails at the missing controls.
+- [ ] Write a Playwright scenario using the existing project/task setup. Create Review, move a task to it, rename and recolor it, reorder the column, reload, and assert the column and card order. Set another todo column as default and create a task without preselecting a column. Delete Review with a replacement from another category and verify warning, confirmation, and task survival. Run `npm run test:e2e -- --grep 'Custom Board status'` to isolate the new flow.
 - [ ] Expose `ProjectTaskStatus` with the seven fields in the shared summary using camelCase. Use `statusId` in task mutations and `task.status` in reads. Board filters and columns use `task.status.id`; business metrics use `task.status.category`; visible labels and colors use summary metadata. Project-scoped state supplies dynamic options for task create/edit, detail, subtask, and move controls.
 - [ ] Add Owner/Admin controls using existing form, dialog, and button components. Submit full ordered ID/version pairs and display saving, validation, and conflict feedback. Display delete impact and require the applicable replacement and category confirmation. Refresh columns and tasks on successful configuration changes and on conflicts, clearing invalid filters and resetting project-scoped state on navigation.
 - [ ] Run `npm run format:check`, `npm run lint`, `npm run build`, and `npm run test:e2e`. Verify both new and existing Board flows, then commit the client cutover.
@@ -118,3 +118,13 @@
 - [ ] Run `dotnet test server/TempoDesk.sln --configuration Release` and confirm the migration, status management, task, and permission tests pass.
 - [ ] Run the frontend checks from Task 4 against an integrated PostgreSQL/API stack. Confirm the suite exercises a fresh migration, old-data migration, custom Review flow, default selection, and deletion with replacement.
 - [ ] Compare the final diff and test results against each criterion in the approved spec and `docs/sprints/sprint-04-tickets.md`. Run `git diff --check` and inspect `git status --short --branch` before handoff.
+
+### Local verification
+
+- PostgreSQL migration verified on a fresh database and on legacy rows,
+  including an archived project and a soft-deleted subtask.
+- Release server suite passed 128 tests, including concurrent default
+  selection, stale reorder, permission and scope checks, and delete rollback.
+- Web formatting, lint, and production build passed. Three Playwright flows
+  passed with Chrome against the isolated Compose stack, including the
+  custom-status flow.

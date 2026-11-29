@@ -69,6 +69,11 @@ internal sealed class TaskService(
             return new(WorkItemResultStatus.NotFound);
         }
 
+        var status = await FindStatusAsync(
+            workspaceId, projectId, task.StatusId, cancellationToken);
+        if (status is null)
+            return Invalid<TaskSummary>("statusId", "Select a status in this project.");
+
         if (task.ParentTaskId is not null &&
             !await IsValidParentAsync(
                 workspaceId, projectId, task.ParentTaskId.Value, null,
@@ -95,7 +100,7 @@ internal sealed class TaskService(
             Title = task.Title!.Trim(),
             Description = WorkItemValidation.NormalizeOptional(task.Description),
             Priority = task.Priority!,
-            Status = task.Status!,
+            Status = status,
             StartDate = task.StartDate,
             DueDate = task.DueDate,
             EstimatedMinutes = task.EstimatedMinutes,
@@ -106,7 +111,7 @@ internal sealed class TaskService(
         };
         entity.ActivityLogs.Add(Activity(
             entity, actorUserId, TaskActivityTypes.Created,
-            new { status = entity.Status }, now));
+            new { status = status.ActivityValue() }, now));
 
         context.Tasks.Add(entity);
         await context.SaveChangesAsync(cancellationToken);
@@ -160,12 +165,23 @@ internal sealed class TaskService(
         if (task is null)
             return new(WorkItemResultStatus.NotFound);
 
+        if (task.RowVersion != rowVersion)
+            return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
+
+        var status = patch.StatusId.IsSpecified
+            ? patch.StatusId.Value is { } requested
+                ? await FindStatusAsync(workspaceId, task.ProjectId, requested, cancellationToken)
+                : null
+            : task.Status;
+        if (status is null)
+            return Invalid<TaskSummary>("statusId", "Select a status in this project.");
+
         var next = new TaskMutation(
             patch.Title.IsSpecified ? patch.Title.Value : task.Title,
             patch.Description.IsSpecified ? patch.Description.Value :
                 task.Description,
             patch.Priority.IsSpecified ? patch.Priority.Value : task.Priority,
-            patch.Status.IsSpecified ? patch.Status.Value : task.Status,
+            status.Id,
             patch.StartDate.IsSpecified ? patch.StartDate.Value : task.StartDate,
             patch.DueDate.IsSpecified ? patch.DueDate.Value : task.DueDate,
             patch.EstimatedMinutes.IsSpecified ? patch.EstimatedMinutes.Value :
@@ -199,18 +215,19 @@ internal sealed class TaskService(
             if (task.ParentTaskId is not null || next.ParentTaskId is not null)
                 return Invalid<TaskSummary>("boardPosition",
                     "Only top-level tasks can be moved on the board.");
-            if (task.RowVersion != rowVersion)
-                return new(WorkItemResultStatus.Conflict,
-                    CurrentRowVersion: task.RowVersion);
-
             boardSortKey = await GetBoardSortKeyAsync(
-                task, next.Status!, position.BeforeTaskId, cancellationToken);
+                task, status.Id, position.BeforeTaskId, cancellationToken);
             if (boardSortKey is null)
                 return Invalid<TaskSummary>("boardPosition",
                     "The target must be another task in the destination column.");
         }
 
         var changes = Apply(task, next);
+        if (task.StatusId != status.Id)
+        {
+            changes["status"] = new { from = task.Status.ActivityValue(), to = status.ActivityValue() };
+            task.Status = status;
+        }
         if (boardSortKey is { } sortKey)
             Change(changes, "sortKey", task.SortKey, sortKey,
                 value => task.SortKey = value);
@@ -232,12 +249,12 @@ internal sealed class TaskService(
     }
 
     private async Task<decimal?> GetBoardSortKeyAsync(
-        WorkTask task, string status, Guid? beforeTaskId,
+        WorkTask task, Guid statusId, Guid? beforeTaskId,
         CancellationToken cancellationToken)
     {
         var column = await ActiveTasks(task.WorkspaceId)
             .Where(item => item.ProjectId == task.ProjectId &&
-                item.ParentTaskId == null && item.Status == status)
+                item.ParentTaskId == null && item.StatusId == statusId)
             .OrderBy(item => item.SortKey).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
         var currentIndex = column.FindIndex(item => item.Id == task.Id);
@@ -343,6 +360,7 @@ internal sealed class TaskService(
                 item.Project.ArchivedAt == null)
             .Include(item => item.Children)
             .ThenInclude(child => child.ActivityLogs)
+            .Include(item => item.Status)
             .Include(item => item.CreatedByUser)
             .Include(item => item.Assignees)
             .ThenInclude(link => link.User)
@@ -771,6 +789,7 @@ internal sealed class TaskService(
 
     private IQueryable<WorkTask> TaskWithDetails(Guid workspaceId) =>
         ActiveTasks(workspaceId)
+            .Include(task => task.Status)
             .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
             .ThenInclude(link => link.User)
@@ -789,8 +808,6 @@ internal sealed class TaskService(
             value => task.Description = value);
         Change(changes, "priority", task.Priority, next.Priority!,
             value => task.Priority = value);
-        Change(changes, "status", task.Status, next.Status!,
-            value => task.Status = value);
         Change(changes, "startDate", task.StartDate, next.StartDate,
             value => task.StartDate = value);
         Change(changes, "dueDate", task.DueDate, next.DueDate,
@@ -854,7 +871,7 @@ internal sealed class TaskService(
         task.Title,
         task.Description,
         task.Priority,
-        task.Status,
+        task.Status.ToSummary(),
         task.StartDate,
         task.DueDate,
         task.EstimatedMinutes,
@@ -874,6 +891,13 @@ internal sealed class TaskService(
                 link.LabelId, link.Label.Name))
             .ToList(),
         task.CreatedByUser?.Email);
+
+    private Task<ProjectTaskStatus?> FindStatusAsync(
+        Guid workspaceId, Guid projectId, Guid? statusId,
+        CancellationToken cancellationToken) => context.ProjectTaskStatuses.SingleOrDefaultAsync(
+        status => status.WorkspaceId == workspaceId && status.ProjectId == projectId &&
+            (statusId == null ? status.IsDefault : status.Id == statusId),
+        cancellationToken);
 
     private static WorkItemResult<T> Invalid<T>(
         IReadOnlyDictionary<string, string[]> errors) =>

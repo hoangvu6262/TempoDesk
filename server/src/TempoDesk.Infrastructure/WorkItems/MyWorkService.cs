@@ -38,12 +38,13 @@ internal sealed class MyWorkService(
                     member.RemovedAt == null) &&
                 (task.Project.Workspace.Type == WorkspaceTypeValues.Personal ||
                  task.Assignees.Any(link => link.UserId == actorUserId)) &&
-                (task.Status != WorkItemStatusValues.Done ||
+                (task.Status.Category != WorkItemStatusValues.Done ||
                  task.ActivityLogs.Any(activity =>
                      activity.CreatedAt >= windowStartUtc &&
                      activity.CreatedAt < windowEndUtc &&
                      (activity.EventType == TaskActivityTypes.Created ||
                       activity.EventType == TaskActivityTypes.Updated))))
+            .Include(task => task.Status)
             .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
             .ThenInclude(link => link.User)
@@ -83,7 +84,7 @@ internal sealed class MyWorkService(
         foreach (var task in tasks)
         {
             var summary = ToSummary(task);
-            if (task.Status == WorkItemStatusValues.Done)
+            if (task.Status.Category == WorkItemStatusValues.Done)
             {
                 if (completions.TryGetValue(task.Id, out var completedAt))
                 {
@@ -174,16 +175,24 @@ internal sealed class MyWorkService(
         if (activity.EventType == TaskActivityTypes.Created)
         {
             return details.TryGetProperty("status", out var status) &&
-                status.ValueKind == JsonValueKind.String &&
-                status.GetString() == WorkItemStatusValues.Done;
+                Category(status) == WorkItemStatusValues.Done;
         }
 
         return details.TryGetProperty("changes", out var changes) &&
             changes.TryGetProperty("status", out var statusChange) &&
             statusChange.TryGetProperty("to", out var target) &&
-            target.ValueKind == JsonValueKind.String &&
-            target.GetString() == WorkItemStatusValues.Done;
+            Category(target) == WorkItemStatusValues.Done &&
+            (!statusChange.TryGetProperty("from", out var source) ||
+                Category(source) != WorkItemStatusValues.Done);
     }
+
+    private static string? Category(JsonElement status) => status.ValueKind switch
+    {
+        JsonValueKind.String => status.GetString(),
+        JsonValueKind.Object when status.TryGetProperty("category", out var category) =>
+            category.GetString(),
+        _ => null
+    };
 
     private static List<TaskSummary> Order(
         IEnumerable<TaskSummary> tasks) => tasks
@@ -200,7 +209,7 @@ internal sealed class MyWorkService(
         task.Title,
         task.Description,
         task.Priority,
-        task.Status,
+        task.Status.ToSummary(),
         task.StartDate,
         task.DueDate,
         task.EstimatedMinutes,

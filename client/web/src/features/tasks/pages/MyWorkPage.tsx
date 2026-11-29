@@ -4,7 +4,7 @@ import { createTaskApi, type MyWork } from '../../../api/task-api'
 import { useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
-import { formatTaskDate, taskStatusLabel } from '../task-display'
+import { formatTaskDate } from '../task-display'
 import { taskActionError } from '../task-errors'
 import './TaskPages.scss'
 
@@ -96,7 +96,7 @@ export function MyWorkPage() {
                       <span>
                         {[
                           workspaceNames.get(task.workspaceId),
-                          taskStatusLabel(task.status),
+                          task.status.name,
                           task.dueDate && formatTaskDate(task.dueDate),
                         ]
                           .filter(Boolean)

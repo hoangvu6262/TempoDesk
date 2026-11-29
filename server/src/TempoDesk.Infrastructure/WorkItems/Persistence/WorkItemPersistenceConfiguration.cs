@@ -9,6 +9,7 @@ public static class WorkItemPersistenceConfiguration
     public static void Configure(ModelBuilder builder)
     {
         ConfigureProjects(builder);
+        ConfigureProjectTaskStatuses(builder);
         ConfigureTasks(builder);
         ConfigureAssignees(builder);
         ConfigureLabels(builder);
@@ -62,6 +63,33 @@ public static class WorkItemPersistenceConfiguration
         });
     }
 
+    private static void ConfigureProjectTaskStatuses(ModelBuilder builder)
+    {
+        builder.Entity<ProjectTaskStatus>(entity =>
+        {
+            entity.ToTable("project_task_statuses", "public");
+            entity.HasKey(status => status.Id);
+            entity.HasAlternateKey(status => new
+                { status.WorkspaceId, status.ProjectId, status.Id });
+            entity.Property(status => status.Id).HasColumnName("id");
+            entity.Property(status => status.WorkspaceId).HasColumnName("workspace_id");
+            entity.Property(status => status.ProjectId).HasColumnName("project_id");
+            entity.Property(status => status.Name).HasColumnName("name").HasMaxLength(100);
+            entity.Property(status => status.NormalizedName).HasColumnName("normalized_name");
+            entity.Property(status => status.Color).HasColumnName("color").HasMaxLength(20);
+            entity.Property(status => status.Category).HasColumnName("category").HasMaxLength(20);
+            entity.Property(status => status.SortKey).HasColumnName("sort_key").HasPrecision(30, 15);
+            entity.Property(status => status.IsDefault).HasColumnName("is_default");
+            entity.Property(status => status.RowVersion).HasColumnName("row_version").IsConcurrencyToken();
+            entity.Property(status => status.CreatedAt).HasColumnName("created_at");
+            entity.Property(status => status.UpdatedAt).HasColumnName("updated_at");
+            entity.HasOne<Project>().WithMany()
+                .HasForeignKey(status => new { status.WorkspaceId, status.ProjectId })
+                .HasPrincipalKey(project => new { project.WorkspaceId, project.Id })
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+    }
+
     private static void ConfigureTasks(ModelBuilder builder)
     {
         builder.Entity<WorkTask>(entity =>
@@ -76,9 +104,6 @@ public static class WorkItemPersistenceConfiguration
                 table.HasCheckConstraint(
                     "ck_tasks_priority",
                     "priority IN ('none', 'low', 'medium', 'high', 'urgent')");
-                table.HasCheckConstraint(
-                    "ck_tasks_status",
-                    "status IN ('todo', 'in_progress', 'done')");
                 table.HasCheckConstraint(
                     "ck_tasks_source_type",
                     "source_type IN ('manual', 'jira')");
@@ -119,9 +144,12 @@ public static class WorkItemPersistenceConfiguration
             entity.Property(task => task.Priority)
                 .HasColumnName("priority").HasMaxLength(20)
                 .HasDefaultValue(WorkItemPriorityValues.None).IsRequired();
-            entity.Property(task => task.Status)
-                .HasColumnName("status").HasMaxLength(20)
-                .HasDefaultValue(WorkItemStatusValues.Todo).IsRequired();
+            entity.Property(task => task.StatusId).HasColumnName("status_id");
+            entity.HasOne(task => task.Status).WithMany()
+                .HasForeignKey(task => new { task.WorkspaceId, task.ProjectId, task.StatusId })
+                .HasPrincipalKey(status => new { status.WorkspaceId, status.ProjectId, status.Id })
+                .OnDelete(DeleteBehavior.NoAction)
+                .HasConstraintName("fk_tasks_project_status");
             entity.Property(task => task.StartDate)
                 .HasColumnName("start_date");
             entity.Property(task => task.DueDate).HasColumnName("due_date");

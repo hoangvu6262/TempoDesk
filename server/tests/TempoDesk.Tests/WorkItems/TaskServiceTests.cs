@@ -150,6 +150,9 @@ public sealed class TaskServiceTests(
             ProjectId = otherProject,
             CreatedByUserId = scenario.UnrelatedUserId,
             Title = "Foreign",
+            StatusId = await context.ProjectTaskStatuses
+                .Where(status => status.ProjectId == otherProject && status.IsDefault)
+                .Select(status => status.Id).SingleAsync(),
             SortKey = 1000m,
             CreatedAt = Now,
             UpdatedAt = Now
@@ -249,14 +252,16 @@ public sealed class TaskServiceTests(
         Assert.Equal(new[] { second.Id, first.Id },
             reordered.Value!.Select(task => task.Id));
 
+        var done = await context.ProjectTaskStatuses.SingleAsync(status =>
+            status.ProjectId == projectId && status.Category == WorkItemStatusValues.Done);
         var completed = await service.UpdateAsync(actor, workspace, second.Id,
             new TaskPatch(default, default, default,
-                new(true, WorkItemStatusValues.Done), default, default, default,
+                new(true, done.Id), default, default, default,
                 default, new TaskBoardPosition(null)), moved.Value!.RowVersion);
         Assert.Equal(WorkItemResultStatus.Success, completed.Status);
         var saved = await service.ListAsync(actor, workspace, projectId);
-        Assert.Equal(WorkItemStatusValues.Done,
-            saved.Value!.Single(task => task.Id == second.Id).Status);
+        Assert.Equal(done.Id,
+            saved.Value!.Single(task => task.Id == second.Id).Status.Id);
     }
 
     [Fact]
@@ -448,6 +453,7 @@ public sealed class TaskServiceTests(
         };
         await using var context = database.CreateContext();
         context.Projects.Add(project);
+        context.ProjectTaskStatuses.AddRange(ProjectTaskStatus.Defaults(project));
         await context.SaveChangesAsync();
         return project.Id;
     }
@@ -458,7 +464,7 @@ public sealed class TaskServiceTests(
         title,
         null,
         WorkItemPriorityValues.None,
-        WorkItemStatusValues.Todo,
+        null,
         null,
         null,
         null,

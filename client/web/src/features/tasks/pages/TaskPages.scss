@@ -87,7 +87,8 @@
 
 .td-task-board {
   display: grid;
-  grid-template-columns: repeat(3, 17rem);
+  grid-auto-flow: column;
+  grid-auto-columns: 17rem;
   align-items: start;
   justify-content: start;
   gap: var(--space-3);
@@ -191,6 +192,71 @@
     content: '';
     pointer-events: none;
   }
+}
+
+.td-board-options,
+.td-board-settings__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.td-board-settings__list,
+.td-board-settings__form {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.td-board-settings__list {
+  padding: 0;
+  list-style: none;
+}
+
+.td-board-settings__list li,
+.td-board-settings__form label {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.td-board-settings__form select {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  padding: var(--space-2);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+:is(.td-task-board__column, .td-board-settings__status)[data-color] {
+  --board-status-color: var(--color-text-muted);
+
+  &[data-color='blue'] {
+    --board-status-color: var(--color-info);
+  }
+  &[data-color='green'] {
+    --board-status-color: var(--color-success);
+  }
+  &[data-color='purple'] {
+    --board-status-color: #a15ad5;
+  }
+  &[data-color='orange'] {
+    --board-status-color: var(--color-warning);
+  }
+  &[data-color='red'] {
+    --board-status-color: var(--color-danger);
+  }
+}
+
+.td-task-board__column h3::before,
+.td-board-settings__status::before {
+  display: inline-block;
+  width: 0.55rem;
+  height: 0.55rem;
+  flex: none;
+  margin-inline-end: var(--space-1);
+  border-radius: 50%;
+  background: var(--board-status-color);
+  content: '';
 }
 
 .td-task-list,
