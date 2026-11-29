@@ -165,10 +165,7 @@ export function AppRoutes() {
               <Route index element={<ProjectListPage />} />
               <Route path=":projectId" element={<ProjectDetailsPage />}>
                 <Route index element={<ProjectWorkPage view="summary" />} />
-                <Route
-                  path="backlog"
-                  element={<ProjectBacklogPage />}
-                />
+                <Route path="backlog" element={<ProjectBacklogPage />} />
                 <Route
                   path="calendar"
                   element={<ProjectWorkPage view="calendar" />}
