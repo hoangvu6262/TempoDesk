@@ -221,6 +221,7 @@ public sealed class TaskCollaborationTests(
             Id = Guid.NewGuid(),
             WorkspaceId = scenario.TeamWorkspaceId,
             Name = "Delivery",
+            Key = "DELI",
             CreatedAt = Now,
             UpdatedAt = Now
         };

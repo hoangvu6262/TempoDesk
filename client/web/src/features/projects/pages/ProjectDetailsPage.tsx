@@ -218,7 +218,10 @@ export function ProjectDetailsPage() {
         ← Projects
       </Link>
       <header className="td-project-page__header">
-        <h1 id="project-heading">{project.name}</h1>
+        <div>
+          <h1 id="project-heading">{project.name}</h1>
+          <p className="td-project-page__eyebrow">{project.key}</p>
+        </div>
         {canManageProjects(workspace.role) && !accessRevoked && !editing && (
           <Button variant="secondary" onClick={startEdit}>
             Edit project
@@ -232,6 +235,7 @@ export function ProjectDetailsPage() {
       )}
       {editing ? (
         <ProjectForm
+          projectKey={project.key}
           initialValue={{
             name: project.name,
             description: project.description ?? '',

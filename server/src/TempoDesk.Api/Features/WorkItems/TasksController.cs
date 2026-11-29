@@ -40,7 +40,8 @@ public sealed class TasksController(
             request.StartDate,
             request.DueDate,
             request.EstimatedMinutes,
-            request.ParentTaskId);
+            request.ParentTaskId,
+            request.Type);
         var result = await tasks.CreateAsync(
             WorkItemControllerSupport.UserId(this), workspaceId, projectId,
             mutation, cancellationToken);
@@ -175,13 +176,17 @@ public sealed class TasksController(
             out var parentTaskId,
             out var parentTaskIdError),
             "parentTaskId", parentTaskIdError, found);
+        Read(WorkItemControllerSupport.TryRequiredString(
+            Present(request.Type), out var type, out var typeError),
+            "type", typeError, found);
 
         patch = new(
             title, description, priority, status, startDate, dueDate,
             estimatedMinutes, parentTaskId,
             request.BoardPosition is { } position
                 ? new TaskBoardPosition(position.BeforeTaskId)
-                : null);
+                : null,
+            type);
         errors = found;
         return found.Count == 0;
     }

@@ -35,6 +35,7 @@ export function ProjectListPage() {
   const [submitting, setSubmitting] = useState(false)
   const [accessRevoked, setAccessRevoked] = useState(false)
   const [nameError, setNameError] = useState<string>()
+  const [keyError, setKeyError] = useState<string>()
   const [descriptionError, setDescriptionError] = useState<string>()
   const [actionError, setActionError] = useState<string>()
   const [query, setQuery] = useState('')
@@ -82,6 +83,7 @@ export function ProjectListPage() {
       if (event.key !== 'Escape' || submitting) return
       setCreating(false)
       setNameError(undefined)
+      setKeyError(undefined)
       setDescriptionError(undefined)
       setActionError(undefined)
     }
@@ -102,6 +104,7 @@ export function ProjectListPage() {
   function cancelCreate() {
     setCreating(false)
     setNameError(undefined)
+    setKeyError(undefined)
     setDescriptionError(undefined)
     setActionError(undefined)
   }
@@ -109,6 +112,7 @@ export function ProjectListPage() {
   async function createProject(draft: ProjectDraft) {
     setSubmitting(true)
     setNameError(undefined)
+    setKeyError(undefined)
     setDescriptionError(undefined)
     setActionError(undefined)
     try {
@@ -127,6 +131,8 @@ export function ProjectListPage() {
       return true
     } catch (reason) {
       setNameError(projectFieldError(reason, 'name'))
+      const projectKeyError = projectFieldError(reason, 'key')
+      setKeyError(projectKeyError)
       setDescriptionError(projectFieldError(reason, 'description'))
       if (reason instanceof ApiError && reason.status === 403) {
         setAccessRevoked(true)
@@ -134,7 +140,7 @@ export function ProjectListPage() {
       } else if (reason instanceof ApiError && reason.status === 404) {
         await refreshWorkspaces().catch(() => [])
         navigate('/app', { replace: true })
-      } else {
+      } else if (!projectKeyError) {
         setActionError(
           projectRequestError(
             reason,
@@ -214,6 +220,7 @@ export function ProjectListPage() {
             </header>
             <ProjectForm
               nameError={nameError}
+              keyError={keyError}
               descriptionError={descriptionError}
               requestError={actionError}
               submitting={submitting}

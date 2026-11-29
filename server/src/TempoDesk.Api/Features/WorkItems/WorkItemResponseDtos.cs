@@ -7,7 +7,8 @@ public sealed record ProjectResponseDto(
     string Name,
     string? Description,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string Key);
 
 public sealed record AssigneeResponseDto(Guid UserId, string Email);
 
@@ -32,7 +33,9 @@ public sealed record TaskResponseDto(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<AssigneeResponseDto> Assignees,
     IReadOnlyList<LabelResponseDto> Labels,
-    string? ReporterEmail);
+    string? ReporterEmail,
+    string Key,
+    string Type);
 
 public sealed record TaskCommentResponseDto(
     Guid Id,

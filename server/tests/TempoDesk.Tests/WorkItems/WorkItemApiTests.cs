@@ -22,7 +22,8 @@ public sealed class WorkItemApiTests
             "Delivery",
             null,
             DateTimeOffset.UtcNow,
-            DateTimeOffset.UtcNow);
+            DateTimeOffset.UtcNow,
+            "DELI");
         var service = new FakeProjectService
         {
             Result = new(WorkItemResultStatus.Success, project)
@@ -215,6 +216,7 @@ public sealed class WorkItemApiTests
         public Task<WorkItemResult<ProjectSummary>> CreateAsync(
             Guid actorUserId, Guid workspaceId, string? name,
             string? description,
+            string? key = null,
             CancellationToken cancellationToken = default) =>
             Return(actorUserId);
 
@@ -259,7 +261,10 @@ public sealed class WorkItemApiTests
         DateTimeOffset.UtcNow,
         DateTimeOffset.UtcNow,
         [],
-        []);
+        [],
+        null,
+        "DELI-1",
+        WorkItemTypeValues.Task);
 
     private sealed class FakeTaskService : ITaskService
     {

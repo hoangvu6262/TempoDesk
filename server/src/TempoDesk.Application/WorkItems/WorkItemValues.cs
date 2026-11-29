@@ -1,5 +1,19 @@
 namespace TempoDesk.Application.WorkItems;
 
+public static class WorkItemTypeValues
+{
+    public const string Task = "task";
+    public const string Subtask = "subtask";
+    public const string Story = "story";
+    public const string Bug = "bug";
+
+    public static bool IsValid(string type, Guid? parentTaskId) =>
+        parentTaskId is null ? type is Task or Story or Bug : type == Subtask;
+
+    public static string ForParent(Guid? parentTaskId) =>
+        parentTaskId is null ? Task : Subtask;
+}
+
 public static class WorkItemStatusValues
 {
     public const string Todo = "todo";

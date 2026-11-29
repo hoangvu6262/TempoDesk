@@ -58,5 +58,16 @@ public sealed class ProjectTaskStatusMigrationTests
                 $"{child}|{second}|done|false|3|4|t|t|t"
             ],
             rows);
+
+        var migrated = await context.Projects.SingleAsync(item => item.Id == project);
+        Assert.Equal("ARCH", migrated.Key);
+        Assert.Equal(3L, migrated.LastTaskNumber);
+        var items = await context.Tasks.IgnoreQueryFilters()
+            .Where(task => task.ProjectId == project)
+            .OrderBy(task => task.Id)
+            .ToListAsync();
+        Assert.Equal([1L, 2L, 3L], items.Select(item => item.Number).ToArray());
+        Assert.Equal("subtask", items.Single(item => item.Id == child).Type);
+        Assert.All(items.Where(item => item.Id != child), item => Assert.Equal("task", item.Type));
     }
 }

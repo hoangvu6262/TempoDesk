@@ -159,6 +159,8 @@ public sealed class MyWorkServiceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
             Name = title,
+            Key = ProjectKey.Suggest(title),
+            LastTaskNumber = 1,
             CreatedAt = Now,
             UpdatedAt = Now,
             ArchivedAt = archivedProject ? Now : null
@@ -174,6 +176,7 @@ public sealed class MyWorkServiceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
             ProjectId = project.Id,
+            Number = 1,
             CreatedByUserId = creatorUserId,
             Title = title,
             DueDate = dueDate,

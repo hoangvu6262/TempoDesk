@@ -212,10 +212,25 @@ function ProjectTasksBoard() {
       </div>
     )
   } else {
+    const query = view.query.trim().toLowerCase()
+    const matchedSubtaskParents = new Set<string>()
+    if (query) {
+      for (const task of tasks) {
+        if (task.parentTaskId && task.key.toLowerCase().includes(query))
+          matchedSubtaskParents.add(task.parentTaskId)
+      }
+    }
     const visibleTaskIds = new Set(
       tasks
         .filter(
-          (task) => task.parentTaskId === null && matchesBoardView(task, view),
+          (task) =>
+            task.parentTaskId === null &&
+            matchesBoardView(
+              task,
+              matchedSubtaskParents.has(task.id)
+                ? { ...view, query: '' }
+                : view,
+            ),
         )
         .map((task) => task.id),
     )
@@ -272,6 +287,7 @@ function ProjectTasksBoard() {
           tasks={tasks}
           statuses={statuses}
           visibleTaskIds={visibleTaskIds}
+          matchedSubtaskParents={matchedSubtaskParents}
           workspaceId={workspace.id}
           projectId={project.id}
           moving={moving}

@@ -41,6 +41,12 @@ public static class WorkItemPersistenceConfiguration
                 .HasColumnName("workspace_id");
             entity.Property(project => project.Name)
                 .HasColumnName("name").HasMaxLength(200).IsRequired();
+            entity.Property(project => project.Key)
+                .HasColumnName("project_key").HasMaxLength(8).IsRequired();
+            entity.Property(project => project.LastTaskNumber)
+                .HasColumnName("last_task_number").HasDefaultValue(0L);
+            entity.HasIndex(project => new { project.WorkspaceId, project.Key })
+                .IsUnique().HasDatabaseName("uq_projects_workspace_project_key");
             entity.Property(project => project.Description)
                 .HasColumnName("description");
             entity.Property(project => project.CreatedAt)
@@ -135,6 +141,11 @@ public static class WorkItemPersistenceConfiguration
                 .HasColumnName("project_id");
             entity.Property(task => task.ParentTaskId)
                 .HasColumnName("parent_task_id");
+            entity.Property(task => task.Number).HasColumnName("task_number");
+            entity.Property(task => task.Type)
+                .HasColumnName("work_item_type").HasMaxLength(10).IsRequired();
+            entity.HasIndex(task => new { task.ProjectId, task.Number })
+                .IsUnique().HasDatabaseName("uq_tasks_project_task_number");
             entity.Property(task => task.CreatedByUserId)
                 .HasColumnName("created_by_user_id");
             entity.Property(task => task.Title)

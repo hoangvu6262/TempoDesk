@@ -16,6 +16,7 @@ import { canManageTasks } from '../task-permissions'
 import { TaskPreviewEditForm } from './TaskCreatePanel'
 import { TaskDetailsView } from './TaskDetailsView'
 import { TaskHistory } from './TaskHistory'
+import { TaskIdentity } from './TaskIdentity'
 import { TaskAssigneeEditor, TaskLabelEditor } from './TaskMetadataEditors'
 import { TaskSubtasks } from './TaskSubtasks'
 
@@ -176,7 +177,10 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
         <Dialog.Viewport className="td-task-details__viewport">
           <Dialog.Popup className="td-task-details" aria-modal="true">
             <header className="td-task-details__topbar">
-              <span>{project.name} / Board</span>
+              <span className="td-task-details__breadcrumbs">
+                <span>{project.name} / Board</span>
+                {task && <TaskIdentity task={task} />}
+              </span>
               <div className="td-task-details__topbar-actions">
                 {task && canManage && !notFound && !error && (
                   <IconButton

@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import type { TaskDraft, WorkTask } from '../../../api/task-api'
+import { TaskTypeLabel } from './TaskIdentity'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import { Select } from '../../../ui'
 import { formatTaskDate, formatTaskEstimate } from '../task-display'
@@ -151,7 +152,9 @@ export function TaskDetailsView({
               <dt>
                 <IconListDetails aria-hidden="true" /> Type
               </dt>
-              <dd>{task.parentTaskId ? 'Subtask' : 'Task'}</dd>
+              <dd>
+                <TaskTypeLabel type={task.type} />
+              </dd>
             </div>
             <div>
               <dt>

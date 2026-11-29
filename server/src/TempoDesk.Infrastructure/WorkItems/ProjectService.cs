@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using TempoDesk.Application.WorkItems;
 using TempoDesk.Application.Workspaces;
@@ -39,6 +40,7 @@ internal sealed class ProjectService(
         Guid workspaceId,
         string? name,
         string? description,
+        string? key = null,
         CancellationToken cancellationToken = default)
     {
         var validation = WorkItemValidation.ProjectName(name);
@@ -56,12 +58,37 @@ internal sealed class ProjectService(
         if (access.Status != WorkspaceAuthorizationStatus.Allowed)
             return AuthorizationFailure<ProjectSummary>(access);
 
+        var requestedKey = key?.Trim().ToUpperInvariant();
+        if (requestedKey is not null && !ProjectKey.IsValid(requestedKey))
+            return Invalid<ProjectSummary>(new Dictionary<string, string[]>
+            {
+                ["key"] = ["Use 2–8 letters or digits, starting with a letter."]
+            });
+
+        var usedKeys = (await context.Projects
+            .Where(item => item.WorkspaceId == workspaceId)
+            .Select(item => item.Key)
+            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
+        if (requestedKey is not null && usedKeys.Contains(requestedKey))
+            return Invalid<ProjectSummary>(new Dictionary<string, string[]>
+            {
+                ["key"] = ["This project key is already in use."]
+            });
+
+        var baseKey = requestedKey ?? ProjectKey.Suggest(validation.Value!);
+        var projectKey = baseKey;
+        for (var number = 2; usedKeys.Contains(projectKey); number++)
+        {
+            var suffix = number.ToString(CultureInfo.InvariantCulture);
+            projectKey = baseKey[..Math.Min(baseKey.Length, 8 - suffix.Length)] + suffix;
+        }
         var now = timeProvider.GetUtcNow();
         var project = new Project
         {
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
             Name = validation.Value!,
+            Key = projectKey,
             Description = WorkItemValidation.NormalizeOptional(description),
             CreatedAt = now,
             UpdatedAt = now
@@ -205,7 +232,8 @@ internal sealed class ProjectService(
         project.Name,
         project.Description,
         project.CreatedAt,
-        project.UpdatedAt);
+        project.UpdatedAt,
+        project.Key);
 
     private static WorkItemResult<T> Invalid<T>(
         IReadOnlyDictionary<string, string[]> errors) =>

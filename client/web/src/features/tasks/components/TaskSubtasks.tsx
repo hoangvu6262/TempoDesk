@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
 import { Checkbox } from '../../../ui'
 import { TaskIconAction } from './TaskIconAction'
+import { TaskIdentity } from './TaskIdentity'
 
 type TaskSubtasksProps = {
   tasks: WorkTask[] | undefined
@@ -69,6 +70,7 @@ export function TaskSubtasks({
                     onCheckedChange={(isDone) => onToggle(child, isDone)}
                   />
                 )}
+                <TaskIdentity task={child} />
                 <Link className="td-task-details__subtask-link" to={childPath}>
                   {child.title}
                 </Link>

@@ -12,6 +12,7 @@ public interface IProjectService
         Guid workspaceId,
         string? name,
         string? description,
+        string? key = null,
         CancellationToken cancellationToken = default);
 
     Task<WorkItemResult<ProjectSummary>> GetAsync(

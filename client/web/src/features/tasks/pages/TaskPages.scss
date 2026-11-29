@@ -555,6 +555,15 @@
     font-size: var(--font-size-caption);
   }
 
+  &__breadcrumbs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
   &__topbar-actions {
     display: flex;
     align-items: center;

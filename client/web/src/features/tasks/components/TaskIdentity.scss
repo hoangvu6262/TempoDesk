@@ -1,0 +1,17 @@
+.td-task-identity,
+.td-task-type-icon {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+
+.td-task-identity {
+  gap: var(--space-1);
+  font-size: var(--font-size-caption);
+  white-space: nowrap;
+}
+
+.td-task-type-icon > svg {
+  width: 1rem;
+  height: 1rem;
+}

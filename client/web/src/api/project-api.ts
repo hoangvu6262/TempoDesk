@@ -2,6 +2,7 @@ import type { AxiosInstance } from 'axios'
 
 export type Project = {
   id: string
+  key: string
   name: string
   description: string | null
   createdAt: string
@@ -11,6 +12,7 @@ export type Project = {
 export type ProjectDraft = {
   name: string
   description: string
+  key?: string
 }
 
 export type ProjectApi = {

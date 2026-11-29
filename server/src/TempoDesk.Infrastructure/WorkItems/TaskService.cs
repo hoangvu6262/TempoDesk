@@ -53,6 +53,9 @@ internal sealed class TaskService(
         var errors = WorkItemValidation.Task(task);
         if (errors.Count > 0)
             return Invalid<TaskSummary>(errors);
+        var type = task.Type ?? WorkItemTypeValues.ForParent(task.ParentTaskId);
+        if (!WorkItemTypeValues.IsValid(type, task.ParentTaskId))
+            return InvalidType();
 
         await using var transaction = await WorkItemMutationLock.BeginAsync(
             context, workspaceId, cancellationToken);
@@ -63,11 +66,11 @@ internal sealed class TaskService(
         if (access is not null)
             return ConvertFailure<TaskSummary>(access);
 
-        if (!await ActiveProjectExistsAsync(
-            workspaceId, projectId, cancellationToken))
-        {
+        var project = await context.Projects.SingleOrDefaultAsync(item =>
+            item.WorkspaceId == workspaceId && item.Id == projectId &&
+            item.ArchivedAt == null, cancellationToken);
+        if (project is null)
             return new(WorkItemResultStatus.NotFound);
-        }
 
         var status = await FindStatusAsync(
             workspaceId, projectId, task.StatusId, cancellationToken);
@@ -94,8 +97,10 @@ internal sealed class TaskService(
         {
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
-            ProjectId = projectId,
+            Project = project,
             ParentTaskId = task.ParentTaskId,
+            Number = ++project.LastTaskNumber,
+            Type = type,
             CreatedByUserId = actorUserId,
             Title = task.Title!.Trim(),
             Description = WorkItemValidation.NormalizeOptional(task.Description),
@@ -176,6 +181,14 @@ internal sealed class TaskService(
         if (status is null)
             return Invalid<TaskSummary>("statusId", "Select a status in this project.");
 
+        var parentId = patch.ParentTaskId.IsSpecified ? patch.ParentTaskId.Value :
+            task.ParentTaskId;
+        var type = patch.Type.IsSpecified ? patch.Type.Value :
+            (parentId is null) == (task.ParentTaskId is null) ? task.Type :
+            WorkItemTypeValues.ForParent(parentId);
+        if (type is null || !WorkItemTypeValues.IsValid(type, parentId))
+            return InvalidType();
+
         var next = new TaskMutation(
             patch.Title.IsSpecified ? patch.Title.Value : task.Title,
             patch.Description.IsSpecified ? patch.Description.Value :
@@ -186,8 +199,8 @@ internal sealed class TaskService(
             patch.DueDate.IsSpecified ? patch.DueDate.Value : task.DueDate,
             patch.EstimatedMinutes.IsSpecified ? patch.EstimatedMinutes.Value :
                 task.EstimatedMinutes,
-            patch.ParentTaskId.IsSpecified ? patch.ParentTaskId.Value :
-                task.ParentTaskId);
+            parentId,
+            type);
         var errors = WorkItemValidation.Task(next);
         if (errors.Count > 0)
             return Invalid<TaskSummary>(errors);
@@ -360,6 +373,7 @@ internal sealed class TaskService(
                 item.Project.ArchivedAt == null)
             .Include(item => item.Children)
             .ThenInclude(child => child.ActivityLogs)
+            .Include(item => item.Project)
             .Include(item => item.Status)
             .Include(item => item.CreatedByUser)
             .Include(item => item.Assignees)
@@ -789,6 +803,7 @@ internal sealed class TaskService(
 
     private IQueryable<WorkTask> TaskWithDetails(Guid workspaceId) =>
         ActiveTasks(workspaceId)
+            .Include(task => task.Project)
             .Include(task => task.Status)
             .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
@@ -816,6 +831,7 @@ internal sealed class TaskService(
             next.EstimatedMinutes, value => task.EstimatedMinutes = value);
         Change(changes, "parentTaskId", task.ParentTaskId, next.ParentTaskId,
             value => task.ParentTaskId = value);
+        Change(changes, "type", task.Type, next.Type!, value => task.Type = value);
         return changes;
     }
 
@@ -863,7 +879,7 @@ internal sealed class TaskService(
             rootId == cascadeRootTaskId);
     }
 
-    private static TaskSummary ToSummary(WorkTask task) => new(
+    internal static TaskSummary ToSummary(WorkTask task) => new(
         task.Id,
         task.WorkspaceId,
         task.ProjectId,
@@ -890,7 +906,9 @@ internal sealed class TaskService(
             .Select(link => new LabelSummary(
                 link.LabelId, link.Label.Name))
             .ToList(),
-        task.CreatedByUser?.Email);
+        task.CreatedByUser?.Email,
+        FormattableString.Invariant($"{task.Project.Key}-{task.Number}"),
+        task.Type);
 
     private Task<ProjectTaskStatus?> FindStatusAsync(
         Guid workspaceId, Guid projectId, Guid? statusId,
@@ -907,4 +925,8 @@ internal sealed class TaskService(
         string field,
         string error) => Invalid<T>(
         new Dictionary<string, string[]> { [field] = [error] });
+
+    private static WorkItemResult<TaskSummary> InvalidType() =>
+        Invalid<TaskSummary>("type",
+            "Select Task, Story or Bug for a top-level item. A child item must be a Subtask.");
 }

@@ -21,12 +21,14 @@ import { nextBoardAnchor } from '../task-board-view'
 import { formatTaskDate } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
 import { TaskIconAction } from './TaskIconAction'
+import { TaskIdentity } from './TaskIdentity'
 import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskBoardProps = {
   tasks: WorkTask[]
   statuses: ProjectTaskStatus[]
   visibleTaskIds: ReadonlySet<string>
+  matchedSubtaskParents: ReadonlySet<string>
   workspaceId: string
   projectId: string
   moving: boolean
@@ -66,6 +68,7 @@ type TaskItemProps = {
   index?: number
   canMove?: boolean
   dropBefore?: boolean
+  expandSubtasks?: boolean
   children?: React.ReactNode
 }
 
@@ -78,6 +81,7 @@ function TaskItem({
   index,
   canMove = false,
   dropBefore,
+  expandSubtasks,
   children,
 }: TaskItemProps) {
   const sortable = index !== undefined && !nested
@@ -129,6 +133,7 @@ function TaskItem({
           <strong>{task.title}</strong>
         </span>
         <span className="td-task-list__metadata">
+          <TaskIdentity task={task} />
           {nested && <span>{task.status.name}</span>}
           <TaskPriorityLabel priority={task.priority} />
           {task.dueDate && (
@@ -146,7 +151,10 @@ function TaskItem({
       </NavLink>
       {children}
       {hasSubtasks && (
-        <details className="td-task-list__subtask-disclosure">
+        <details
+          className="td-task-list__subtask-disclosure"
+          open={expandSubtasks}
+        >
           <summary>
             {subtasks.length} {subtasks.length === 1 ? 'subtask' : 'subtasks'}
           </summary>
@@ -201,6 +209,7 @@ export function TaskBoard({
   tasks,
   statuses,
   visibleTaskIds,
+  matchedSubtaskParents,
   workspaceId,
   projectId,
   moving,
@@ -328,6 +337,9 @@ export function TaskBoard({
                         subtasks={subtasksByParent.get(task.id) ?? []}
                         workspaceId={workspaceId}
                         projectId={projectId}
+                        expandSubtasks={
+                          matchedSubtaskParents.has(task.id) || undefined
+                        }
                         index={onMove ? index : undefined}
                         canMove={canMove}
                         dropBefore={

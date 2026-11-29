@@ -110,7 +110,9 @@ test('Custom Board status and replacement survive reload', async ({
   await register(request, owner)
   await signIn(page, owner)
   await page.getByRole('button', { name: 'New project' }).click()
-  await page.getByLabel('Project name').fill(`Custom board ${id}`)
+  await page.getByLabel('Project name').fill('Quản lý vận hành hệ thống nội bộ')
+  await expect(page.getByLabel('Project key')).toHaveValue('QLVH')
+  await page.getByLabel('Project key').fill('REVIEW')
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByRole('link', { name: 'Board', exact: true }).click()
   const toolbar = page.locator('.td-board-options')
@@ -168,7 +170,15 @@ test('Custom Board status and replacement survive reload', async ({
   ).toBeVisible()
   await page.getByRole('button', { name: 'Create task in To do' }).click()
   await page.getByLabel('Title').fill('Review me')
+  await page.getByRole('combobox', { name: 'Type' }).click()
+  await page.getByRole('option', { name: 'Story', exact: true }).click()
   await page.getByRole('button', { name: 'Create task', exact: true }).click()
+  await expect(page.locator('.td-task-details__topbar')).toContainText(
+    'REVIEW-1',
+  )
+  await expect(
+    page.locator('.td-task-details__topbar [title="Story"]'),
+  ).toBeVisible()
   await expect(page.getByRole('combobox', { name: 'Task status' })).toHaveText(
     'To do',
   )
@@ -180,6 +190,10 @@ test('Custom Board status and replacement survive reload', async ({
     notifications.getByText('Task created.', { exact: true }),
   ).toHaveCount(1)
   await page.getByRole('button', { name: 'Close task details' }).click()
+  const keySearch = page.getByRole('searchbox', { name: 'Search board' })
+  await keySearch.fill('review-1')
+  await expect(board.getByRole('link', { name: /Review me/ })).toBeVisible()
+  await keySearch.clear()
   await expect(
     page.getByRole('button', { name: 'Close task details' }),
   ).toHaveCount(0)
@@ -203,6 +217,16 @@ test('Custom Board status and replacement survive reload', async ({
   await card.press('Enter')
   await expect(
     page.getByRole('heading', { name: 'Review me', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Edit task', exact: true }).click()
+  await page.getByRole('combobox', { name: 'Type', exact: true }).click()
+  await page.getByRole('option', { name: 'Bug', exact: true }).click()
+  await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+  await expect(page.locator('.td-task-details__topbar')).toContainText(
+    'REVIEW-1',
+  )
+  await expect(
+    page.locator('.td-task-details__topbar [title="Bug"]'),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Close task details' }).click()
   const taskRequest = '**/api/workspaces/*/tasks/*'
@@ -480,6 +504,7 @@ for (const scope of ['personal', 'team'] as const) {
     const comment = 'Ready for review'
     await page.getByRole('button', { name: 'New project' }).click()
     await page.getByLabel('Project name').fill(`Release ${id}`)
+    await page.getByLabel('Project key').fill('RELEASE')
     await page.getByRole('button', { name: 'Create project' }).click()
     await page.getByRole('link', { name: 'Board', exact: true }).click()
     await expect(page).toHaveURL(/\/tasks$/)
@@ -495,10 +520,25 @@ for (const scope of ['personal', 'team'] as const) {
     await expect(
       page.getByRole('heading', { name: child, exact: true }),
     ).toBeVisible()
+    await expect(
+      page.locator('.td-task-details__topbar [title="Subtask"]'),
+    ).toBeVisible()
+    await expect(page.locator('.td-task-details__topbar')).toContainText(
+      'RELEASE-2',
+    )
     await page.locator('.td-task-details__parent-link').click()
     await expect(
       page.getByRole('link', { name: child, exact: true }),
     ).toBeVisible()
+    await page.getByRole('button', { name: 'Close task details' }).click()
+    const keySearch = page.getByRole('searchbox', { name: 'Search board' })
+    await keySearch.fill('release-2')
+    const matchingChild = page.locator('.td-task-board').getByRole('link', {
+      name: new RegExp(child),
+    })
+    await expect(matchingChild).toBeVisible()
+    await matchingChild.click()
+    await page.locator('.td-task-details__parent-link').click()
 
     await page
       .getByRole('button', { name: 'Edit assignees: Unassigned' })

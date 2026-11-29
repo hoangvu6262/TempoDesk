@@ -20,6 +20,48 @@ public sealed class TaskServiceTests(
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
+    public async Task StoryBugAndSubtaskShareTheNextAvailableNumber()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var workspaceId = scenario.TeamWorkspaceId;
+        var actor = scenario.MemberUserId;
+        var projectId = await SeedProjectAsync(workspaceId, "Delivery");
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var story = (await service.CreateAsync(actor, workspaceId, projectId,
+            Mutation("Story") with { Type = WorkItemTypeValues.Story })).Value!;
+        var child = (await service.CreateAsync(actor, workspaceId, projectId,
+            Mutation("Child", story.Id))).Value!;
+        Assert.Equal("DELI-1", story.Key);
+        Assert.Equal("DELI-2", child.Key);
+
+        var invalid = await service.CreateAsync(actor, workspaceId, projectId,
+            Mutation("Invalid", story.Id) with { Type = WorkItemTypeValues.Bug });
+        Assert.Equal(WorkItemResultStatus.Invalid, invalid.Status);
+        Assert.Contains("type", invalid.Errors!);
+        var deleted = await service.DeleteAsync(actor, workspaceId, child.Id, child.RowVersion);
+        Assert.Equal(WorkItemResultStatus.Success, deleted.Status);
+
+        var left = CreateAsync("Task", WorkItemTypeValues.Task);
+        var right = CreateAsync("Bug", WorkItemTypeValues.Bug);
+        var created = await Task.WhenAll(left, right);
+        Assert.Equal(["DELI-3", "DELI-4"], created.Select(item => item.Key).Order().ToArray());
+
+        var changed = await service.UpdateAsync(actor, workspaceId, story.Id,
+            TitlePatch(story.Title) with { Type = new(true, WorkItemTypeValues.Bug) },
+            story.RowVersion);
+        Assert.Equal(story.Key, changed.Value!.Key);
+        Assert.Equal(WorkItemTypeValues.Bug, changed.Value.Type);
+
+        async Task<TaskSummary> CreateAsync(string title, string type)
+        {
+            await using var writer = database.CreateContext();
+            return Assert.IsType<TaskSummary>((await Service(writer).CreateAsync(
+                actor, workspaceId, projectId, Mutation(title) with { Type = type })).Value);
+        }
+    }
+
+    [Fact]
     public async Task MemberCreatesParentAndOneLevelSubtask()
     {
         var scenario = await WorkItemScenario.CreateAsync(database, Now);
@@ -38,6 +80,9 @@ public sealed class TaskServiceTests(
         Assert.Equal(WorkItemResultStatus.Success, parent.Status);
         Assert.Equal(WorkItemResultStatus.Success, child.Status);
         Assert.Equal(parent.Value.Id, child.Value!.ParentTaskId);
+        Assert.Equal("DELI-1", parent.Value.Key);
+        Assert.Equal("DELI-2", child.Value.Key);
+        Assert.Equal("subtask", child.Value.Type);
     }
 
     [Fact]
@@ -148,6 +193,7 @@ public sealed class TaskServiceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = scenario.OtherWorkspaceId,
             ProjectId = otherProject,
+            Number = 1,
             CreatedByUserId = scenario.UnrelatedUserId,
             Title = "Foreign",
             StatusId = await context.ProjectTaskStatuses
@@ -448,6 +494,7 @@ public sealed class TaskServiceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
             Name = name,
+            Key = ProjectKey.Suggest(name),
             CreatedAt = Now,
             UpdatedAt = Now
         };

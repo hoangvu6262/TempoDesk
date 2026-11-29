@@ -4,7 +4,8 @@ namespace TempoDesk.Api.Controllers;
 
 public sealed record CreateProjectRequestDto(
     string? Name,
-    string? Description);
+    string? Description,
+    string? Key = null);
 
 public sealed record UpdateProjectRequestDto(
     JsonElement? Name,
@@ -18,7 +19,8 @@ public sealed record CreateTaskRequestDto(
     DateOnly? StartDate,
     DateOnly? DueDate,
     int? EstimatedMinutes,
-    Guid? ParentTaskId);
+    Guid? ParentTaskId,
+    string? Type = null);
 
 public sealed record UpdateTaskRequestDto(
     JsonElement Title = default,
@@ -29,7 +31,8 @@ public sealed record UpdateTaskRequestDto(
     JsonElement DueDate = default,
     JsonElement EstimatedMinutes = default,
     JsonElement ParentTaskId = default,
-    TaskBoardPositionRequestDto? BoardPosition = null);
+    TaskBoardPositionRequestDto? BoardPosition = null,
+    JsonElement Type = default);
 
 public sealed record TaskBoardPositionRequestDto(Guid? BeforeTaskId);
 

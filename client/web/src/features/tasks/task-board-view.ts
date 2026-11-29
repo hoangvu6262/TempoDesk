@@ -15,10 +15,14 @@ export const EMPTY_BOARD_VIEW: TaskBoardView = {
 }
 
 export function matchesBoardView(
-  task: Pick<WorkTask, 'title' | 'priority' | 'assignees' | 'status'>,
+  task: Pick<WorkTask, 'title' | 'key' | 'priority' | 'assignees' | 'status'>,
   view: TaskBoardView,
 ) {
-  if (!task.title.toLowerCase().includes(view.query.trim().toLowerCase())) {
+  const query = view.query.trim().toLowerCase()
+  if (
+    !task.title.toLowerCase().includes(query) &&
+    !task.key.toLowerCase().includes(query)
+  ) {
     return false
   }
   if (view.priorities.length && !view.priorities.includes(task.priority)) {

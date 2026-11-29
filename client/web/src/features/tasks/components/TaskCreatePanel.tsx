@@ -6,6 +6,7 @@ import {
   createTaskApi,
   type TaskDraft,
   type TaskPriority,
+  type TaskType,
   type WorkTask,
 } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
@@ -16,12 +17,14 @@ import { taskActionError, taskFieldError } from '../task-errors'
 import { taskDraftChanges, toTaskDraft } from '../task-draft'
 import { canManageTasks } from '../task-permissions'
 import { TaskPrioritySelect } from './TaskPriority'
+import { TaskTypeLabel, TaskTypeSelect } from './TaskIdentity'
 import { TaskRichTextEditor } from './TaskRichTextEditor'
 
 const TASK_TITLE_MAX_LENGTH = 300
 
 type FormDraft = {
   title: string
+  type: TaskType
   description: string
   statusId: string | null
   priority: TaskPriority
@@ -32,6 +35,7 @@ type FormDraft = {
 
 const initialDraft: FormDraft = {
   title: '',
+  type: 'task',
   description: '',
   statusId: null,
   priority: 'none',
@@ -170,6 +174,7 @@ function TaskFormPanel({
     if (originalTask)
       return {
         title: originalTask.title,
+        type: originalTask.type,
         description: originalTask.description ?? '',
         statusId: originalTask.status.id,
         priority: originalTask.priority,
@@ -179,6 +184,7 @@ function TaskFormPanel({
       }
     return {
       ...initialDraft,
+      type: parentTaskId ? 'subtask' : 'task',
       statusId: params.get('statusId'),
     }
   })
@@ -283,6 +289,7 @@ function TaskFormPanel({
     try {
       const values: TaskDraft = {
         title,
+        type: draft.type,
         description: draft.description.trim() || null,
         statusId: draft.statusId,
         priority: draft.priority,
@@ -395,6 +402,21 @@ function TaskFormPanel({
             onChange={(event) => updateDraft('title', event.target.value)}
           />
         )}
+      </FormField>
+
+      <FormField label="Type" error={taskFieldError(serverError, 'type')}>
+        {(props) =>
+          draft.type === 'subtask' ? (
+            <TaskTypeLabel type="subtask" />
+          ) : (
+            <TaskTypeSelect
+              {...props}
+              value={draft.type}
+              disabled={submitting || disabled}
+              onValueChange={(type) => updateDraft('type', type as TaskType)}
+            />
+          )
+        }
       </FormField>
 
       <FormField

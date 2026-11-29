@@ -35,6 +35,7 @@ public sealed class ProjectsController(
             workspaceId,
             request.Name,
             request.Description,
+            request.Key,
             cancellationToken);
         if (result.Status != WorkItemResultStatus.Success)
             return WorkItemControllerSupport.Failure(this, result);
