@@ -11,6 +11,7 @@ import { Alert, Button, Input, Spinner } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
+import { projectPath } from '../project-path'
 import { projectFieldError, projectRequestError } from '../project-errors'
 import { canManageProjects } from '../project-permissions'
 import './ProjectPages.scss'
@@ -122,7 +123,7 @@ export function ProjectListPage() {
           left.name.localeCompare(right.name),
         ),
       )
-      navigate(encodeURIComponent(project.id), {
+      navigate(projectPath(workspace.id, project.key), {
         state: {
           project,
           success: 'Project created.',
@@ -277,7 +278,7 @@ export function ProjectListPage() {
                     <tr key={project.id}>
                       <td>
                         <Link
-                          to={encodeURIComponent(project.id)}
+                          to={projectPath(workspace.id, project.key)}
                           state={{ project } satisfies ProjectRouteState}
                         >
                           <IconFolder aria-hidden="true" /> {project.name}

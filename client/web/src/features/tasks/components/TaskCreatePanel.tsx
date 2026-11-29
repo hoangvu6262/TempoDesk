@@ -1,7 +1,13 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Toast } from '@base-ui/react/toast'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
-import { useNavigate, useParams, useSearchParams } from 'react-router'
+import {
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearchParams,
+} from 'react-router'
 import {
   createTaskApi,
   type TaskDraft,
@@ -13,6 +19,8 @@ import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, FormField, Input, Select, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { useTaskListRoute } from '../routes/task-route-context'
+import { isTaskKey, taskPath } from '../routes/task-path'
+import { projectPath } from '../../projects/project-path'
 import { taskActionError, taskFieldError } from '../task-errors'
 import { taskDraftChanges, toTaskDraft } from '../task-draft'
 import { canManageTasks } from '../task-permissions'
@@ -50,7 +58,23 @@ export function TaskCreatePanel() {
 
 export function TaskEditPanel() {
   const { taskId } = useParams()
-  const { workspace, project } = useTaskListRoute()
+  const { workspace, project, tasks, loadError } = useTaskListRoute()
+  if (taskId && isTaskKey(taskId)) {
+    const task = tasks?.find(({ key }) => key === taskId.toUpperCase())
+    if (task) return <TaskFormPanel key={task.id} originalTask={task} />
+    if (tasks || loadError) {
+      return (
+        <Alert variant="error" title="Task unavailable">
+          {loadError ?? 'This task is unavailable in the current project.'}
+        </Alert>
+      )
+    }
+    return (
+      <p className="td-task-workspace__state" role="status">
+        <Spinner /> Loading task…
+      </p>
+    )
+  }
   return (
     <TaskEditEntry
       key={taskId}
@@ -71,6 +95,7 @@ function TaskEditEntry({
   projectId: string
 }) {
   const { client } = useApiRuntime()
+  const location = useLocation()
   const navigate = useNavigate()
   const [task, setTask] = useState<WorkTask>()
   const [error, setError] = useState<string>()
@@ -105,7 +130,17 @@ function TaskEditEntry({
     }
   }, [attempt, client, projectId, taskId, workspaceId])
 
-  if (task) return <TaskFormPanel originalTask={task} />
+  if (task)
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: `${taskPath(task)}/edit`,
+          search: location.search,
+          hash: location.hash,
+        }}
+      />
+    )
   if (!error)
     return (
       <p className="td-task-workspace__state" role="status">
@@ -159,7 +194,7 @@ function TaskFormPanel({
   const [originalTask] = useState(initialTask)
   const { add: notify } = Toast.useToastManager()
   const navigate = useNavigate()
-  const { workspace, project, statuses, saveTask } = useTaskListRoute()
+  const { workspace, project, tasks, statuses, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
@@ -195,12 +230,14 @@ function TaskFormPanel({
   const [titleError, setTitleError] = useState<string>()
   const [dueDateError, setDueDateError] = useState<string>()
   const [estimateError, setEstimateError] = useState<string>()
-  const projectPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}`
-  const tasksPath = `${projectPath}/tasks`
-  const returnTaskId = originalTask?.id ?? parentTaskId
-  const returnPath = returnTaskId
-    ? `${tasksPath}/${encodeURIComponent(returnTaskId)}`
-    : tasksPath
+  const tasksPath = `${projectPath(workspace.id, project.key)}/tasks`
+  const parentTask = tasks?.find(({ id }) => id === parentTaskId)
+  const returnTask = originalTask ?? parentTask
+  const returnPath = returnTask
+    ? taskPath(returnTask)
+    : parentTaskId
+      ? `${tasksPath}/${encodeURIComponent(parentTaskId)}`
+      : tasksPath
   const isBusy = submitting || reloading
   const allowed = canManageTasks(workspace.role)
   const formTitle = originalTask
@@ -325,12 +362,23 @@ function TaskFormPanel({
         embedded.onFinish(task)
         return
       }
-      navigate(`${tasksPath}/${encodeURIComponent(task.id)}`, {
+      navigate(taskPath(task), {
         replace: true,
       })
     } catch (reason: unknown) {
       setServerError(reason)
-      if (reason instanceof ApiError && reason.status === 409) {
+      const conflict = reason instanceof ApiError && reason.status === 409
+      if (conflict || !(reason instanceof ApiError && reason.errors)) {
+        notify({
+          type: conflict ? 'warning' : 'error',
+          priority: 'high',
+          title: taskActionError(
+            reason,
+            'Unable to save this task. Please try again.',
+          ),
+        })
+      }
+      if (conflict) {
         setConflict(true)
         setRequestError(
           'This task changed. Reload its current version before saving again. Your edits will be kept.',

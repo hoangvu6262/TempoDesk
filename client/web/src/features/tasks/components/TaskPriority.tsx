@@ -29,11 +29,18 @@ function PriorityIcon({ priority }: { priority: TaskPriority }) {
   )
 }
 
-export function TaskPriorityLabel({ priority }: { priority: TaskPriority }) {
+export function TaskPriorityLabel({
+  priority,
+  iconOnly = false,
+}: {
+  priority: TaskPriority
+  iconOnly?: boolean
+}) {
+  const label = taskPriorityLabel(priority)
   return (
-    <span className="td-task-priority">
+    <span className="td-task-priority" title={iconOnly ? label : undefined}>
       <PriorityIcon priority={priority} />
-      {taskPriorityLabel(priority)}
+      {iconOnly ? <span className="td-visually-hidden">{label}</span> : label}
     </span>
   )
 }

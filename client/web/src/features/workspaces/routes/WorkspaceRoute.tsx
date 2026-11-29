@@ -3,12 +3,15 @@ import { Navigate, Outlet, useParams } from 'react-router'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../state/WorkspaceContext'
 import type { WorkspaceRouteContext } from './useSelectedWorkspace'
+import { resolveWorkspaceReference } from './workspace-reference'
 import '../pages/WorkspacePages.scss'
 
 export function WorkspaceRoute() {
   const { workspaceId } = useParams()
   const { state, refreshWorkspaces, selectWorkspace } = useWorkspaces()
-  const workspace = state.workspaces.find((item) => item.id === workspaceId)
+  const workspace = state.workspaces.find(
+    (item) => item.id === resolveWorkspaceReference(workspaceId),
+  )
 
   useEffect(() => {
     if (workspace) selectWorkspace(workspace.id)

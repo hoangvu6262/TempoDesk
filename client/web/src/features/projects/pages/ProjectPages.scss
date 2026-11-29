@@ -150,6 +150,20 @@
   }
 }
 
+.td-project-page__back,
+.td-project-page__empty > a,
+.td-project-summary a,
+.td-project-table a {
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: var(--color-primary);
+  }
+}
+
 .td-project-table {
   overflow-x: auto;
   border: 1px solid var(--color-border);
@@ -197,13 +211,6 @@
     display: inline-flex;
     align-items: center;
     gap: var(--space-2);
-    color: var(--color-primary);
-    font-weight: var(--font-weight-semibold);
-    text-decoration: none;
-  }
-
-  a:hover {
-    text-decoration: underline;
   }
 
   a svg {

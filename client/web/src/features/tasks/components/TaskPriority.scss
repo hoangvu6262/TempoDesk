@@ -22,3 +22,13 @@
     color: var(--color-danger);
   }
 }
+
+:is(.td-select__label, .td-task-list__metadata, .td-task-details__subtask)
+  .td-task-priority__icon {
+  width: 1.175rem;
+  height: 1.175rem;
+
+  &[data-priority='high'] {
+    color: color-mix(in srgb, var(--color-warning), var(--color-danger));
+  }
+}

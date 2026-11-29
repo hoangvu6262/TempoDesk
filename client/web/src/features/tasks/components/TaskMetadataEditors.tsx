@@ -5,7 +5,7 @@ import { Alert, Button, Checkbox, Input, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { taskActionError } from '../task-errors'
 import { TaskFieldPopover } from './TaskFieldPopover'
-import { TaskPerson } from './TaskPerson'
+import { TaskPerson, TaskUnassignedLabel } from './TaskPerson'
 
 type TaskAssigneeEditorProps = {
   task: WorkTask
@@ -70,13 +70,15 @@ export function TaskAssigneeEditor({
       label="Edit assignees"
       value={displayValue}
       valueContent={
-        firstAssignee && (
+        firstAssignee ? (
           <>
             <TaskPerson email={firstAssignee.email} />
             {otherAssignees.length > 0 && (
               <span aria-hidden="true">+{otherAssignees.length}</span>
             )}
           </>
+        ) : (
+          <TaskUnassignedLabel />
         )
       }
       disabled={disabled}

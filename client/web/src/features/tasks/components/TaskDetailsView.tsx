@@ -17,7 +17,7 @@ import { Select } from '../../../ui'
 import { formatTaskDate, formatTaskEstimate } from '../task-display'
 import { TaskDescription } from './TaskDescription'
 import { TaskInlineField } from './TaskInlineField'
-import { TaskPerson } from './TaskPerson'
+import { TaskPerson, TaskUnassignedLabel } from './TaskPerson'
 import { TaskPriorityLabel, TaskPrioritySelect } from './TaskPriority'
 
 type TaskDetailsViewProps = {
@@ -111,7 +111,7 @@ export function TaskDetailsView({
               <dd>
                 {assigneeEditor ??
                   (task.assignees.length === 0 ? (
-                    <span className="td-task-details__empty">Unassigned</span>
+                    <TaskUnassignedLabel />
                   ) : (
                     <ul className="td-task-details__chips">
                       {task.assignees.map(({ userId, email }) => (

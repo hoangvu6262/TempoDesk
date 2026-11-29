@@ -1,19 +1,5 @@
 import type { TaskActivity, TaskComment } from '../../api/task-api'
 
-const DESCRIPTION_PREVIEW_CHARACTERS = 360
-const DESCRIPTION_PREVIEW_LINES = 6
-
-export function previewTaskDescription(description: string) {
-  const normalized = description.trim()
-  const preview = normalized
-    .split(/\r?\n/)
-    .slice(0, DESCRIPTION_PREVIEW_LINES)
-    .join('\n')
-    .slice(0, DESCRIPTION_PREVIEW_CHARACTERS)
-    .trimEnd()
-  return { preview, isTruncated: preview !== normalized.replace(/\r\n/g, '\n') }
-}
-
 export type TaskTimelineFilter = 'all' | 'comments' | 'history'
 type TimelineEntry =
   | { type: 'comment'; item: TaskComment }

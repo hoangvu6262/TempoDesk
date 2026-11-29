@@ -172,7 +172,24 @@ test('Custom Board status and replacement survive reload', async ({
   await page.getByLabel('Title').fill('Review me')
   await page.getByRole('combobox', { name: 'Type' }).click()
   await page.getByRole('option', { name: 'Story', exact: true }).click()
+  await page
+    .getByRole('textbox', { name: 'Description', exact: true })
+    .fill(
+      'Review the implementation details and acceptance criteria. '.repeat(25),
+    )
   await page.getByRole('button', { name: 'Create task', exact: true }).click()
+  const descriptionPreview = page.locator('#task-description-text')
+  const showDescription = page.getByRole('button', {
+    name: 'Show full description',
+  })
+  await expect(descriptionPreview).toHaveCSS('mask-image', /linear-gradient/)
+  await expect(page.locator('#task-description-text + button')).toHaveText(
+    'Show full description',
+  )
+  await showDescription.click()
+  await expect(descriptionPreview).toHaveCSS('mask-image', 'none')
+  await page.getByRole('button', { name: 'Show less' }).click()
+  await expect(descriptionPreview).toHaveCSS('mask-image', /linear-gradient/)
   await expect(page.locator('.td-task-details__topbar')).toContainText(
     'REVIEW-1',
   )
@@ -230,9 +247,10 @@ test('Custom Board status and replacement survive reload', async ({
   ).toBeVisible()
   await page.getByRole('button', { name: 'Close task details' }).click()
   const taskRequest = '**/api/workspaces/*/tasks/*'
+  let moveFailure = 409
   await page.route(taskRequest, (route) =>
     route.request().method() === 'PATCH'
-      ? route.fulfill({ status: 409 })
+      ? route.fulfill({ status: moveFailure })
       : route.continue(),
   )
   await Promise.all([
@@ -245,15 +263,30 @@ test('Custom Board status and replacement survive reload', async ({
     dragCard(page, card, reviewColumn),
   ])
   await expect(
-    notifications.getByText(
-      'This task changed while you were moving it. Try again.',
-    ),
+    notifications
+      .locator('.td-app-toast[data-type="warning"]')
+      .filter({
+        hasText: 'This task changed while you were moving it. Try again.',
+      })
+      .locator('.td-app-toast__icon'),
+  ).toBeVisible()
+  await expect(card).toHaveAttribute('data-drag-enabled', 'true')
+  moveFailure = 500
+  await dragCard(page, card, reviewColumn)
+  await expect(
+    notifications
+      .locator('.td-app-toast[data-type="error"]')
+      .filter({ hasText: 'Unable to move the task. Please try again.' })
+      .locator('.td-app-toast__icon'),
   ).toBeVisible()
   await expect(card).toHaveAttribute('data-drag-enabled', 'true')
   await page.unroute(taskRequest)
   await dragCard(page, card, reviewColumn)
   await expect(
-    notifications.getByText('Task moved.', { exact: true }),
+    notifications
+      .locator('.td-app-toast[data-type="success"]')
+      .filter({ hasText: 'Task moved.' })
+      .locator('.td-app-toast__icon'),
   ).toBeVisible()
   await expect(
     reviewColumn.getByRole('link', { name: /^Review me\b/ }),
@@ -331,10 +364,18 @@ test('Board drag keeps filtered order and supports keyboard and touch', async ({
   await page.getByRole('button', { name: 'New project' }).click()
   await page.getByLabel('Project name').fill('Drag and drop')
   await page.getByRole('button', { name: 'Create project' }).click()
+  const taskListResponse = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'GET' &&
+      /\/api\/workspaces\/[^/]+\/projects\/[^/]+\/tasks$/.test(
+        response.url(),
+      ) &&
+      response.ok(),
+  )
   await page.getByRole('link', { name: 'Board', exact: true }).click()
   await expect(page).toHaveURL(/\/tasks$/)
   const boardUrl = page.url()
-  const tasksPath = new URL(boardUrl).pathname.replace(/^\/app/, '/api')
+  const tasksPath = new URL((await taskListResponse).url()).pathname
   const headers = await authorization(request, owner)
   for (const title of [
     'Visible First',
@@ -511,7 +552,34 @@ for (const scope of ['personal', 'team'] as const) {
     const boardUrl = page.url()
     await page.getByRole('button', { name: 'Create task in To do' }).click()
     await page.getByLabel('Title').fill(task)
+    const taskCreated = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        /\/api\/workspaces\/[^/]+\/projects\/[^/]+\/tasks$/.test(
+          response.url(),
+        ) &&
+        response.ok(),
+    )
     await page.getByRole('button', { name: 'Create task', exact: true }).click()
+    await expect(page).toHaveURL(
+      /\/workspaces\/[A-Za-z0-9_-]{22}\/projects\/RELEASE\/tasks\/RELEASE-1$/,
+    )
+    if (scope === 'personal') {
+      const { workspaceId, projectId, id } = await (await taskCreated).json()
+      await page.goto(
+        `/app/workspaces/${workspaceId}/projects/${projectId}/tasks/${id}`,
+      )
+      await expect(page).toHaveURL(`${boardUrl}/RELEASE-1`)
+      await page.reload()
+      await expect(
+        page.getByRole('heading', { name: task, exact: true }),
+      ).toBeVisible()
+      await expect(
+        page.locator(
+          '.td-workspace-shell__workspace-options a[aria-current="page"]',
+        ),
+      ).toHaveText('Projects')
+    }
     await page.getByRole('button', { name: 'Add subtask' }).click()
     await page.getByLabel('Title').fill(child)
     await page
@@ -526,11 +594,88 @@ for (const scope of ['personal', 'team'] as const) {
     await expect(page.locator('.td-task-details__topbar')).toContainText(
       'RELEASE-2',
     )
-    await page.locator('.td-task-details__parent-link').click()
+    const parentLink = page.locator('.td-task-details__parent-link')
+    await expect(parentLink).toHaveText('RELEASE-1')
+    await expect(parentLink).toHaveAttribute('title', task)
+    await expect(parentLink).toHaveCSS('font-size', '13px')
     await expect(
-      page.getByRole('link', { name: child, exact: true }),
+      page
+        .locator('.td-task-details__fields')
+        .getByText('Parent', { exact: true }),
+    ).toHaveCSS('font-size', '12px')
+    await expect(
+      parentLink.getByRole('img', { name: 'Task', exact: true }),
     ).toBeVisible()
+    await expect(parentLink.locator('svg')).toHaveCount(1)
+    const emptyAssignees = page.getByRole('button', {
+      name: 'Edit assignees: Unassigned',
+    })
+    await expect(
+      emptyAssignees.locator('.td-task-person__avatar--unassigned'),
+    ).toBeVisible()
+    await expect(emptyAssignees).toHaveCSS('font-size', '13px')
+    await expect(emptyAssignees).toHaveCSS('font-weight', '600')
+    if (scope === 'personal') {
+      await page.getByRole('combobox', { name: 'Task status' }).click()
+      await page
+        .getByRole('option', { name: 'In progress', exact: true })
+        .click()
+      await expect(
+        page.getByRole('combobox', { name: 'Task status' }),
+      ).toHaveText('In progress')
+    }
+    await page.locator('.td-task-details__parent-link').click()
+    const subtaskRow = page.locator('.td-task-details__subtask').filter({
+      has: page.getByRole('link', { name: child, exact: true }),
+    })
+    await expect(subtaskRow).toBeVisible()
+    await expect(subtaskRow.getByRole('checkbox')).toHaveCount(0)
+    const unassignedAvatar = subtaskRow.getByRole('img', { name: 'Unassigned' })
+    await expect(unassignedAvatar).toBeVisible()
+    await expect(subtaskRow.getByTitle('No priority')).toBeVisible()
+    const rowBox = (await subtaskRow.boundingBox())!
+    const avatarBox = (await unassignedAvatar.boundingBox())!
+    expect(avatarBox.y + avatarBox.height / 2).toBeCloseTo(
+      rowBox.y + rowBox.height / 2,
+      0,
+    )
     await page.getByRole('button', { name: 'Close task details' }).click()
+    if (scope === 'personal') {
+      await page.getByRole('button', { name: 'New task' }).click()
+      await page.getByLabel('Title').fill('Standalone task')
+      await page
+        .getByRole('button', { name: 'Create task', exact: true })
+        .click()
+      await page.getByRole('button', { name: 'Close task details' }).click()
+      await page.getByRole('button', { name: 'Board settings' }).click()
+      await page.getByRole('checkbox', { name: 'Group by parent' }).click()
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
+      await page.reload()
+      const group = page.getByRole('region', { name: `Subtasks for ${task}` })
+      await expect(
+        group.getByRole('link', { name: new RegExp(task) }),
+      ).toBeVisible()
+      await expect(
+        group
+          .getByRole('list', { name: 'In progress' })
+          .getByRole('link', { name: new RegExp(child) }),
+      ).toBeVisible()
+      await expect(
+        page
+          .locator('.td-task-board')
+          .getByRole('link', { name: new RegExp(task) }),
+      ).toHaveCount(0)
+      await expect(
+        page
+          .getByRole('region', { name: 'To do', exact: true })
+          .getByRole('link', { name: /^Standalone task/ })
+          .getByRole('img', { name: 'Unassigned' }),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Board settings' }).click()
+      await page.getByRole('checkbox', { name: 'Group by parent' }).click()
+      await page.getByRole('button', { name: 'Close', exact: true }).click()
+      await expect(group).toHaveCount(0)
+    }
     const keySearch = page.getByRole('searchbox', { name: 'Search board' })
     await keySearch.fill('release-2')
     const matchingChild = page.locator('.td-task-board').getByRole('link', {
@@ -552,6 +697,45 @@ for (const scope of ['personal', 'team'] as const) {
       name: `Edit assignees: ${assignee}`,
     })
     await expect(assigned).toBeVisible()
+    if (scope === 'team') {
+      await page.getByRole('button', { name: 'Close task details' }).click()
+      await keySearch.clear()
+      await expect(
+        page
+          .locator('.td-task-board')
+          .getByRole('link', { name: new RegExp(task) })
+          .getByTitle(assignee, { exact: true }),
+      ).toBeVisible()
+      await page.getByRole('button', { name: 'Filter', exact: true }).click()
+      const filters = page.getByRole('dialog', { name: 'Filter board' })
+      await expect(
+        filters.getByRole('button', { name: 'Status' }),
+      ).toHaveAttribute('aria-pressed', 'true')
+      await filters.getByRole('button', { name: 'Priority' }).click()
+      await expect(
+        filters.getByRole('checkbox', { name: 'Urgent' }),
+      ).toBeVisible()
+      await filters.getByRole('button', { name: 'Assignees' }).click()
+      const name = assignee.split('@')[0]
+      const filterOption = filters.getByRole('checkbox', { name, exact: true })
+      await expect(
+        filters
+          .locator('label', {
+            has: page.getByRole('checkbox', { name, exact: true }),
+          })
+          .locator('.td-task-person__avatar'),
+      ).toBeVisible()
+      expect((await filterOption.boundingBox())?.width).toBe(16)
+      await filterOption.click()
+      await expect(filterOption).toBeChecked()
+      await filters.getByRole('button', { name: 'Reset filters' }).click()
+      await expect(filterOption).not.toBeChecked()
+      await page.keyboard.press('Escape')
+      await page
+        .locator('.td-task-board')
+        .getByRole('link', { name: new RegExp(task) })
+        .click()
+    }
     const taskHeading = page.getByRole('heading', { name: task, exact: true })
     await taskHeading.click()
 
@@ -602,8 +786,12 @@ for (const scope of ['personal', 'team'] as const) {
         await expect(
           workPage.getByRole('button', { name: 'Add status' }),
         ).toHaveCount(0)
+        await workPage.getByRole('button', { name: 'Board settings' }).click()
         await expect(
-          workPage.getByRole('button', { name: 'Board settings' }),
+          workPage.getByRole('checkbox', { name: 'Group by parent' }),
+        ).toBeVisible()
+        await expect(
+          workPage.getByRole('button', { name: 'Edit To do' }),
         ).toHaveCount(0)
       }
     } finally {

@@ -1,11 +1,4 @@
-import {
-  IconCalendar,
-  IconCircle,
-  IconCircleCheck,
-  IconPlus,
-  IconProgress,
-  IconUser,
-} from '@tabler/icons-react'
+import { IconPlus } from '@tabler/icons-react'
 import {
   useLayoutEffect,
   useRef,
@@ -17,11 +10,12 @@ import { NavLink } from 'react-router'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import type { WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
+import { taskPath } from '../routes/task-path'
 import { nextBoardAnchor } from '../task-board-view'
-import { formatTaskDate } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
 import { TaskIconAction } from './TaskIconAction'
 import { TaskIdentity } from './TaskIdentity'
+import { TaskAssigneeAvatars } from './TaskPerson'
 import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskBoardProps = {
@@ -29,8 +23,7 @@ type TaskBoardProps = {
   statuses: ProjectTaskStatus[]
   visibleTaskIds: ReadonlySet<string>
   matchedSubtaskParents: ReadonlySet<string>
-  workspaceId: string
-  projectId: string
+  groupByParent: boolean
   moving: boolean
   onCreate?: (status: string) => void
   onAddStatus?: MouseEventHandler<HTMLButtonElement>
@@ -62,8 +55,6 @@ const taskSensors = [
 type TaskItemProps = {
   task: WorkTask
   subtasks: WorkTask[]
-  workspaceId: string
-  projectId: string
   nested?: boolean
   index?: number
   canMove?: boolean
@@ -75,8 +66,6 @@ type TaskItemProps = {
 function TaskItem({
   task,
   subtasks,
-  workspaceId,
-  projectId,
   nested = false,
   index,
   canMove = false,
@@ -94,15 +83,7 @@ function TaskItem({
     // Keep React's task order in place until the server confirms the move.
     plugins: [SortableKeyboardPlugin],
   })
-  const taskPath = `/app/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`
   const hasSubtasks = !nested && subtasks.length > 0
-  const StatusIcon =
-    task.status.category === 'done'
-      ? IconCircleCheck
-      : task.status.category === 'in_progress'
-        ? IconProgress
-        : IconCircle
-
   return (
     <li
       ref={sortable ? ref : undefined}
@@ -123,29 +104,21 @@ function TaskItem({
         className={({ isActive }) =>
           `td-task-list__item${isActive ? ' td-task-list__item--active' : ''}${children ? ' td-task-list__item--with-actions' : ''}`
         }
-        to={taskPath}
+        to={taskPath(task)}
         draggable={false}
         data-drag-enabled={dragEnabled || undefined}
         aria-keyshortcuts={dragEnabled ? 'Space' : undefined}
       >
         <span className="td-task-list__title">
-          <StatusIcon aria-hidden="true" data-status={task.status.category} />
           <strong>{task.title}</strong>
         </span>
         <span className="td-task-list__metadata">
           <TaskIdentity task={task} />
-          {nested && <span>{task.status.name}</span>}
-          <TaskPriorityLabel priority={task.priority} />
-          {task.dueDate && (
-            <span>
-              <IconCalendar aria-hidden="true" />
-              {formatTaskDate(task.dueDate)}
-            </span>
-          )}
-          <span>
-            <IconUser aria-hidden="true" />
-            {task.assignees.length}{' '}
-            {task.assignees.length === 1 ? 'assignee' : 'assignees'}
+          <span className="td-task-list__card-attributes">
+            {task.priority !== 'none' && (
+              <TaskPriorityLabel priority={task.priority} iconOnly />
+            )}
+            <TaskAssigneeAvatars assignees={task.assignees} />
           </span>
         </span>
       </NavLink>
@@ -163,14 +136,7 @@ function TaskItem({
             aria-label={`Subtasks for ${task.title}`}
           >
             {subtasks.map((subtask) => (
-              <TaskItem
-                key={subtask.id}
-                task={subtask}
-                subtasks={[]}
-                workspaceId={workspaceId}
-                projectId={projectId}
-                nested
-              />
+              <TaskItem key={subtask.id} task={subtask} subtasks={[]} nested />
             ))}
           </ul>
         </details>
@@ -210,8 +176,7 @@ export function TaskBoard({
   statuses,
   visibleTaskIds,
   matchedSubtaskParents,
-  workspaceId,
-  projectId,
+  groupByParent,
   moving,
   onMove,
   onCreate,
@@ -235,19 +200,6 @@ export function TaskBoard({
   }, [moving])
 
   const canMove = !!onMove && !moving
-  const columns = statuses.map((status) => {
-    const full = tasks.filter(
-      (task) => !task.parentTaskId && task.status.id === status.id,
-    )
-    return {
-      status,
-      full,
-      visible: full.filter(({ id }) => visibleTaskIds.has(id)),
-    }
-  })
-  const visibleColumns = Object.fromEntries(
-    columns.map(({ status, visible }) => [status.id, visible]),
-  )
   const subtasksByParent = new Map<string, WorkTask[]>()
   for (const task of tasks) {
     if (!task.parentTaskId) continue
@@ -255,6 +207,37 @@ export function TaskBoard({
     siblings.push(task)
     subtasksByParent.set(task.parentTaskId, siblings)
   }
+  const groups = groupByParent
+    ? tasks.flatMap((parent) => {
+        const children = subtasksByParent
+          .get(parent.id)
+          ?.filter(({ id }) => visibleTaskIds.has(id))
+        return children?.length ? [{ parent, children }] : []
+      })
+    : []
+  const columns = statuses.map((status) => {
+    const full = tasks.filter(
+      (task) => !task.parentTaskId && task.status.id === status.id,
+    )
+    return {
+      status,
+      full,
+      visible: full.filter(
+        ({ id }) =>
+          visibleTaskIds.has(id) &&
+          (!groupByParent || !subtasksByParent.has(id)),
+      ),
+      groupedCount: groups.reduce(
+        (count, { children }) =>
+          count +
+          children.filter((task) => task.status.id === status.id).length,
+        0,
+      ),
+    }
+  })
+  const visibleColumns = Object.fromEntries(
+    columns.map(({ status, visible }) => [status.id, visible]),
+  )
 
   function getMove(event: DragOverEvent | DragEndEvent) {
     const { source, target } = event.operation
@@ -315,115 +298,162 @@ export function TaskBoard({
         onMove?.(task, position.status, position.beforeTaskId)
       }}
     >
-      <div className="td-task-board" ref={boardRef} aria-busy={moving}>
-        {columns.map(
-          ({ status: columnStatus, full: fullColumn, visible: column }) => {
-            const { id: status, name } = columnStatus
-            return (
-              <BoardColumn
-                key={status}
-                status={columnStatus}
-                disabled={!canMove}
-              >
-                <h3>
-                  {name} <span>{column.length}</span>
-                </h3>
-                <ul className="td-task-list">
-                  {column.map((task, index) => {
-                    return (
-                      <TaskItem
-                        key={task.id}
-                        task={task}
-                        subtasks={subtasksByParent.get(task.id) ?? []}
-                        workspaceId={workspaceId}
-                        projectId={projectId}
-                        expandSubtasks={
-                          matchedSubtaskParents.has(task.id) || undefined
-                        }
-                        index={onMove ? index : undefined}
-                        canMove={canMove}
-                        dropBefore={
-                          target?.status === status &&
-                          target.markerBeforeId === task.id
-                        }
-                      >
-                        {onMove && (
-                          <TaskCardActions
-                            title={task.title}
-                            taskId={task.id}
-                            disabled={moving}
-                            onMoveUp={
-                              index > 0
-                                ? () =>
-                                    moveFromMenu(
-                                      task,
-                                      status,
-                                      column[index - 1].id,
-                                    )
-                                : undefined
-                            }
-                            onMoveDown={
-                              index + 1 < column.length
-                                ? () =>
-                                    moveFromMenu(
-                                      task,
-                                      status,
-                                      nextBoardAnchor(
-                                        fullColumn,
-                                        task.id,
-                                        column[index + 1].id,
-                                      ),
-                                    )
-                                : undefined
-                            }
-                            destinations={statuses
-                              .filter((item) => item.id !== status)
-                              .map((item) => ({
-                                label: `Move to ${item.name}`,
-                                run: () => moveFromMenu(task, item.id, null),
-                              }))}
-                          />
-                        )}
-                      </TaskItem>
-                    )
-                  })}
-                </ul>
-                <div
-                  className="td-task-board__tail"
-                  data-drop-before={
-                    (target?.status === status &&
-                      target.markerBeforeId === null) ||
-                    undefined
-                  }
+      <div
+        className="td-task-board-layout"
+        data-grouped={groupByParent || undefined}
+        aria-busy={moving}
+      >
+        <div className="td-task-board" ref={boardRef}>
+          {columns.map(
+            ({
+              status: columnStatus,
+              full: fullColumn,
+              visible: column,
+              groupedCount,
+            }) => {
+              const { id: status, name } = columnStatus
+              return (
+                <BoardColumn
+                  key={status}
+                  status={columnStatus}
+                  disabled={!canMove}
                 >
-                  {column.length === 0 && 'No tasks'}
-                  {onCreate && (
-                    <IconButton
-                      className="td-task-board__add"
-                      size="small"
-                      aria-label={`Create task in ${name}`}
-                      disabled={moving}
-                      onClick={() => onCreate(status)}
-                    >
-                      <IconPlus />
-                    </IconButton>
-                  )}
-                </div>
-              </BoardColumn>
-            )
-          },
-        )}
-        {onAddStatus && (
-          <TaskIconAction
-            label="Add status"
-            variant="secondary"
-            aria-haspopup="dialog"
-            disabled={moving}
-            onClick={onAddStatus}
+                  <h3>
+                    {name} <span>{column.length + groupedCount}</span>
+                  </h3>
+                  <ul className="td-task-list">
+                    {column.map((task, index) => {
+                      return (
+                        <TaskItem
+                          key={task.id}
+                          task={task}
+                          subtasks={
+                            matchedSubtaskParents.has(task.id)
+                              ? (subtasksByParent.get(task.id) ?? [])
+                              : []
+                          }
+                          expandSubtasks={
+                            matchedSubtaskParents.has(task.id) || undefined
+                          }
+                          index={onMove ? index : undefined}
+                          canMove={canMove}
+                          dropBefore={
+                            target?.status === status &&
+                            target.markerBeforeId === task.id
+                          }
+                        >
+                          {onMove && (
+                            <TaskCardActions
+                              title={task.title}
+                              taskId={task.id}
+                              disabled={moving}
+                              onMoveUp={
+                                index > 0
+                                  ? () =>
+                                      moveFromMenu(
+                                        task,
+                                        status,
+                                        column[index - 1].id,
+                                      )
+                                  : undefined
+                              }
+                              onMoveDown={
+                                index + 1 < column.length
+                                  ? () =>
+                                      moveFromMenu(
+                                        task,
+                                        status,
+                                        nextBoardAnchor(
+                                          fullColumn,
+                                          task.id,
+                                          column[index + 1].id,
+                                        ),
+                                      )
+                                  : undefined
+                              }
+                              destinations={statuses
+                                .filter((item) => item.id !== status)
+                                .map((item) => ({
+                                  label: `Move to ${item.name}`,
+                                  run: () => moveFromMenu(task, item.id, null),
+                                }))}
+                            />
+                          )}
+                        </TaskItem>
+                      )
+                    })}
+                  </ul>
+                  <div
+                    className="td-task-board__tail"
+                    data-drop-before={
+                      (target?.status === status &&
+                        target.markerBeforeId === null) ||
+                      undefined
+                    }
+                  >
+                    {column.length + groupedCount === 0 && 'No tasks'}
+                    {onCreate && (
+                      <IconButton
+                        className="td-task-board__add"
+                        size="small"
+                        aria-label={`Create task in ${name}`}
+                        disabled={moving}
+                        onClick={() => onCreate(status)}
+                      >
+                        <IconPlus />
+                      </IconButton>
+                    )}
+                  </div>
+                </BoardColumn>
+              )
+            },
+          )}
+          {onAddStatus && (
+            <TaskIconAction
+              label="Add status"
+              variant="secondary"
+              aria-haspopup="dialog"
+              disabled={moving}
+              onClick={onAddStatus}
+            >
+              <IconPlus aria-hidden="true" />
+            </TaskIconAction>
+          )}
+        </div>
+        {groups.map(({ parent, children }) => (
+          <section
+            key={parent.id}
+            className="td-task-board__group"
+            aria-label={`Subtasks for ${parent.title}`}
           >
-            <IconPlus aria-hidden="true" />
-          </TaskIconAction>
-        )}
+            <h3 className="td-task-board__group-heading">
+              <NavLink to={encodeURIComponent(parent.key)}>
+                <TaskIdentity task={parent} />
+                <span>{parent.title}</span>
+              </NavLink>
+            </h3>
+            <div
+              className="td-task-board__group-cells"
+              style={{
+                gridTemplateColumns: `repeat(${statuses.length}, var(--board-column-width))`,
+              }}
+            >
+              {statuses.map((status) => (
+                <ul
+                  key={status.id}
+                  className="td-task-list td-task-board__group-cell"
+                  aria-label={status.name}
+                >
+                  {children
+                    .filter((task) => task.status.id === status.id)
+                    .map((task) => (
+                      <TaskItem key={task.id} task={task} subtasks={[]} />
+                    ))}
+                </ul>
+              ))}
+            </div>
+          </section>
+        ))}
       </div>
     </DragDropProvider>
   )

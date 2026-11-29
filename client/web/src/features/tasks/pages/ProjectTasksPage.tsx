@@ -18,6 +18,7 @@ import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { canManageProjects } from '../../projects/project-permissions'
+import { projectPath } from '../../projects/project-path'
 import { BoardSettings } from '../components/BoardSettings'
 import { TaskBoardToolbar } from '../components/TaskBoardToolbar'
 import { TaskIconAction } from '../components/TaskIconAction'
@@ -40,7 +41,7 @@ function ProjectTasksBoard() {
   const { add: notify } = Toast.useToastManager()
   const { workspace, project } = useProjectTaskRoute()
   const taskCreateMatch = useMatch(
-    `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/new`,
+    `${projectPath(workspace.id, project.key)}/tasks/new`,
   )
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
@@ -55,10 +56,27 @@ function ProjectTasksBoard() {
   const [loadVersion, setLoadVersion] = useState(0)
   const [moving, setMoving] = useState(false)
   const [view, setView] = useState(EMPTY_BOARD_VIEW)
+  const groupingKey = `tempodesk:board:${workspace.id}:${project.id}:group-by-parent`
+  const [groupByParent, setGroupByParent] = useState(() => {
+    try {
+      return localStorage.getItem(groupingKey) === 'true'
+    } catch {
+      return false
+    }
+  })
   const [settingsEntry, setSettingsEntry] = useState<'add' | 'list'>()
   const settingsTrigger = useRef<HTMLButtonElement>(null)
   const canManage = canManageTasks(workspace.role)
   const canConfigure = canManageProjects(workspace.role)
+
+  function changeGrouping(enabled: boolean) {
+    setGroupByParent(enabled)
+    try {
+      localStorage.setItem(groupingKey, String(enabled))
+    } catch {
+      // The selection still applies to this visit.
+    }
+  }
 
   function openSettings(
     entry: 'add' | 'list',
@@ -131,7 +149,7 @@ function ProjectTasksBoard() {
   }
 
   function openCreate(status?: string) {
-    const path = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`
+    const path = `${projectPath(workspace.id, project.key)}/tasks/new`
     navigate(status ? `${path}?statusId=${encodeURIComponent(status)}` : path)
   }
 
@@ -162,13 +180,13 @@ function ProjectTasksBoard() {
       await api.moveTask(task, status, beforeTaskId)
       notify({ title: 'Task moved.', type: 'success' })
     } catch (reason) {
+      const conflict = reason instanceof ApiError && reason.status === 409
       notify({
-        type: 'error',
+        type: conflict ? 'warning' : 'error',
         priority: 'high',
-        title:
-          reason instanceof ApiError && reason.status === 409
-            ? 'This task changed while you were moving it. Try again.'
-            : 'Unable to move the task. Please try again.',
+        title: conflict
+          ? 'This task changed while you were moving it. Try again.'
+          : 'Unable to move the task. Please try again.',
       })
     }
     try {
@@ -214,25 +232,42 @@ function ProjectTasksBoard() {
   } else {
     const query = view.query.trim().toLowerCase()
     const matchedSubtaskParents = new Set<string>()
-    if (query) {
+    if (query && !groupByParent) {
       for (const task of tasks) {
         if (task.parentTaskId && task.key.toLowerCase().includes(query))
           matchedSubtaskParents.add(task.parentTaskId)
       }
     }
+    const viewWithoutQuery = { ...view, query: '' }
+    const parentIds = new Set(
+      tasks.flatMap(({ parentTaskId }) => (parentTaskId ? [parentTaskId] : [])),
+    )
+    const boardTasks = groupByParent
+      ? tasks.filter((task) => !parentIds.has(task.id))
+      : tasks.filter((task) => !task.parentTaskId)
+    const searchOnly = { ...EMPTY_BOARD_VIEW, query }
+    const matchingParents = new Set(
+      groupByParent && query
+        ? tasks
+            .filter(
+              (task) =>
+                parentIds.has(task.id) && matchesBoardView(task, searchOnly),
+            )
+            .map(({ id }) => id)
+        : [],
+    )
     const visibleTaskIds = new Set(
-      tasks
-        .filter(
-          (task) =>
-            task.parentTaskId === null &&
-            matchesBoardView(
-              task,
-              matchedSubtaskParents.has(task.id)
-                ? { ...view, query: '' }
-                : view,
-            ),
-        )
-        .map((task) => task.id),
+      boardTasks
+        .filter((task) => {
+          const parentMatches =
+            groupByParent &&
+            task.parentTaskId &&
+            matchingParents.has(task.parentTaskId)
+          const showChildren =
+            matchedSubtaskParents.has(task.id) || parentMatches
+          return matchesBoardView(task, showChildren ? viewWithoutQuery : view)
+        })
+        .map(({ id }) => id),
     )
     const hasActiveView = !!(
       view.query.trim() ||
@@ -244,7 +279,7 @@ function ProjectTasksBoard() {
       <>
         <div className="td-board-options">
           <TaskBoardToolbar
-            tasks={tasks}
+            tasks={boardTasks}
             statuses={statuses}
             view={view}
             onChange={setView}
@@ -259,16 +294,14 @@ function ProjectTasksBoard() {
                 <IconSquarePlus aria-hidden="true" />
               </TaskIconAction>
             )}
-            {canConfigure && (
-              <TaskIconAction
-                label="Board settings"
-                variant="secondary"
-                aria-haspopup="dialog"
-                onClick={(event) => openSettings('list', event)}
-              >
-                <IconAdjustmentsHorizontal aria-hidden="true" />
-              </TaskIconAction>
-            )}
+            <TaskIconAction
+              label="Board settings"
+              variant="secondary"
+              aria-haspopup="dialog"
+              onClick={(event) => openSettings('list', event)}
+            >
+              <IconAdjustmentsHorizontal aria-hidden="true" />
+            </TaskIconAction>
           </div>
         </div>
         {hasActiveView && visibleTaskIds.size === 0 && (
@@ -288,8 +321,7 @@ function ProjectTasksBoard() {
           statuses={statuses}
           visibleTaskIds={visibleTaskIds}
           matchedSubtaskParents={matchedSubtaskParents}
-          workspaceId={workspace.id}
-          projectId={project.id}
+          groupByParent={groupByParent}
           moving={moving}
           onMove={canManage ? moveTask : undefined}
           onCreate={canManage && !taskCreateMatch ? openCreate : undefined}
@@ -297,7 +329,7 @@ function ProjectTasksBoard() {
             canConfigure ? (event) => openSettings('add', event) : undefined
           }
         />
-        {canConfigure && settingsEntry && (
+        {settingsEntry && (
           <BoardSettings
             initialPanel={settingsEntry}
             finalFocus={settingsTrigger}
@@ -305,6 +337,9 @@ function ProjectTasksBoard() {
             statuses={statuses}
             api={statusApi}
             refresh={refreshBoard}
+            canConfigure={canConfigure}
+            groupByParent={groupByParent}
+            onGroupByParentChange={changeGrouping}
           />
         )}
       </>
@@ -323,6 +358,7 @@ function ProjectTasksBoard() {
             workspace,
             project,
             tasks,
+            loadError: error,
             statuses,
             saveTask,
           } satisfies TaskListRouteContext

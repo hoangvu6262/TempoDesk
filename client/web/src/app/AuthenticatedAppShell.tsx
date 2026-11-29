@@ -11,6 +11,7 @@ import {
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Outlet, useMatch } from 'react-router'
 import { useAuth } from '../features/auth/state/AuthContext'
+import { resolveWorkspaceReference } from '../features/workspaces/routes/workspace-reference'
 import { IconButton } from '../ui'
 import { AppearancePopover } from './AppearancePopover'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
@@ -157,7 +158,9 @@ export function AuthenticatedAppShell() {
       <WorkspaceSidebar
         isMobileOpen={mobileNavOpen}
         onNavigate={closeMobileNav}
-        routeWorkspaceId={workspaceMatch?.params.workspaceId}
+        routeWorkspaceId={resolveWorkspaceReference(
+          workspaceMatch?.params.workspaceId,
+        )}
       />
 
       <div className="td-workspace-shell__body">
