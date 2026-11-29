@@ -112,14 +112,16 @@ public sealed class TaskServiceTests(
     }
 
     [Fact]
-    public async Task CreateTaskUsesMatchingApplicationTimestamps()
+    public async Task CreateTaskUsesMatchingApplicationTimestampsAtDatabasePrecision()
     {
         var scenario = await WorkItemScenario.CreateAsync(database, Now);
         var projectId = await SeedProjectAsync(
             scenario.TeamWorkspaceId, "Delivery");
         var future = DateTimeOffset.UtcNow.AddMinutes(1);
+        var expectedTimestamp = DateTimeOffset.FromUnixTimeSeconds(future.ToUnixTimeSeconds())
+            .AddMicroseconds(123_456);
         await using var context = database.CreateContext();
-        var service = Service(context, future);
+        var service = Service(context, expectedTimestamp.AddTicks(9));
 
         var result = await service.CreateAsync(
             scenario.MemberUserId,
@@ -128,8 +130,13 @@ public sealed class TaskServiceTests(
             Mutation("Timestamped task"));
 
         Assert.Equal(WorkItemResultStatus.Success, result.Status);
-        Assert.Equal(future, result.Value!.CreatedAt);
-        Assert.Equal(future, result.Value.UpdatedAt);
+        var task = Assert.IsType<TaskSummary>(result.Value);
+        Assert.Equal(expectedTimestamp, task.CreatedAt);
+        Assert.Equal(expectedTimestamp, task.UpdatedAt);
+
+        var saved = await context.Tasks.AsNoTracking().SingleAsync(item => item.Id == task.Id);
+        Assert.Equal(task.CreatedAt, saved.CreatedAt);
+        Assert.Equal(task.UpdatedAt, saved.UpdatedAt);
     }
 
     [Fact]
