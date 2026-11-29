@@ -132,7 +132,7 @@
     background: var(--color-surface);
   }
 
-  &__card [draggable='true'] {
+  &__card [data-drag-enabled] {
     cursor: grab;
   }
 

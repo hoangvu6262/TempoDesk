@@ -3,6 +3,7 @@ import {
   expect,
   test,
   type APIRequestContext,
+  type Locator,
   type Page,
 } from '@playwright/test'
 
@@ -73,6 +74,30 @@ async function signIn(page: Page, email: string) {
   await expect(
     page.getByRole('heading', { name: 'Projects', exact: true }),
   ).toBeVisible()
+}
+
+async function dragCard(
+  page: Page,
+  card: Locator,
+  column: Locator,
+  target = column,
+) {
+  await card.scrollIntoViewIfNeeded()
+  const sourceBox = (await card.boundingBox())!
+  const targetBox = (await target.boundingBox())!
+  const x = sourceBox.x + sourceBox.width / 2
+  const y = sourceBox.y + sourceBox.height / 2
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.mouse.move(x + 12, y)
+  await expect(card.locator('..')).toHaveAttribute('data-dragging', 'true')
+  await page.mouse.move(
+    targetBox.x + targetBox.width / 2,
+    targetBox.y + targetBox.height / 2,
+    { steps: 12 },
+  )
+  await expect(column.locator('[data-drop-before]')).toBeVisible()
+  await page.mouse.up()
 }
 
 test('Custom Board status and replacement survive reload', async ({
@@ -171,6 +196,15 @@ test('Custom Board status and replacement survive reload', async ({
   const card = page
     .getByRole('region', { name: 'To do', exact: true })
     .getByRole('link', { name: /^Review me\b/ })
+  await card.press('Space')
+  await expect(card.locator('..')).toHaveAttribute('data-dragging', 'true')
+  await page.keyboard.press('Escape')
+  await expect(card.locator('..')).not.toHaveAttribute('data-dragging', 'true')
+  await card.press('Enter')
+  await expect(
+    page.getByRole('heading', { name: 'Review me', exact: true }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Close task details' }).click()
   const taskRequest = '**/api/workspaces/*/tasks/*'
   await page.route(taskRequest, (route) =>
     route.request().method() === 'PATCH'
@@ -184,16 +218,16 @@ test('Custom Board status and replacement survive reload', async ({
         /\/projects\/[^/]+\/tasks$/.test(response.url()) &&
         response.ok(),
     ),
-    card.dragTo(reviewColumn, { targetPosition: { x: 16, y: 16 } }),
+    dragCard(page, card, reviewColumn),
   ])
   await expect(
     notifications.getByText(
       'This task changed while you were moving it. Try again.',
     ),
   ).toBeVisible()
-  await expect(card).toHaveAttribute('draggable', 'true')
+  await expect(card).toHaveAttribute('data-drag-enabled', 'true')
   await page.unroute(taskRequest)
-  await card.dragTo(reviewColumn, { targetPosition: { x: 16, y: 16 } })
+  await dragCard(page, card, reviewColumn)
   await expect(
     notifications.getByText('Task moved.', { exact: true }),
   ).toBeVisible()
@@ -258,6 +292,146 @@ test('Custom Board status and replacement survive reload', async ({
   await expect(page.getByRole('combobox', { name: 'Task status' })).toHaveText(
     'Ready',
   )
+})
+
+test('Board drag keeps filtered order and supports keyboard and touch', async ({
+  page,
+  browser,
+  baseURL,
+  request,
+}) => {
+  await page.setViewportSize({ width: 1600, height: 900 })
+  const owner = `drag-${randomUUID().slice(0, 12)}@example.test`
+  await register(request, owner)
+  await signIn(page, owner)
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByLabel('Project name').fill('Drag and drop')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  await expect(page).toHaveURL(/\/tasks$/)
+  const boardUrl = page.url()
+  const tasksPath = new URL(boardUrl).pathname.replace(/^\/app/, '/api')
+  const headers = await authorization(request, owner)
+  for (const title of [
+    'Visible First',
+    'Hidden Middle',
+    'Visible Last',
+    'Hidden Tail',
+  ]) {
+    await expect(
+      await request.post(tasksPath, { headers, data: { title } }),
+    ).toBeOK()
+  }
+  await page.reload()
+  const todo = page.getByRole('region', { name: 'To do', exact: true })
+  const titles = todo.locator('.td-task-list__title strong')
+  const first = todo.getByRole('link', { name: /^Visible First\b/ })
+  const last = todo.getByRole('link', { name: /^Visible Last\b/ })
+  const search = page.getByRole('searchbox', { name: 'Search board' })
+  await search.fill('Visible')
+  await expect(titles).toHaveText(['Visible First', 'Visible Last'])
+  await dragCard(page, first, todo, last)
+  await expect(titles).toHaveText(['Visible Last', 'Visible First'])
+  await page.reload()
+  await expect(titles).toHaveText([
+    'Hidden Middle',
+    'Visible Last',
+    'Visible First',
+    'Hidden Tail',
+  ])
+
+  await first.press('Space')
+  await expect(first.locator('..')).toHaveAttribute('data-dragging', 'true')
+  await page.keyboard.press('ArrowUp')
+  await expect(last.locator('..')).toHaveAttribute('data-drop-before', 'true')
+  await page.keyboard.press('Space')
+  await expect(titles).toHaveText([
+    'Hidden Middle',
+    'Visible First',
+    'Visible Last',
+    'Hidden Tail',
+  ])
+  await expect(first).toBeFocused()
+  await expect(first.locator('..')).toHaveRole('listitem')
+  await page
+    .getByRole('button', { name: 'Actions for Visible First', exact: true })
+    .click()
+  await expect(
+    page.getByRole('menuitem', { name: 'Move to Done' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+
+  const touch = await browser.newContext({
+    baseURL,
+    hasTouch: true,
+    viewport: { width: 900, height: 900 },
+  })
+  try {
+    const touchPage = await touch.newPage()
+    await signIn(touchPage, owner)
+    await touchPage.goto(boardUrl)
+    const board = touchPage.locator('.td-task-board')
+    const card = touchPage.getByRole('link', { name: /^Visible First\b/ })
+    await card.tap()
+    await expect(
+      touchPage.getByRole('heading', { name: 'Visible First', exact: true }),
+    ).toBeVisible()
+    await touchPage.getByRole('button', { name: 'Close task details' }).tap()
+    const cdp = await touch.newCDPSession(touchPage)
+    const origin = (await card.boundingBox())!
+    const x = origin.x + origin.width / 2
+    const y = origin.y + origin.height / 2
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [{ x, y }],
+    })
+    for (const step of [30, 70, 110]) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ x: x - step, y }],
+      })
+    }
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    await expect
+      .poll(() => board.evaluate((element) => element.scrollLeft))
+      .toBeGreaterThan(0)
+    await expect(card.locator('..')).not.toHaveAttribute(
+      'data-dragging',
+      'true',
+    )
+
+    await touchPage.setViewportSize({ width: 1600, height: 900 })
+    const destination = touchPage.getByRole('region', {
+      name: 'In progress',
+      exact: true,
+    })
+    const from = (await card.boundingBox())!
+    const to = (await destination.boundingBox())!
+    const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 }
+    const end = { x: to.x + to.width / 2, y: to.y + to.height / 2 }
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchStart',
+      touchPoints: [start],
+    })
+    await expect(card.locator('..')).toHaveAttribute('data-dragging', 'true')
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [end],
+    })
+    await expect(destination.locator('[data-drop-before]')).toBeVisible()
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchEnd',
+      touchPoints: [],
+    })
+    await expect(
+      destination.getByRole('link', { name: /^Visible First\b/ }),
+    ).toBeVisible()
+  } finally {
+    await touch.close()
+  }
 })
 
 for (const scope of ['personal', 'team'] as const) {
