@@ -1,8 +1,14 @@
 import { Dialog } from '@base-ui/react/dialog'
 import { Toast } from '@base-ui/react/toast'
-import { IconArrowUpRight, IconPencil, IconX } from '@tabler/icons-react'
+import { IconPencil, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
+import {
+  Link,
+  Navigate,
+  useLocation,
+  useNavigate,
+  useParams,
+} from 'react-router'
 import {
   createTaskApi,
   type TaskDraft,
@@ -10,12 +16,15 @@ import {
 } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, IconButton, Spinner } from '../../../ui'
+import { projectPath } from '../../projects/project-path'
+import { isTaskKey, taskPath } from '../routes/task-path'
 import { useTaskListRoute } from '../routes/task-route-context'
 import { taskActionError } from '../task-errors'
 import { canManageTasks } from '../task-permissions'
 import { TaskPreviewEditForm } from './TaskCreatePanel'
 import { TaskDetailsView } from './TaskDetailsView'
 import { TaskHistory } from './TaskHistory'
+import { TaskIdentity, TaskTypeIcon } from './TaskIdentity'
 import { TaskAssigneeEditor, TaskLabelEditor } from './TaskMetadataEditors'
 import { TaskSubtasks } from './TaskSubtasks'
 
@@ -25,21 +34,26 @@ type TaskDetailsPanelContentProps = {
 
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
+  const location = useLocation()
   const { add: notify } = Toast.useToastManager()
-  const { workspace, project, tasks, statuses, saveTask } = useTaskListRoute()
+  const { workspace, project, tasks, loadError, statuses, saveTask } =
+    useTaskListRoute()
   const { client } = useApiRuntime()
   const api = useMemo(() => createTaskApi(client), [client])
+  const shortKey = !!taskId && isTaskKey(taskId)
   const cachedTask = tasks?.find(
     (task) =>
-      task.id === taskId &&
+      (shortKey ? task.key === taskId?.toUpperCase() : task.id === taskId) &&
       task.workspaceId === workspace.id &&
       task.projectId === project.id,
   )
   const [loadedTask, setLoadedTask] = useState<WorkTask>()
-  const [error, setError] = useState<string>()
-  const [notFound, setNotFound] = useState(!taskId)
+  const [requestError, setError] = useState<string>()
+  const [missing, setNotFound] = useState(!taskId)
   const [loadVersion, setLoadVersion] = useState(0)
   const task = cachedTask ?? loadedTask
+  const notFound = missing || (shortKey && !!tasks && !cachedTask)
+  const error = shortKey ? loadError : requestError
   const parentTask = tasks?.find(({ id }) => id === task?.parentTaskId)
   const [isSaving, setSaving] = useState(false)
   const [isEditing, setEditing] = useState(false)
@@ -47,10 +61,10 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [historyVersion, setHistoryVersion] = useState(0)
   const [staleTask, setStaleTask] = useState<WorkTask>()
   const canManage = canManageTasks(workspace.role)
-  const tasksPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks`
+  const tasksPath = `${projectPath(workspace.id, project.key)}/tasks`
 
   useEffect(() => {
-    if (!taskId || cachedTask) return
+    if (!taskId || cachedTask || shortKey) return
     let active = true
     void api
       .getTask(workspace.id, taskId)
@@ -80,13 +94,17 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     return () => {
       active = false
     }
-  }, [api, cachedTask, loadVersion, project.id, taskId, workspace.id])
+  }, [api, cachedTask, loadVersion, project.id, shortKey, taskId, workspace.id])
 
   function close() {
     navigate(tasksPath)
   }
 
   function retry() {
+    if (shortKey) {
+      window.location.reload()
+      return
+    }
     setLoadedTask(undefined)
     setError(undefined)
     setNotFound(false)
@@ -115,7 +133,10 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
       return true
     } catch (reason: unknown) {
       notify({
-        type: 'error',
+        type:
+          reason instanceof ApiError && reason.status === 409
+            ? 'warning'
+            : 'error',
         priority: 'high',
         title: taskActionError(
           reason,
@@ -144,19 +165,24 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     }, successMessage)
   }
 
-  function toggleSubtask(child: WorkTask, isDone: boolean) {
-    const status = statuses?.find((item) =>
-      isDone ? item.category === 'done' : item.isDefault,
-    )
-    if (status)
-      void updateTask(child, { statusId: status.id }, 'Subtask updated.')
-  }
-
   function reloadTask(item: WorkTask) {
     void runAction(async () => {
       acceptTask(await api.getTask(workspace.id, item.id), item.id)
       setStaleTask(undefined)
     }, 'Latest version loaded.')
+  }
+
+  if (task && !error && !notFound && task.key !== taskId) {
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: taskPath(task),
+          search: location.search,
+          hash: location.hash,
+        }}
+      />
+    )
   }
 
   const heading = (
@@ -176,7 +202,10 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
         <Dialog.Viewport className="td-task-details__viewport">
           <Dialog.Popup className="td-task-details" aria-modal="true">
             <header className="td-task-details__topbar">
-              <span>{project.name} / Board</span>
+              <span className="td-task-details__breadcrumbs">
+                <span>{project.name} / Board</span>
+                {task && <TaskIdentity task={task} />}
+              </span>
               <div className="td-task-details__topbar-actions">
                 {task && canManage && !notFound && !error && (
                   <IconButton
@@ -248,10 +277,15 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                     task.parentTaskId && (
                       <Link
                         className="td-task-details__parent-link"
-                        to={`${tasksPath}/${encodeURIComponent(task.parentTaskId)}`}
+                        title={parentTask?.title}
+                        to={
+                          parentTask
+                            ? taskPath(parentTask)
+                            : `${tasksPath}/${encodeURIComponent(task.parentTaskId)}`
+                        }
                       >
-                        <span>{parentTask?.title ?? 'Open parent task'}</span>
-                        <IconArrowUpRight aria-hidden="true" />
+                        {parentTask && <TaskTypeIcon type={parentTask.type} />}
+                        <span>{parentTask?.key ?? 'Open parent task'}</span>
                       </Link>
                     )
                   }
@@ -294,7 +328,6 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                     parent={task}
                     canManage={canManage}
                     disabled={isSaving || !!staleTask}
-                    onToggle={toggleSubtask}
                   />
                   <TaskHistory
                     api={api}

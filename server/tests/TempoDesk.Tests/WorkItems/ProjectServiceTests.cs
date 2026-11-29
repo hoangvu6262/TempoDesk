@@ -18,6 +18,34 @@ public sealed class ProjectServiceTests(
     public Task InitializeAsync() => database.ResetAsync();
     public Task DisposeAsync() => Task.CompletedTask;
 
+    [Fact]
+    public async Task ProjectKeysStayReservedWithinTheirWorkspace()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var owner = scenario.OwnerUserId;
+        var workspace = scenario.TeamWorkspaceId;
+        const string name = "Quản lý vận hành hệ thống nội bộ";
+
+        var first = (await service.CreateAsync(owner, workspace, name, null)).Value!;
+        Assert.Equal("QLVH", first.Key);
+        var renamed = await service.UpdateAsync(owner, workspace, first.Id,
+            new(true, "New name"), default);
+        Assert.Equal("QLVH", renamed.Value!.Key);
+        await service.ArchiveAsync(owner, workspace, first.Id);
+
+        var duplicate = await service.CreateAsync(owner, workspace, "Duplicate", null, " qlvh ");
+        Assert.Equal(WorkItemResultStatus.Invalid, duplicate.Status);
+        Assert.Contains("key", duplicate.Errors!);
+
+        var generated = await service.CreateAsync(owner, workspace, name, null);
+        Assert.Equal("QLVH2", generated.Value!.Key);
+        var separate = await service.CreateAsync(owner, scenario.PersonalWorkspaceId,
+            name, null, " qlvh ");
+        Assert.Equal("QLVH", separate.Value!.Key);
+    }
+
     [Theory]
     [InlineData(WorkspaceRoles.Owner, true)]
     [InlineData(WorkspaceRoles.Admin, true)]
@@ -90,6 +118,7 @@ public sealed class ProjectServiceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = scenario.OtherWorkspaceId,
             Name = "Foreign",
+            Key = "FORE",
             CreatedAt = Now,
             UpdatedAt = Now
         };

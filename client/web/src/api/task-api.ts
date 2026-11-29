@@ -3,6 +3,7 @@ import type { ProjectTaskStatus } from './project-task-status-api'
 
 export type { TaskStatus } from './project-task-status-api'
 export type TaskPriority = 'none' | 'low' | 'medium' | 'high' | 'urgent'
+export type TaskType = 'task' | 'subtask' | 'story' | 'bug'
 
 export type TaskAssignee = { userId: string; email: string }
 export type TaskLabel = { id: string; name: string }
@@ -24,6 +25,9 @@ export type WorkTask = {
   workspaceId: string
   projectId: string
   parentTaskId: string | null
+  sprintId: string | null
+  key: string
+  type: TaskType
   title: string
   description: string | null
   priority: TaskPriority
@@ -43,6 +47,7 @@ export type WorkTask = {
 
 export type TaskDraft = {
   title: string
+  type: TaskType
   description: string | null
   priority: TaskPriority
   statusId: string | null

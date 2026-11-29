@@ -7,8 +7,6 @@ import {
 
 type TaskRichTextContentProps = {
   value: string
-  id?: string
-  collapsed?: boolean
 }
 
 type RichTextNode = ReturnType<typeof getEditorDocument>
@@ -31,16 +29,9 @@ function renderNode(node: RichTextNode, key: number): ReactNode {
   )
 }
 
-export function TaskRichTextContent({
-  value,
-  id,
-  collapsed = false,
-}: TaskRichTextContentProps) {
+export function TaskRichTextContent({ value }: TaskRichTextContentProps) {
   return (
-    <div
-      id={id}
-      className={`td-task-rich-text${collapsed ? ' td-task-rich-text--collapsed' : ''}`}
-    >
+    <div className="td-task-rich-text">
       {renderNode(getEditorDocument(value), 0)}
     </div>
   )

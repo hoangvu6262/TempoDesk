@@ -27,6 +27,8 @@ public sealed class ProjectTaskPersistenceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = scenario.WorkspaceId,
             Name = "Delivery",
+            Key = "DELI",
+            LastTaskNumber = 2,
             CreatedAt = Now,
             UpdatedAt = Now
         };
@@ -38,6 +40,7 @@ public sealed class ProjectTaskPersistenceTests(
             ProjectId = project.Id,
             CreatedByUserId = scenario.UserId,
             Title = "Ship schema",
+            Number = 1,
             Priority = WorkItemPriorityValues.High,
             Status = statuses[1],
             SourceType = WorkItemSourceTypeValues.Manual,
@@ -56,6 +59,8 @@ public sealed class ProjectTaskPersistenceTests(
             ParentTaskId = task.Id,
             CreatedByUserId = scenario.UserId,
             Title = "Verify schema",
+            Number = 2,
+            Type = WorkItemTypeValues.Subtask,
             Status = statuses[0],
             SortKey = 2000m,
             CreatedAt = Now,
@@ -250,6 +255,8 @@ public sealed class ProjectTaskPersistenceTests(
             Id = Guid.NewGuid(),
             WorkspaceId = scenario.WorkspaceId,
             Name = "Delivery",
+            Key = "DELI",
+            LastTaskNumber = 1,
             CreatedAt = Now,
             UpdatedAt = Now
         };
@@ -260,6 +267,7 @@ public sealed class ProjectTaskPersistenceTests(
             ProjectId = project.Id,
             CreatedByUserId = scenario.UserId,
             Title = "Task",
+            Number = 1,
             Status = ProjectTaskStatus.Defaults(project).First(),
             SortKey = 1000m,
             CreatedAt = Now,

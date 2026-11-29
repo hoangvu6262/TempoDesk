@@ -49,6 +49,9 @@ export function BoardSettings({
   statuses,
   api,
   refresh,
+  canConfigure,
+  groupByParent,
+  onGroupByParentChange,
 }: {
   initialPanel: 'list' | 'add'
   finalFocus: RefObject<HTMLButtonElement | null>
@@ -56,6 +59,9 @@ export function BoardSettings({
   statuses: ProjectTaskStatus[]
   api: ReturnType<typeof projectTaskStatusApi>
   refresh: () => Promise<void>
+  canConfigure: boolean
+  groupByParent: boolean
+  onGroupByParentChange: (enabled: boolean) => void
 }) {
   const [panel, setPanel] = useState<Panel>(initialPanel)
   const [selected, setSelected] = useState<ProjectTaskStatus>()
@@ -204,79 +210,92 @@ export function BoardSettings({
               {error && <Alert variant="error" role="alert" title={error} />}
               {busy && <p role="status">Working…</p>}
               {panel === 'list' && (
-                <ol className="td-board-settings__list">
-                  {statuses.map((status, index) => (
-                    <li key={status.id}>
-                      <span
-                        className="td-board-settings__status"
-                        data-color={status.color}
-                      >
-                        {status.name} · {taskStatusLabel(status.category)}
-                        {status.isDefault && ' · Default'}
-                      </span>
-                      <div className="td-board-settings__actions">
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={busy}
-                          onClick={() => open('edit', status)}
-                          aria-label={`Edit ${status.name}`}
+                <section className="td-board-settings__view" aria-label="View">
+                  <h3>View</h3>
+                  <Checkbox
+                    label="Group by parent"
+                    checked={groupByParent}
+                    onCheckedChange={onGroupByParentChange}
+                  />
+                </section>
+              )}
+              {canConfigure && panel === 'list' && (
+                <section aria-label="Columns">
+                  <h3>Columns</h3>
+                  <ol className="td-board-settings__list">
+                    {statuses.map((status, index) => (
+                      <li key={status.id}>
+                        <span
+                          className="td-board-settings__status"
+                          data-color={status.color}
                         >
-                          Edit
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={busy || index === 0}
-                          aria-label={`Move ${status.name} left`}
-                          onClick={() => reorder(index, index - 1)}
-                        >
-                          ←
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={busy || index === statuses.length - 1}
-                          aria-label={`Move ${status.name} right`}
-                          onClick={() => reorder(index, index + 1)}
-                        >
-                          →
-                        </Button>
-                        {status.category === 'todo' &&
-                          !status.isDefault &&
-                          currentDefault && (
-                            <Button
-                              size="small"
-                              variant="secondary"
-                              disabled={busy}
-                              aria-label={`Set ${status.name} as default`}
-                              onClick={() =>
-                                void save(
-                                  () =>
-                                    api.setDefault(
-                                      statusVersion(currentDefault),
-                                      statusVersion(status),
-                                    ),
-                                  'list',
-                                )
-                              }
-                            >
-                              Set default
-                            </Button>
-                          )}
-                        <Button
-                          size="small"
-                          variant="secondary"
-                          disabled={busy}
-                          aria-label={`Delete ${status.name}`}
-                          onClick={() => void loadImpact(status)}
-                        >
-                          Delete
-                        </Button>
-                      </div>
-                    </li>
-                  ))}
-                </ol>
+                          {status.name} · {taskStatusLabel(status.category)}
+                          {status.isDefault && ' · Default'}
+                        </span>
+                        <div className="td-board-settings__actions">
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => open('edit', status)}
+                            aria-label={`Edit ${status.name}`}
+                          >
+                            Edit
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={busy || index === 0}
+                            aria-label={`Move ${status.name} left`}
+                            onClick={() => reorder(index, index - 1)}
+                          >
+                            ←
+                          </Button>
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={busy || index === statuses.length - 1}
+                            aria-label={`Move ${status.name} right`}
+                            onClick={() => reorder(index, index + 1)}
+                          >
+                            →
+                          </Button>
+                          {status.category === 'todo' &&
+                            !status.isDefault &&
+                            currentDefault && (
+                              <Button
+                                size="small"
+                                variant="secondary"
+                                disabled={busy}
+                                aria-label={`Set ${status.name} as default`}
+                                onClick={() =>
+                                  void save(
+                                    () =>
+                                      api.setDefault(
+                                        statusVersion(currentDefault),
+                                        statusVersion(status),
+                                      ),
+                                    'list',
+                                  )
+                                }
+                              >
+                                Set default
+                              </Button>
+                            )}
+                          <Button
+                            size="small"
+                            variant="secondary"
+                            disabled={busy}
+                            aria-label={`Delete ${status.name}`}
+                            onClick={() => void loadImpact(status)}
+                          >
+                            Delete
+                          </Button>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
               )}
               {(panel === 'add' || panel === 'edit') && (
                 <form className="td-board-settings__form" onSubmit={submit}>

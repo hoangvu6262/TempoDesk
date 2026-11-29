@@ -44,6 +44,7 @@ internal sealed class MyWorkService(
                      activity.CreatedAt < windowEndUtc &&
                      (activity.EventType == TaskActivityTypes.Created ||
                       activity.EventType == TaskActivityTypes.Updated))))
+            .Include(task => task.Project)
             .Include(task => task.Status)
             .Include(task => task.CreatedByUser)
             .Include(task => task.Assignees)
@@ -83,7 +84,7 @@ internal sealed class MyWorkService(
 
         foreach (var task in tasks)
         {
-            var summary = ToSummary(task);
+            var summary = TaskService.ToSummary(task);
             if (task.Status.Category == WorkItemStatusValues.Done)
             {
                 if (completions.TryGetValue(task.Id, out var completedAt))
@@ -201,32 +202,4 @@ internal sealed class MyWorkService(
         .ThenBy(task => task.Id)
         .ToList();
 
-    private static TaskSummary ToSummary(WorkTask task) => new(
-        task.Id,
-        task.WorkspaceId,
-        task.ProjectId,
-        task.ParentTaskId,
-        task.Title,
-        task.Description,
-        task.Priority,
-        task.Status.ToSummary(),
-        task.StartDate,
-        task.DueDate,
-        task.EstimatedMinutes,
-        task.SourceType,
-        task.SortKey,
-        task.RowVersion,
-        task.CreatedAt,
-        task.UpdatedAt,
-        task.Assignees
-            .OrderBy(link => link.User.Email)
-            .Select(link => new AssigneeSummary(
-                link.UserId, link.User.Email!))
-            .ToList(),
-        task.TaskLabels
-            .OrderBy(link => link.Label.Name)
-            .Select(link => new LabelSummary(
-                link.LabelId, link.Label.Name))
-            .ToList(),
-        task.CreatedByUser?.Email);
 }

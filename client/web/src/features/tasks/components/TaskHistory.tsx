@@ -1,3 +1,4 @@
+import { IconMessageCircle } from '@tabler/icons-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import type {
   TaskActivity,
@@ -26,6 +27,8 @@ const ACTIVITY_LABELS: Record<string, string> = {
   comment_added: 'Added a comment',
   task_deleted: 'Deleted this task',
   task_restored: 'Restored this task',
+  sprint_changed: 'Changed the sprint',
+  sprint_completed: 'Recorded this task in the sprint completion',
 }
 
 const historyDate = new Intl.DateTimeFormat(undefined, {
@@ -55,7 +58,7 @@ export function TaskHistory({
   const [error, setError] = useState<string>()
   const [attempt, setAttempt] = useState(0)
   const [comment, setComment] = useState('')
-  const [filter, setFilter] = useState<TaskTimelineFilter>('all')
+  const [filter, setFilter] = useState<TaskTimelineFilter>('comments')
   const [isComposing, setComposing] = useState(false)
   const entries = history
     ? buildTaskTimeline(history.comments, history.activity, filter)
@@ -86,7 +89,6 @@ export function TaskHistory({
     if (await onAddComment(body)) {
       setComment('')
       setComposing(false)
-      if (filter === 'history') setFilter('comments')
     }
   }
 
@@ -127,7 +129,7 @@ export function TaskHistory({
               <Button
                 key={value}
                 size="small"
-                variant={filter === value ? 'secondary' : 'ghost'}
+                variant="ghost"
                 aria-pressed={filter === value}
                 onClick={() => setFilter(value)}
               >
@@ -137,6 +139,7 @@ export function TaskHistory({
           </div>
         </div>
         {onAddComment &&
+          filter !== 'history' &&
           (isComposing ? (
             <form
               className="td-task-details__composer"
@@ -176,7 +179,8 @@ export function TaskHistory({
           ) : (
             <Button
               className="td-task-details__comment-trigger"
-              variant="secondary"
+              variant="ghost"
+              startIcon={<IconMessageCircle />}
               disabled={disabled}
               onClick={() => setComposing(true)}
             >
@@ -213,7 +217,9 @@ export function TaskHistory({
                   </time>
                 </div>
                 {entry.type === 'comment' && (
-                  <TaskRichTextContent value={entry.item.body} />
+                  <div className="td-task-details__comment-body">
+                    <TaskRichTextContent value={entry.item.body} />
+                  </div>
                 )}
               </li>
             ))}

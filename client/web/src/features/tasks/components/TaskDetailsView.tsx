@@ -11,12 +11,13 @@ import {
 } from '@tabler/icons-react'
 import type { ReactNode } from 'react'
 import type { TaskDraft, WorkTask } from '../../../api/task-api'
+import { TaskTypeLabel } from './TaskIdentity'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import { Select } from '../../../ui'
 import { formatTaskDate, formatTaskEstimate } from '../task-display'
 import { TaskDescription } from './TaskDescription'
 import { TaskInlineField } from './TaskInlineField'
-import { TaskPerson } from './TaskPerson'
+import { TaskPerson, TaskUnassignedLabel } from './TaskPerson'
 import { TaskPriorityLabel, TaskPrioritySelect } from './TaskPriority'
 
 type TaskDetailsViewProps = {
@@ -110,7 +111,7 @@ export function TaskDetailsView({
               <dd>
                 {assigneeEditor ??
                   (task.assignees.length === 0 ? (
-                    <span className="td-task-details__empty">Unassigned</span>
+                    <TaskUnassignedLabel />
                   ) : (
                     <ul className="td-task-details__chips">
                       {task.assignees.map(({ userId, email }) => (
@@ -151,7 +152,9 @@ export function TaskDetailsView({
               <dt>
                 <IconListDetails aria-hidden="true" /> Type
               </dt>
-              <dd>{task.parentTaskId ? 'Subtask' : 'Task'}</dd>
+              <dd>
+                <TaskTypeLabel type={task.type} />
+              </dd>
             </div>
             <div>
               <dt>

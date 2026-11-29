@@ -1,8 +1,10 @@
 import { IconPencil, IconPlus } from '@tabler/icons-react'
 import { Link, useNavigate } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
-import { Checkbox } from '../../../ui'
 import { TaskIconAction } from './TaskIconAction'
+import { TaskIdentity } from './TaskIdentity'
+import { TaskAssigneeAvatars } from './TaskPerson'
+import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskSubtasksProps = {
   tasks: WorkTask[] | undefined
@@ -10,7 +12,6 @@ type TaskSubtasksProps = {
   parent: WorkTask
   canManage: boolean
   disabled: boolean
-  onToggle: (task: WorkTask, isDone: boolean) => void
 }
 
 export function TaskSubtasks({
@@ -19,7 +20,6 @@ export function TaskSubtasks({
   parent,
   canManage,
   disabled,
-  onToggle,
 }: TaskSubtasksProps) {
   const navigate = useNavigate()
   if (parent.parentTaskId) return null
@@ -53,22 +53,11 @@ export function TaskSubtasks({
       {children && children.length > 0 && (
         <ul className="td-task-details__subtask-list">
           {children.map((child) => {
-            const childPath = `${boardPath}/${encodeURIComponent(child.id)}`
+            const childPath = `${boardPath}/${encodeURIComponent(child.key)}`
             const editLabel = `Edit ${child.title}`
             return (
               <li key={child.id} className="td-task-details__subtask">
-                {canManage && (
-                  <Checkbox
-                    label={
-                      <span className="td-visually-hidden">
-                        Complete {child.title}
-                      </span>
-                    }
-                    checked={child.status.category === 'done'}
-                    disabled={disabled}
-                    onCheckedChange={(isDone) => onToggle(child, isDone)}
-                  />
-                )}
+                <TaskIdentity task={child} />
                 <Link className="td-task-details__subtask-link" to={childPath}>
                   {child.title}
                 </Link>
@@ -78,6 +67,8 @@ export function TaskSubtasks({
                 >
                   {child.status.name}
                 </span>
+                <TaskPriorityLabel priority={child.priority} iconOnly />
+                <TaskAssigneeAvatars assignees={child.assignees} />
                 {canManage && !disabled && (
                   <Link
                     className="td-task-details__subtask-edit"

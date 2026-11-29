@@ -4,6 +4,7 @@ import { createTaskApi, type MyWork } from '../../../api/task-api'
 import { useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { taskPath } from '../routes/task-path'
 import { formatTaskDate } from '../task-display'
 import { taskActionError } from '../task-errors'
 import './TaskPages.scss'
@@ -89,7 +90,7 @@ export function MyWorkPage() {
             ) : (
               <ul className="td-my-work__items">
                 {work[key].map((task) => {
-                  const path = `/app/workspaces/${encodeURIComponent(task.workspaceId)}/projects/${encodeURIComponent(task.projectId)}/tasks/${encodeURIComponent(task.id)}`
+                  const path = taskPath(task)
                   return (
                     <li key={task.id}>
                       <Link to={path}>{task.title}</Link>

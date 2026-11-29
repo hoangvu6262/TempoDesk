@@ -14,7 +14,7 @@ import {
   IconX,
 } from '@tabler/icons-react'
 import { useState } from 'react'
-import { Link, NavLink, useNavigate } from 'react-router'
+import { Link, NavLink, useMatch, useNavigate } from 'react-router'
 import { CreateWorkspaceForm } from '../features/workspaces/pages/CreateWorkspacePage'
 import { useWorkspaces } from '../features/workspaces/state/WorkspaceContext'
 import { Button, Checkbox, IconButton, Spinner } from '../ui'
@@ -68,6 +68,9 @@ function WorkspaceSidebarContent({
   preferenceKey,
 }: WorkspaceSidebarProps & { preferenceKey?: string }) {
   const navigate = useNavigate()
+  const workspaceMatch = useMatch('/app/workspaces/:workspaceId/*')
+  const currentReference =
+    workspaceMatch?.params.workspaceId ?? routeWorkspaceId
   const { state, lastSelectedWorkspaceId, refreshWorkspaces } = useWorkspaces()
   const currentWorkspace =
     state.workspaces.find(
@@ -76,7 +79,11 @@ function WorkspaceSidebarContent({
     state.workspaces.find(({ type }) => type === 'personal') ??
     state.workspaces[0]
   const currentPath = currentWorkspace
-    ? workspacePath(currentWorkspace.id)
+    ? workspacePath(
+        currentWorkspace.id === routeWorkspaceId
+          ? (currentReference ?? currentWorkspace.id)
+          : currentWorkspace.id,
+      )
     : undefined
   const [hidden, setHidden] = useState<SidebarShortcutId[]>(() => {
     try {
@@ -257,8 +264,12 @@ function WorkspaceSidebarContent({
           </p>
         )}
         {state.workspaces.map((workspace) => {
-          const path = workspacePath(workspace.id)
           const isCurrentWorkspace = workspace.id === routeWorkspaceId
+          const path = workspacePath(
+            isCurrentWorkspace
+              ? (currentReference ?? workspace.id)
+              : workspace.id,
+          )
           const Icon = workspace.type === 'personal' ? IconUser : IconBuilding
           return (
             <div className="td-workspace-shell__workspace" key={workspace.id}>

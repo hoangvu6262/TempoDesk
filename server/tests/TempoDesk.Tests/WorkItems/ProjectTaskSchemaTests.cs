@@ -102,11 +102,11 @@ public sealed class ProjectTaskSchemaTests(
                 INSERT INTO public.tasks
                     (id, workspace_id, project_id, created_by_user_id,
                      title, status_id, priority, source_type, sort_key,
-                     created_at, updated_at)
+                     created_at, updated_at, task_number, work_item_type)
                 VALUES
                     ({Guid.NewGuid()}, {scenario.FirstWorkspaceId},
                      {projectId}, {scenario.OwnerId}, 'Invalid', {projectId},
-                     {priority}, {sourceType}, 0, {Now}, {Now})
+                     {priority}, {sourceType}, 0, {Now}, {Now}, 1, 'task')
                 """));
     }
 
@@ -125,12 +125,12 @@ public sealed class ProjectTaskSchemaTests(
                 INSERT INTO public.tasks
                     (id, workspace_id, project_id, created_by_user_id,
                      title, status_id, start_date, due_date, sort_key,
-                     created_at, updated_at)
+                     created_at, updated_at, task_number, work_item_type)
                 VALUES
                     ({Guid.NewGuid()}, {scenario.FirstWorkspaceId},
                      {projectId}, {scenario.OwnerId}, 'Dates', {projectId},
                      {new DateOnly(2026, 11, 20)},
-                     {new DateOnly(2026, 11, 19)}, 0, {Now}, {Now})
+                     {new DateOnly(2026, 11, 19)}, 0, {Now}, {Now}, 1, 'task')
                 """));
         await AssertConstraintAsync(
             "ck_tasks_estimated_minutes",
@@ -139,11 +139,11 @@ public sealed class ProjectTaskSchemaTests(
                 INSERT INTO public.tasks
                     (id, workspace_id, project_id, created_by_user_id,
                      title, status_id, estimated_minutes, sort_key,
-                     created_at, updated_at)
+                     created_at, updated_at, task_number, work_item_type)
                 VALUES
                     ({Guid.NewGuid()}, {scenario.FirstWorkspaceId},
                      {projectId}, {scenario.OwnerId}, 'Estimate', {projectId}, 0, 0,
-                     {Now}, {Now})
+                     {Now}, {Now}, 1, 'task')
                 """));
     }
 
@@ -292,8 +292,8 @@ public sealed class ProjectTaskSchemaTests(
         var id = Guid.NewGuid();
         await context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.projects
-                (id, workspace_id, name, created_at, updated_at)
-            VALUES ({id}, {workspaceId}, {name}, {Now}, {Now});
+                (id, workspace_id, name, created_at, updated_at, project_key)
+            VALUES ({id}, {workspaceId}, {name}, {Now}, {Now}, {ProjectKey.Suggest(name)});
             INSERT INTO public.project_task_statuses
                 (id, workspace_id, project_id, name, normalized_name, color, category,
                  sort_key, is_default)
@@ -315,10 +315,13 @@ public sealed class ProjectTaskSchemaTests(
         await context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.tasks
                 (id, workspace_id, project_id, parent_task_id,
-                 created_by_user_id, title, status_id, sort_key, created_at, updated_at)
+                 created_by_user_id, title, status_id, sort_key, created_at, updated_at,
+                 task_number, work_item_type)
             VALUES
                 ({id}, {workspaceId}, {projectId}, {parentId},
-                 {creatorId}, 'Task', {statusId ?? projectId}, 0, {Now}, {Now})
+                 {creatorId}, 'Task', {statusId ?? projectId}, 0, {Now}, {Now},
+                 (SELECT coalesce(max(task_number), 0) + 1 FROM public.tasks WHERE project_id = {projectId}),
+                 {WorkItemTypeValues.ForParent(parentId)})
             """);
         return id;
     }

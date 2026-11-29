@@ -3,6 +3,7 @@ import type { TaskDraft, WorkTask } from '../../api/task-api'
 export function toTaskDraft(task: WorkTask): TaskDraft {
   const {
     title,
+    type,
     description,
     status,
     priority,
@@ -12,6 +13,7 @@ export function toTaskDraft(task: WorkTask): TaskDraft {
   } = task
   return {
     title,
+    type,
     description,
     statusId: status.id,
     priority,

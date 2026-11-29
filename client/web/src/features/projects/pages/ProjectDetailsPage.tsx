@@ -10,6 +10,7 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import {
   Link,
+  Navigate,
   NavLink,
   Outlet,
   useLocation,
@@ -28,6 +29,7 @@ import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
 import { projectFieldError, projectRequestError } from '../project-errors'
 import { canManageProjects } from '../project-permissions'
+import { projectPath } from '../project-path'
 import type { ProjectTaskRouteContext } from '../../tasks/routes/task-route-context'
 import type { ProjectRouteState } from './ProjectListPage'
 import './ProjectPages.scss'
@@ -44,6 +46,11 @@ const PROJECT_TABS = [
 
 export function ProjectDetailsPage() {
   const { projectId } = useParams()
+  return <ProjectDetailsContent key={projectId} />
+}
+
+function ProjectDetailsContent() {
+  const { projectId: projectReference } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
   const workspace = useSelectedWorkspace()
@@ -53,8 +60,13 @@ export function ProjectDetailsPage() {
   const routeState = location.state as ProjectRouteState | null
   const stateProject = routeState?.project
   const cachedProject =
-    stateProject?.id === projectId ? stateProject : undefined
+    stateProject &&
+    (stateProject.id === projectReference ||
+      stateProject.key === projectReference)
+      ? stateProject
+      : undefined
   const [project, setProject] = useState<Project | undefined>(cachedProject)
+  const projectId = project?.id
   const [error, setError] = useState<string>()
   const [notFound, setNotFound] = useState(false)
   const [loadVersion, setLoadVersion] = useState(0)
@@ -67,12 +79,20 @@ export function ProjectDetailsPage() {
   const [success, setSuccess] = useState(routeState?.success)
 
   useEffect(() => {
-    if (!projectId || cachedProject) return
+    if (!projectReference || cachedProject) return
     let active = true
-    void api
-      .getProject(workspace.id, projectId)
+    const request = /^[A-Z][A-Z0-9]{1,7}$/i.test(projectReference)
+      ? api
+          .listProjects(workspace.id)
+          .then((projects) =>
+            projects.find(({ key }) => key === projectReference.toUpperCase()),
+          )
+      : api.getProject(workspace.id, projectReference)
+    void request
       .then((item) => {
-        if (active) setProject(item)
+        if (!active) return
+        if (item) setProject(item)
+        else setNotFound(true)
       })
       .catch(async (reason: unknown) => {
         if (!active) return
@@ -103,7 +123,7 @@ export function ProjectDetailsPage() {
     cachedProject,
     loadVersion,
     navigate,
-    projectId,
+    projectReference,
     refreshWorkspaces,
     workspace.id,
   ])
@@ -180,7 +200,7 @@ export function ProjectDetailsPage() {
     }
   }
 
-  if (!projectId || notFound) {
+  if (!projectReference || notFound) {
     return (
       <section className="td-project-page__empty">
         <h1>Project not found</h1>
@@ -209,6 +229,24 @@ export function ProjectDetailsPage() {
     )
   }
 
+  const currentPath = location.pathname.replace(/\/+$/, '')
+  const suffix = currentPath.split('/').slice(6).join('/')
+  const canonicalPath =
+    projectPath(workspace.id, project.key) + (suffix ? `/${suffix}` : '')
+  if (canonicalPath !== currentPath) {
+    return (
+      <Navigate
+        replace
+        to={{
+          pathname: canonicalPath,
+          search: location.search,
+          hash: location.hash,
+        }}
+        state={{ project }}
+      />
+    )
+  }
+
   return (
     <article
       className="td-project-page td-project-page--wide"
@@ -218,7 +256,9 @@ export function ProjectDetailsPage() {
         ← Projects
       </Link>
       <header className="td-project-page__header">
-        <h1 id="project-heading">{project.name}</h1>
+        <div>
+          <h1 id="project-heading">{project.name}</h1>
+        </div>
         {canManageProjects(workspace.role) && !accessRevoked && !editing && (
           <Button variant="secondary" onClick={startEdit}>
             Edit project
@@ -232,6 +272,7 @@ export function ProjectDetailsPage() {
       )}
       {editing ? (
         <ProjectForm
+          projectKey={project.key}
           initialValue={{
             name: project.name,
             description: project.description ?? '',

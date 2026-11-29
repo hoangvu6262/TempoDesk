@@ -16,7 +16,8 @@ internal static class WorkItemControllerSupport
         project.Name,
         project.Description,
         project.CreatedAt,
-        project.UpdatedAt);
+        project.UpdatedAt,
+        project.Key);
 
     public static TaskResponseDto ToDto(TaskSummary task) => new(
         task.Id,
@@ -39,7 +40,10 @@ internal static class WorkItemControllerSupport
             item.UserId, item.Email)).ToList(),
         task.Labels.Select(item => new LabelResponseDto(
             item.Id, item.Name)).ToList(),
-        task.ReporterEmail);
+        task.ReporterEmail,
+        task.Key,
+        task.Type,
+        task.SprintId);
 
     public static TaskCommentResponseDto ToDto(TaskCommentSummary comment) =>
         new(

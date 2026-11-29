@@ -8,6 +8,7 @@ import { useProjectTaskRoute } from '../../tasks/routes/task-route-context'
 import { formatTaskDate } from '../../tasks/task-display'
 import { ProjectSummary } from '../components/ProjectSummary'
 import './ProjectWorkPage.scss'
+import { taskPath } from '../../tasks/routes/task-path'
 
 const WORK_VIEWS = {
   backlog: { label: 'Backlog', empty: 'No work items in To do.' },
@@ -144,9 +145,7 @@ function ProjectWorkList({
               {workItems.map((task) => (
                 <tr key={task.id}>
                   <td>
-                    <Link to={`../tasks/${encodeURIComponent(task.id)}`}>
-                      {task.title}
-                    </Link>
+                    <Link to={taskPath(task)}>{task.title}</Link>
                   </td>
                   <td>{task.status.name}</td>
                   {view === 'timeline' && (

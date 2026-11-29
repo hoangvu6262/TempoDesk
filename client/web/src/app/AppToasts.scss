@@ -13,20 +13,37 @@
 .td-app-toast {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid currentColor;
+  border: 1px solid var(--color-border);
   border-radius: var(--radius-medium);
-  background: var(--color-success-subtle);
-  color: var(--color-success);
+  background: light-dark(#f3f4f6, #292b2f);
+  color: var(--color-text);
   box-shadow: var(--shadow-raised);
   overflow-wrap: anywhere;
   pointer-events: auto;
 
-  &[data-type='error'] {
-    background: var(--color-danger-subtle);
+  &__title {
+    flex: 1;
+    min-width: 0;
+  }
+
+  &__icon {
+    width: var(--icon-size-medium);
+    height: var(--icon-size-medium);
+    flex: none;
+  }
+
+  &[data-type='success'] &__icon {
+    color: var(--color-success);
+  }
+
+  &[data-type='error'] &__icon {
     color: var(--color-danger);
+  }
+
+  &[data-type='warning'] &__icon {
+    color: var(--color-warning);
   }
 
   &[data-limited],

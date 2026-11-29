@@ -25,7 +25,8 @@ public sealed record ProjectSummary(
     string Name,
     string? Description,
     DateTimeOffset CreatedAt,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt,
+    string Key);
 
 public sealed record AssigneeSummary(Guid UserId, string Email);
 
@@ -54,7 +55,10 @@ public sealed record TaskSummary(
     DateTimeOffset UpdatedAt,
     IReadOnlyList<AssigneeSummary> Assignees,
     IReadOnlyList<LabelSummary> Labels,
-    string? ReporterEmail = null);
+    string? ReporterEmail,
+    string Key,
+    string Type,
+    Guid? SprintId = null);
 
 public sealed record TaskMutation(
     string? Title,
@@ -64,7 +68,8 @@ public sealed record TaskMutation(
     DateOnly? StartDate,
     DateOnly? DueDate,
     int? EstimatedMinutes,
-    Guid? ParentTaskId);
+    Guid? ParentTaskId,
+    string? Type = null);
 
 public sealed record TaskPatch(
     FieldUpdate<string> Title,
@@ -75,7 +80,8 @@ public sealed record TaskPatch(
     FieldUpdate<DateOnly?> DueDate,
     FieldUpdate<int?> EstimatedMinutes,
     FieldUpdate<Guid?> ParentTaskId,
-    TaskBoardPosition? BoardPosition = null);
+    TaskBoardPosition? BoardPosition = null,
+    FieldUpdate<string> Type = default);
 
 public sealed record TaskBoardPosition(Guid? BeforeTaskId);
 
