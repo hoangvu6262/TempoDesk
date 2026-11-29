@@ -6,36 +6,56 @@ import {
   IconProgress,
   IconUser,
 } from '@tabler/icons-react'
-import { useLayoutEffect, useRef, useState, type DragEvent } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEventHandler,
+  type ReactNode,
+} from 'react'
 import { NavLink } from 'react-router'
-import type { TaskStatus, WorkTask } from '../../../api/task-api'
+import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
+import type { WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
 import { nextBoardAnchor } from '../task-board-view'
-import { formatTaskDate, taskStatusLabel } from '../task-display'
+import { formatTaskDate } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
+import { TaskIconAction } from './TaskIconAction'
 import { TaskPriorityLabel } from './TaskPriority'
-
-const STATUSES: TaskStatus[] = ['todo', 'in_progress', 'done']
 
 type TaskBoardProps = {
   tasks: WorkTask[]
+  statuses: ProjectTaskStatus[]
   visibleTaskIds: ReadonlySet<string>
   workspaceId: string
   projectId: string
   moving: boolean
-  onCreate?: (status: TaskStatus) => void
-  onMove?: (
-    task: WorkTask,
-    status: TaskStatus,
-    beforeTaskId: string | null,
-  ) => void
+  onCreate?: (status: string) => void
+  onAddStatus?: MouseEventHandler<HTMLButtonElement>
+  onMove?: (task: WorkTask, status: string, beforeTaskId: string | null) => void
 }
 
 type BoardPosition = {
-  status: TaskStatus
+  status: string
   beforeTaskId: string | null
   markerBeforeId: string | null
 }
+
+const taskSensors = [
+  PointerSensor.configure({
+    activationConstraints: ({ pointerType }) =>
+      pointerType === 'touch'
+        ? [new PointerActivationConstraints.Delay({ value: 250, tolerance: 5 })]
+        : [new PointerActivationConstraints.Distance({ value: 6 })],
+  }),
+  KeyboardSensor.configure({
+    keyboardCodes: {
+      ...KeyboardSensor.defaults.keyboardCodes,
+      start: ['Space'],
+      end: ['Space', 'Tab'],
+    },
+  }),
+]
 
 type TaskItemProps = {
   task: WorkTask
@@ -43,10 +63,9 @@ type TaskItemProps = {
   workspaceId: string
   projectId: string
   nested?: boolean
-  onDragStart?: (event: DragEvent<HTMLAnchorElement>) => void
-  onDragEnd?: () => void
+  index?: number
+  canMove?: boolean
   dropBefore?: boolean
-  dragging?: boolean
   children?: React.ReactNode
 }
 
@@ -56,47 +75,61 @@ function TaskItem({
   workspaceId,
   projectId,
   nested = false,
-  onDragStart,
-  onDragEnd,
+  index,
+  canMove = false,
   dropBefore,
-  dragging,
   children,
 }: TaskItemProps) {
+  const sortable = index !== undefined && !nested
+  const dragEnabled = sortable && canMove
+  const { ref, handleRef, isDragging } = useSortable({
+    id: task.id,
+    index: index ?? 0,
+    group: task.status.id,
+    disabled: !dragEnabled,
+    // Keep React's task order in place until the server confirms the move.
+    plugins: [SortableKeyboardPlugin],
+  })
   const taskPath = `/app/workspaces/${encodeURIComponent(workspaceId)}/projects/${encodeURIComponent(projectId)}/tasks/${encodeURIComponent(task.id)}`
   const hasSubtasks = !nested && subtasks.length > 0
   const StatusIcon =
-    task.status === 'done'
+    task.status.category === 'done'
       ? IconCircleCheck
-      : task.status === 'in_progress'
+      : task.status.category === 'in_progress'
         ? IconProgress
         : IconCircle
 
   return (
     <li
+      ref={sortable ? ref : undefined}
+      role={sortable ? 'listitem' : undefined}
+      tabIndex={sortable ? -1 : undefined}
       className={
         nested
           ? 'td-task-list__subtask'
           : `td-task-board__card${hasSubtasks ? ' td-task-board__card--with-subtasks' : ''}`
       }
       data-drop-before={dropBefore || undefined}
-      data-dragging={dragging || undefined}
+      data-dragging={isDragging || undefined}
       data-task-id={nested ? undefined : task.id}
     >
       <NavLink
+        ref={sortable ? handleRef : undefined}
+        role={sortable ? 'link' : undefined}
         className={({ isActive }) =>
           `td-task-list__item${isActive ? ' td-task-list__item--active' : ''}${children ? ' td-task-list__item--with-actions' : ''}`
         }
         to={taskPath}
-        draggable={!!onDragStart}
-        onDragStart={onDragStart}
-        onDragEnd={onDragEnd}
+        draggable={false}
+        data-drag-enabled={dragEnabled || undefined}
+        aria-keyshortcuts={dragEnabled ? 'Space' : undefined}
       >
         <span className="td-task-list__title">
-          <StatusIcon aria-hidden="true" data-status={task.status} />
+          <StatusIcon aria-hidden="true" data-status={task.status.category} />
           <strong>{task.title}</strong>
         </span>
         <span className="td-task-list__metadata">
-          {nested && <span>{taskStatusLabel(task.status)}</span>}
+          {nested && <span>{task.status.name}</span>}
           <TaskPriorityLabel priority={task.priority} />
           {task.dueDate && (
             <span>
@@ -138,23 +171,54 @@ function TaskItem({
   )
 }
 
+function BoardColumn({
+  status,
+  disabled,
+  children,
+}: {
+  status: ProjectTaskStatus
+  disabled: boolean
+  children: ReactNode
+}) {
+  const { ref } = useDroppable({
+    id: status.id,
+    disabled,
+    collisionPriority: -1,
+  })
+  return (
+    <section
+      ref={ref}
+      className="td-task-board__column"
+      aria-label={status.name}
+      data-color={status.color}
+    >
+      {children}
+    </section>
+  )
+}
+
 export function TaskBoard({
   tasks,
+  statuses,
   visibleTaskIds,
   workspaceId,
   projectId,
   moving,
   onMove,
   onCreate,
+  onAddStatus,
 }: TaskBoardProps) {
-  const [dragged, setDragged] = useState<WorkTask>()
   const [target, setTarget] = useState<BoardPosition>()
   const boardRef = useRef<HTMLDivElement>(null)
-  const actionFocus = useRef<string>(null)
+  const actionFocus = useRef<{ id: string; link?: boolean }>(null)
   useLayoutEffect(() => {
     if (moving || !actionFocus.current) return
-    const trigger = boardRef.current?.querySelector<HTMLButtonElement>(
-      `[data-task-action="${CSS.escape(actionFocus.current)}"]`,
+    const { id, link } = actionFocus.current
+    const escaped = CSS.escape(id)
+    const trigger = boardRef.current?.querySelector<HTMLElement>(
+      link
+        ? `[data-task-id="${escaped}"] > a`
+        : `[data-task-action="${escaped}"]`,
     )
     const focusTarget = trigger ?? document.getElementById('project-board-tab')
     focusTarget?.focus()
@@ -162,6 +226,19 @@ export function TaskBoard({
   }, [moving])
 
   const canMove = !!onMove && !moving
+  const columns = statuses.map((status) => {
+    const full = tasks.filter(
+      (task) => !task.parentTaskId && task.status.id === status.id,
+    )
+    return {
+      status,
+      full,
+      visible: full.filter(({ id }) => visibleTaskIds.has(id)),
+    }
+  })
+  const visibleColumns = Object.fromEntries(
+    columns.map(({ status, visible }) => [status.id, visible]),
+  )
   const subtasksByParent = new Map<string, WorkTask[]>()
   for (const task of tasks) {
     if (!task.parentTaskId) continue
@@ -170,198 +247,186 @@ export function TaskBoard({
     subtasksByParent.set(task.parentTaskId, siblings)
   }
 
-  function endDrag() {
-    setDragged(undefined)
-    setTarget(undefined)
-  }
-
-  function preview(event: DragEvent, position: BoardPosition) {
-    event.preventDefault()
-    event.stopPropagation()
-    event.dataTransfer.dropEffect = 'move'
-    setTarget((current) =>
-      current?.status === position.status &&
-      current.beforeTaskId === position.beforeTaskId &&
-      current.markerBeforeId === position.markerBeforeId
-        ? current
-        : position,
+  function getMove(event: DragOverEvent | DragEndEvent) {
+    const { source, target } = event.operation
+    if (!canMove || !source || !target) return
+    const task = tasks.find(({ id }) => id === source.id)
+    if (!task) return
+    const reordered = move(visibleColumns, event)
+    if (reordered === visibleColumns) return
+    const destination = columns.find(({ status }) =>
+      reordered[status.id].some(({ id }) => id === task.id),
     )
-  }
-
-  function drop(event: DragEvent, position: BoardPosition) {
-    if (!dragged) return
-    event.preventDefault()
-    event.stopPropagation()
-    const card =
-      event.target instanceof Element
-        ? event.target.closest('[data-task-id]')
-        : null
-    if (card?.getAttribute('data-task-id') === dragged.id) {
-      endDrag()
-      return
-    }
-    const sourceColumn = tasks.filter(
-      (task) => task.parentTaskId === null && task.status === dragged.status,
-    )
-    const next =
-      sourceColumn[sourceColumn.findIndex((task) => task.id === dragged.id) + 1]
+    if (!destination) return
+    const status = destination.status.id
+    const cards = reordered[status]
+    const index = cards.findIndex(({ id }) => id === task.id)
+    const markerBeforeId = cards[index + 1]?.id ?? null
+    const previous = cards[index - 1]
+    const beforeTaskId =
+      markerBeforeId ??
+      (previous
+        ? nextBoardAnchor(destination.full, task.id, previous.id)
+        : null)
+    const currentColumn = columns.find(
+      ({ status }) => status.id === task.status.id,
+    )?.full
+    const currentIndex =
+      currentColumn?.findIndex(({ id }) => id === task.id) ?? -1
     if (
-      position.status !== dragged.status ||
-      position.beforeTaskId !== (next?.id ?? null)
-    ) {
-      onMove?.(dragged, position.status, position.beforeTaskId)
-    }
-    endDrag()
+      status === task.status.id &&
+      beforeTaskId === (currentColumn?.[currentIndex + 1]?.id ?? null)
+    )
+      return
+    return { task, position: { status, beforeTaskId, markerBeforeId } }
   }
 
   function moveFromMenu(
     task: WorkTask,
-    status: TaskStatus,
+    status: string,
     beforeTaskId: string | null,
   ) {
-    actionFocus.current = task.id
+    actionFocus.current = { id: task.id }
     onMove?.(task, status, beforeTaskId)
   }
 
   return (
-    <div
-      className="td-task-board"
-      ref={boardRef}
-      aria-busy={moving}
-      onDragLeave={(event) => {
-        if (
-          !(event.relatedTarget instanceof Node) ||
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          setTarget(undefined)
+    <DragDropProvider
+      sensors={taskSensors}
+      onDragOver={(event) => setTarget(getMove(event)?.position)}
+      onDragEnd={(event) => {
+        setTarget(undefined)
+        if (event.canceled) return
+        const result = getMove(event)
+        if (!result) return
+        const { task, position } = result
+        if (event.operation.activatorEvent instanceof KeyboardEvent) {
+          actionFocus.current = { id: task.id, link: true }
+        }
+        onMove?.(task, position.status, position.beforeTaskId)
       }}
     >
-      {STATUSES.map((status) => {
-        const fullColumn = tasks.filter(
-          (task) => !task.parentTaskId && task.status === status,
-        )
-        const column = fullColumn.filter(({ id }) => visibleTaskIds.has(id))
-        function position(event: DragEvent<HTMLElement>): BoardPosition {
-          const cards =
-            event.currentTarget.querySelectorAll<HTMLElement>('[data-task-id]')
-          const before = Array.from(cards).find((card) => {
-            if (card.dataset.taskId === dragged?.id) return false
-            const { top, height } = card.getBoundingClientRect()
-            return event.clientY < top + height / 2
-          })
-          const markerBeforeId = before?.dataset.taskId ?? null
-          const last = column.findLast(({ id }) => id !== dragged?.id)
-          const beforeTaskId =
-            markerBeforeId ??
-            (last && dragged
-              ? nextBoardAnchor(fullColumn, dragged.id, last.id)
-              : null)
-          return { status, beforeTaskId, markerBeforeId }
-        }
-        return (
-          <section
-            key={status}
-            className="td-task-board__column"
-            aria-label={taskStatusLabel(status)}
-            onDragOver={
-              dragged && canMove
-                ? (event) => preview(event, position(event))
-                : undefined
-            }
-            onDrop={
-              dragged && canMove
-                ? (event) => drop(event, position(event))
-                : undefined
-            }
-          >
-            <h3>
-              {taskStatusLabel(status)} <span>{column.length}</span>
-            </h3>
-            <ul className="td-task-list">
-              {column.map((task, index) => {
-                return (
-                  <TaskItem
-                    key={task.id}
-                    task={task}
-                    subtasks={subtasksByParent.get(task.id) ?? []}
-                    workspaceId={workspaceId}
-                    projectId={projectId}
-                    dragging={task.id === dragged?.id}
-                    dropBefore={
-                      target?.status === status &&
-                      target.markerBeforeId === task.id
-                    }
-                    onDragStart={
-                      canMove
-                        ? (event) => {
-                            event.dataTransfer.effectAllowed = 'move'
-                            event.dataTransfer.setData('text/plain', task.title)
-                            setDragged(task)
-                          }
-                        : undefined
-                    }
-                    onDragEnd={endDrag}
-                  >
-                    {onMove && (
-                      <TaskCardActions
-                        title={task.title}
-                        taskId={task.id}
-                        disabled={moving}
-                        onMoveUp={
-                          index > 0
-                            ? () =>
-                                moveFromMenu(task, status, column[index - 1].id)
-                            : undefined
+      <div className="td-task-board" ref={boardRef} aria-busy={moving}>
+        {columns.map(
+          ({ status: columnStatus, full: fullColumn, visible: column }) => {
+            const { id: status, name } = columnStatus
+            return (
+              <BoardColumn
+                key={status}
+                status={columnStatus}
+                disabled={!canMove}
+              >
+                <h3>
+                  {name} <span>{column.length}</span>
+                </h3>
+                <ul className="td-task-list">
+                  {column.map((task, index) => {
+                    return (
+                      <TaskItem
+                        key={task.id}
+                        task={task}
+                        subtasks={subtasksByParent.get(task.id) ?? []}
+                        workspaceId={workspaceId}
+                        projectId={projectId}
+                        index={onMove ? index : undefined}
+                        canMove={canMove}
+                        dropBefore={
+                          target?.status === status &&
+                          target.markerBeforeId === task.id
                         }
-                        onMoveDown={
-                          index + 1 < column.length
-                            ? () =>
-                                moveFromMenu(
-                                  task,
-                                  status,
-                                  nextBoardAnchor(
-                                    fullColumn,
-                                    task.id,
-                                    column[index + 1].id,
-                                  ),
-                                )
-                            : undefined
-                        }
-                        destinations={STATUSES.filter(
-                          (item) => item !== status,
-                        ).map((item) => ({
-                          label: `Move to ${taskStatusLabel(item)}`,
-                          run: () => moveFromMenu(task, item, null),
-                        }))}
-                      />
-                    )}
-                  </TaskItem>
-                )
-              })}
-            </ul>
-            <div
-              className="td-task-board__tail"
-              data-drop-before={
-                (target?.status === status && target.markerBeforeId === null) ||
-                undefined
-              }
-            >
-              {column.length === 0 && 'No tasks'}
-              {onCreate && (
-                <IconButton
-                  className="td-task-board__add"
-                  size="small"
-                  aria-label={`Create task in ${taskStatusLabel(status)}`}
-                  disabled={moving}
-                  onClick={() => onCreate(status)}
+                      >
+                        {onMove && (
+                          <TaskCardActions
+                            title={task.title}
+                            taskId={task.id}
+                            disabled={moving}
+                            onMoveUp={
+                              index > 0
+                                ? () =>
+                                    moveFromMenu(
+                                      task,
+                                      status,
+                                      column[index - 1].id,
+                                    )
+                                : undefined
+                            }
+                            onMoveDown={
+                              index + 1 < column.length
+                                ? () =>
+                                    moveFromMenu(
+                                      task,
+                                      status,
+                                      nextBoardAnchor(
+                                        fullColumn,
+                                        task.id,
+                                        column[index + 1].id,
+                                      ),
+                                    )
+                                : undefined
+                            }
+                            destinations={statuses
+                              .filter((item) => item.id !== status)
+                              .map((item) => ({
+                                label: `Move to ${item.name}`,
+                                run: () => moveFromMenu(task, item.id, null),
+                              }))}
+                          />
+                        )}
+                      </TaskItem>
+                    )
+                  })}
+                </ul>
+                <div
+                  className="td-task-board__tail"
+                  data-drop-before={
+                    (target?.status === status &&
+                      target.markerBeforeId === null) ||
+                    undefined
+                  }
                 >
-                  <IconPlus />
-                </IconButton>
-              )}
-            </div>
-          </section>
-        )
-      })}
-    </div>
+                  {column.length === 0 && 'No tasks'}
+                  {onCreate && (
+                    <IconButton
+                      className="td-task-board__add"
+                      size="small"
+                      aria-label={`Create task in ${name}`}
+                      disabled={moving}
+                      onClick={() => onCreate(status)}
+                    >
+                      <IconPlus />
+                    </IconButton>
+                  )}
+                </div>
+              </BoardColumn>
+            )
+          },
+        )}
+        {onAddStatus && (
+          <TaskIconAction
+            label="Add status"
+            variant="secondary"
+            aria-haspopup="dialog"
+            disabled={moving}
+            onClick={onAddStatus}
+          >
+            <IconPlus aria-hidden="true" />
+          </TaskIconAction>
+        )}
+      </div>
+    </DragDropProvider>
   )
 }
+import {
+  KeyboardSensor,
+  PointerActivationConstraints,
+  PointerSensor,
+} from '@dnd-kit/dom'
+import { SortableKeyboardPlugin } from '@dnd-kit/dom/sortable'
+import { move } from '@dnd-kit/helpers'
+import {
+  DragDropProvider,
+  useDroppable,
+  type DragEndEvent,
+  type DragOverEvent,
+} from '@dnd-kit/react'
+import { useSortable } from '@dnd-kit/react/sortable'

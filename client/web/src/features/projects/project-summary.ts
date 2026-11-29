@@ -40,13 +40,13 @@ export function summarizeProjectWork(
     return timestamp >= past.getTime() && timestamp <= now.getTime()
   }
   for (const task of tasks) {
-    statusCounts[task.status] += 1
+    statusCounts[task.status.category] += 1
     priorityCounts[task.priority] += 1
     if (isRecent(task.createdAt)) created += 1
     if (isRecent(task.updatedAt)) updated += 1
     if (task.parentTaskId) subtasks += 1
     if (
-      task.status !== 'done' &&
+      task.status.category !== 'done' &&
       task.dueDate &&
       task.dueDate >= today &&
       task.dueDate <= dueThrough

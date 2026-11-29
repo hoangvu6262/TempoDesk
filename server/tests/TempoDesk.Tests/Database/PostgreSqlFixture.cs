@@ -20,7 +20,9 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
 
     public DatabaseOptions RuntimeOptions { get; private set; } = null!;
 
-    public async Task InitializeAsync()
+    public Task InitializeAsync() => InitializeAsync(null);
+
+    public async Task InitializeAsync(string? throughMigration)
     {
         await database.StartAsync();
         var admin = new NpgsqlConnectionStringBuilder(
@@ -61,21 +63,7 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
             Password = MigratorPassword
         };
         migratorConnectionString = migrator.ConnectionString;
-        await using (var connection = new NpgsqlConnection(
-            migrator.ConnectionString))
-        {
-            await connection.OpenAsync();
-            var migrations = Path.Combine(
-                AppContext.BaseDirectory, "Database", "Migrations");
-            foreach (var file in Directory.GetFiles(migrations, "*.sql")
-                .OrderBy(Path.GetFileName, StringComparer.Ordinal))
-            {
-                var sql = (await File.ReadAllTextAsync(file))
-                    .TrimStart('\uFEFF');
-                await new NpgsqlCommand(sql, connection)
-                    .ExecuteNonQueryAsync();
-            }
-        }
+        await ApplyMigrationsAsync(throughMigration: throughMigration);
 
         RuntimeOptions = new DatabaseOptions
         {
@@ -86,6 +74,33 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
             Password = RuntimePassword,
             CommandTimeoutSeconds = 5
         };
+    }
+
+    public async Task ApplyMigrationsAsync(
+        string? afterMigration = null, string? throughMigration = null)
+    {
+        await using (var connection = new NpgsqlConnection(
+            migratorConnectionString))
+        {
+            await connection.OpenAsync();
+            var migrations = Path.Combine(
+                AppContext.BaseDirectory, "Database", "Migrations");
+            foreach (var file in Directory.GetFiles(migrations, "*.sql")
+                .OrderBy(Path.GetFileName, StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(file);
+                if (string.CompareOrdinal(name, afterMigration) <= 0 ||
+                    (throughMigration is not null &&
+                     string.CompareOrdinal(name, throughMigration) > 0))
+                    continue;
+
+                var sql = (await File.ReadAllTextAsync(file))
+                    .TrimStart('\uFEFF');
+                await new NpgsqlCommand(sql, connection)
+                    .ExecuteNonQueryAsync();
+            }
+        }
+
     }
 
     public TempoDeskIdentityDbContext CreateContext()
@@ -132,6 +147,14 @@ public sealed class PostgreSqlFixture : IAsyncLifetime
                 public.users
             RESTART IDENTITY CASCADE
             """, connection).ExecuteNonQueryAsync();
+    }
+
+    internal async Task ExecuteAsMigratorAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(migratorConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync();
     }
 
     public async Task DisposeAsync() => await database.DisposeAsync();

@@ -42,6 +42,16 @@ public sealed class ProjectServiceTests(
                 WorkItemResultStatus.Forbidden,
             result.Status);
         Assert.Equal(allowed, await context.Projects.AnyAsync());
+        if (allowed)
+        {
+            var statuses = await context.Database.SqlQuery<string>($"""
+                SELECT category || ':' || is_default::text AS "Value"
+                FROM public.project_task_statuses
+                WHERE project_id = {result.Value!.Id}
+                ORDER BY sort_key
+                """).ToListAsync();
+            Assert.Equal(["todo:true", "in_progress:false", "done:false"], statuses);
+        }
     }
 
     [Fact]

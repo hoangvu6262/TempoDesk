@@ -122,6 +122,7 @@ public sealed class MyWorkServiceTests(
         };
 
         Assert.All(groups, group => Assert.Single(group));
+        Assert.Equal("Shipped", Assert.Single(result.Value.RecentlyCompleted).Status.Name);
         Assert.Equal(6, groups.SelectMany(group => group)
             .Select(task => task.Id).Distinct().Count());
     }
@@ -162,6 +163,12 @@ public sealed class MyWorkServiceTests(
             UpdatedAt = Now,
             ArchivedAt = archivedProject ? Now : null
         };
+        var projectStatus = ProjectTaskStatus.Defaults(project).Single(item => item.Category == status);
+        if (status == WorkItemStatusValues.Done)
+        {
+            projectStatus.Name = "Shipped";
+            projectStatus.NormalizedName = "SHIPPED";
+        }
         var task = new WorkTask
         {
             Id = Guid.NewGuid(),
@@ -170,7 +177,7 @@ public sealed class MyWorkServiceTests(
             CreatedByUserId = creatorUserId,
             Title = title,
             DueDate = dueDate,
-            Status = status,
+            Status = projectStatus,
             SortKey = 1000m,
             CreatedAt = Now,
             UpdatedAt = Now,

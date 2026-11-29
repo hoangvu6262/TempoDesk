@@ -1,31 +1,24 @@
 import { Tooltip } from '@base-ui/react/tooltip'
-import type { ReactNode } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import { IconButton } from '../../../ui'
 
-type TaskDetailIconActionProps = {
+type TaskIconActionProps = {
   label: string
-  disabled: boolean
-  onClick: () => void
   children: ReactNode
-}
+} & Pick<
+  ComponentProps<typeof IconButton>,
+  'variant' | 'disabled' | 'onClick' | 'aria-haspopup'
+>
 
-export function TaskDetailIconAction({
+export function TaskIconAction({
   label,
-  disabled,
-  onClick,
   children,
-}: TaskDetailIconActionProps) {
+  ...buttonProps
+}: TaskIconActionProps) {
   return (
     <Tooltip.Root>
       <Tooltip.Trigger
-        render={
-          <IconButton
-            size="small"
-            aria-label={label}
-            disabled={disabled}
-            onClick={onClick}
-          />
-        }
+        render={<IconButton size="small" aria-label={label} {...buttonProps} />}
       >
         {children}
       </Tooltip.Trigger>
@@ -35,7 +28,7 @@ export function TaskDetailIconAction({
           sideOffset={4}
           className="td-task-details__tooltip-positioner"
         >
-          <Tooltip.Popup className="td-task-details__tooltip">
+          <Tooltip.Popup className="td-task-details__tooltip" role="tooltip">
             {label}
           </Tooltip.Popup>
         </Tooltip.Positioner>

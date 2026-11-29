@@ -29,6 +29,7 @@ public sealed class TempoDeskIdentityDbContext(
         Set<WorkspaceInvitation>();
 
     public DbSet<Project> Projects => Set<Project>();
+    public DbSet<ProjectTaskStatus> ProjectTaskStatuses => Set<ProjectTaskStatus>();
     public DbSet<WorkTask> Tasks => Set<WorkTask>();
     public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
     public DbSet<Label> Labels => Set<Label>();

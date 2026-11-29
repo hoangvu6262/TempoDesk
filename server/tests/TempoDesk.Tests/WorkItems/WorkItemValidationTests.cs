@@ -11,7 +11,7 @@ public sealed class WorkItemValidationTests
             " ",
             null,
             "invalid",
-            "invalid",
+            Guid.Empty,
             new DateOnly(2026, 11, 18),
             new DateOnly(2026, 11, 17),
             0,
@@ -19,7 +19,7 @@ public sealed class WorkItemValidationTests
 
         Assert.Contains("title", errors.Keys);
         Assert.Contains("priority", errors.Keys);
-        Assert.Contains("status", errors.Keys);
+        Assert.Contains("statusId", errors.Keys);
         Assert.Contains("dueDate", errors.Keys);
         Assert.Contains("estimatedMinutes", errors.Keys);
     }
@@ -48,7 +48,7 @@ public sealed class WorkItemValidationTests
             new string('t', WorkItemLimits.TaskTitle + 1),
             null,
             WorkItemPriorityValues.None,
-            WorkItemStatusValues.Todo,
+            null,
             null,
             null,
             null,

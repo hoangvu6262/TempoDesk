@@ -13,7 +13,8 @@ public sealed class WorkTask
     public string Title { get; set; } = "";
     public string? Description { get; set; }
     public string Priority { get; set; } = WorkItemPriorityValues.None;
-    public string Status { get; set; } = WorkItemStatusValues.Todo;
+    public Guid StatusId { get; set; }
+    public ProjectTaskStatus Status { get; set; } = null!;
     public DateOnly? StartDate { get; set; }
     public DateOnly? DueDate { get; set; }
     public int? EstimatedMinutes { get; set; }

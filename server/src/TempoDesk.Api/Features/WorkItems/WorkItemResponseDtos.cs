@@ -1,3 +1,5 @@
+using TempoDesk.Application.WorkItems;
+
 namespace TempoDesk.Api.Controllers;
 
 public sealed record ProjectResponseDto(
@@ -19,7 +21,7 @@ public sealed record TaskResponseDto(
     string Title,
     string? Description,
     string Priority,
-    string Status,
+    ProjectTaskStatusSummary Status,
     DateOnly? StartDate,
     DateOnly? DueDate,
     int? EstimatedMinutes,

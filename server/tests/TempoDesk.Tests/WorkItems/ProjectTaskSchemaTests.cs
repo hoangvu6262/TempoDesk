@@ -83,11 +83,9 @@ public sealed class ProjectTaskSchemaTests(
     }
 
     [Theory]
-    [InlineData("blocked", "none", "manual", "ck_tasks_status")]
-    [InlineData("todo", "critical", "manual", "ck_tasks_priority")]
-    [InlineData("todo", "none", "github", "ck_tasks_source_type")]
+    [InlineData("critical", "manual", "ck_tasks_priority")]
+    [InlineData("none", "github", "ck_tasks_source_type")]
     public async Task TaskValueSetsAreClosed(
-        string status,
         string priority,
         string sourceType,
         string constraint)
@@ -103,11 +101,11 @@ public sealed class ProjectTaskSchemaTests(
             () => context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO public.tasks
                     (id, workspace_id, project_id, created_by_user_id,
-                     title, status, priority, source_type, sort_key,
+                     title, status_id, priority, source_type, sort_key,
                      created_at, updated_at)
                 VALUES
                     ({Guid.NewGuid()}, {scenario.FirstWorkspaceId},
-                     {projectId}, {scenario.OwnerId}, 'Invalid', {status},
+                     {projectId}, {scenario.OwnerId}, 'Invalid', {projectId},
                      {priority}, {sourceType}, 0, {Now}, {Now})
                 """));
     }
@@ -126,11 +124,11 @@ public sealed class ProjectTaskSchemaTests(
             () => context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO public.tasks
                     (id, workspace_id, project_id, created_by_user_id,
-                     title, start_date, due_date, sort_key,
+                     title, status_id, start_date, due_date, sort_key,
                      created_at, updated_at)
                 VALUES
                     ({Guid.NewGuid()}, {scenario.FirstWorkspaceId},
-                     {projectId}, {scenario.OwnerId}, 'Dates',
+                     {projectId}, {scenario.OwnerId}, 'Dates', {projectId},
                      {new DateOnly(2026, 11, 20)},
                      {new DateOnly(2026, 11, 19)}, 0, {Now}, {Now})
                 """));
@@ -140,11 +138,11 @@ public sealed class ProjectTaskSchemaTests(
             () => context.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT INTO public.tasks
                     (id, workspace_id, project_id, created_by_user_id,
-                     title, estimated_minutes, sort_key,
+                     title, status_id, estimated_minutes, sort_key,
                      created_at, updated_at)
                 VALUES
                     ({Guid.NewGuid()}, {scenario.FirstWorkspaceId},
-                     {projectId}, {scenario.OwnerId}, 'Estimate', 0, 0,
+                     {projectId}, {scenario.OwnerId}, 'Estimate', {projectId}, 0, 0,
                      {Now}, {Now})
                 """));
     }
@@ -295,7 +293,11 @@ public sealed class ProjectTaskSchemaTests(
         await context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.projects
                 (id, workspace_id, name, created_at, updated_at)
-            VALUES ({id}, {workspaceId}, {name}, {Now}, {Now})
+            VALUES ({id}, {workspaceId}, {name}, {Now}, {Now});
+            INSERT INTO public.project_task_statuses
+                (id, workspace_id, project_id, name, normalized_name, color, category,
+                 sort_key, is_default)
+            VALUES ({id}, {workspaceId}, {id}, 'To do', 'TO DO', 'gray', 'todo', 0, true)
             """);
         return id;
     }
@@ -306,18 +308,32 @@ public sealed class ProjectTaskSchemaTests(
         Guid projectId,
         Guid creatorId,
         Guid? parentId = null,
-        Guid? taskId = null)
+        Guid? taskId = null,
+        Guid? statusId = null)
     {
         var id = taskId ?? Guid.NewGuid();
         await context.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO public.tasks
                 (id, workspace_id, project_id, parent_task_id,
-                 created_by_user_id, title, sort_key, created_at, updated_at)
+                 created_by_user_id, title, status_id, sort_key, created_at, updated_at)
             VALUES
                 ({id}, {workspaceId}, {projectId}, {parentId},
-                 {creatorId}, 'Task', 0, {Now}, {Now})
+                 {creatorId}, 'Task', {statusId ?? projectId}, 0, {Now}, {Now})
             """);
         return id;
+    }
+
+    [Fact]
+    public async Task StatusMustShareWorkspaceAndProject()
+    {
+        var scenario = await CreateScenarioAsync();
+        await using var context = database.CreateContext();
+        var project = await InsertProjectAsync(context, scenario.FirstWorkspaceId, "First");
+        var other = await InsertProjectAsync(context, scenario.FirstWorkspaceId, "Other");
+
+        await AssertConstraintAsync("fk_tasks_project_status", PostgresErrorCodes.ForeignKeyViolation,
+            () => InsertTaskAsync(context, scenario.FirstWorkspaceId, project, scenario.OwnerId,
+                statusId: other));
     }
 
     private static async Task<Guid> InsertLabelAsync(

@@ -1,7 +1,8 @@
 import { Dialog } from '@base-ui/react/dialog'
+import { Toast } from '@base-ui/react/toast'
 import { IconArrowUpRight, IconPencil, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import {
   createTaskApi,
   type TaskDraft,
@@ -22,15 +23,10 @@ type TaskDetailsPanelContentProps = {
   taskId?: string
 }
 
-type TaskFeedback = {
-  variant: 'success' | 'error'
-  message: string
-}
-
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
-  const location = useLocation()
-  const { workspace, project, tasks, saveTask } = useTaskListRoute()
+  const { add: notify } = Toast.useToastManager()
+  const { workspace, project, tasks, statuses, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
   const api = useMemo(() => createTaskApi(client), [client])
   const cachedTask = tasks?.find(
@@ -48,28 +44,10 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [isSaving, setSaving] = useState(false)
   const [isEditing, setEditing] = useState(false)
   const [isEditBusy, setEditBusy] = useState(false)
-  const [feedback, setFeedback] = useState<TaskFeedback | undefined>(() => {
-    const state: unknown = location.state
-    if (
-      state &&
-      typeof state === 'object' &&
-      'success' in state &&
-      typeof state.success === 'string'
-    ) {
-      return { variant: 'success', message: state.success }
-    }
-    return undefined
-  })
   const [historyVersion, setHistoryVersion] = useState(0)
   const [staleTask, setStaleTask] = useState<WorkTask>()
   const canManage = canManageTasks(workspace.role)
   const tasksPath = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks`
-
-  useEffect(() => {
-    if (feedback?.variant !== 'success') return
-    const timeout = window.setTimeout(() => setFeedback(undefined), 5000)
-    return () => window.clearTimeout(timeout)
-  }, [feedback])
 
   useEffect(() => {
     if (!taskId || cachedTask) return
@@ -130,16 +108,16 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   ) {
     if (!canManage || isSaving) return false
     setSaving(true)
-    setFeedback(undefined)
     try {
       await action()
-      setFeedback({ variant: 'success', message: successMessage })
+      notify({ title: successMessage, type: 'success' })
       setHistoryVersion((version) => version + 1)
       return true
     } catch (reason: unknown) {
-      setFeedback({
-        variant: 'error',
-        message: taskActionError(
+      notify({
+        type: 'error',
+        priority: 'high',
+        title: taskActionError(
           reason,
           'Unable to save this change. Please try again.',
         ),
@@ -167,11 +145,11 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   }
 
   function toggleSubtask(child: WorkTask, isDone: boolean) {
-    void updateTask(
-      child,
-      { status: isDone ? 'done' : 'todo' },
-      'Subtask updated.',
+    const status = statuses?.find((item) =>
+      isDone ? item.category === 'done' : item.isDefault,
     )
+    if (status)
+      void updateTask(child, { statusId: status.id }, 'Subtask updated.')
   }
 
   function reloadTask(item: WorkTask) {
@@ -244,6 +222,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
               {task && !notFound && !error ? (
                 <TaskDetailsView
                   task={task}
+                  statuses={statuses}
                   heading={heading}
                   disabled={isSaving || isEditing || !!staleTask}
                   onUpdate={
@@ -260,10 +239,6 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                           setEditing(false)
                           if (!savedTask) return
                           setLoadedTask(savedTask)
-                          setFeedback({
-                            variant: 'success',
-                            message: 'Task updated.',
-                          })
                           setHistoryVersion((version) => version + 1)
                         }}
                       />
@@ -362,26 +337,6 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                 </div>
               )}
             </div>
-            {feedback && (
-              <div className="td-task-details__toast">
-                <Alert variant={feedback.variant}>
-                  <div className="td-task-details__toast-content">
-                    <span
-                      role={feedback.variant === 'error' ? 'alert' : 'status'}
-                    >
-                      {feedback.message}
-                    </span>
-                    <IconButton
-                      size="small"
-                      aria-label="Dismiss notification"
-                      onClick={() => setFeedback(undefined)}
-                    >
-                      <IconX />
-                    </IconButton>
-                  </div>
-                </Alert>
-              </div>
-            )}
           </Dialog.Popup>
         </Dialog.Viewport>
       </Dialog.Portal>

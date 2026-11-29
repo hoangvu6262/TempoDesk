@@ -1,6 +1,7 @@
 import type { AxiosInstance } from 'axios'
+import type { ProjectTaskStatus } from './project-task-status-api'
 
-export type TaskStatus = 'todo' | 'in_progress' | 'done'
+export type { TaskStatus } from './project-task-status-api'
 export type TaskPriority = 'none' | 'low' | 'medium' | 'high' | 'urgent'
 
 export type TaskAssignee = { userId: string; email: string }
@@ -26,7 +27,7 @@ export type WorkTask = {
   title: string
   description: string | null
   priority: TaskPriority
-  status: TaskStatus
+  status: ProjectTaskStatus
   startDate: string | null
   dueDate: string | null
   estimatedMinutes: number | null
@@ -44,7 +45,7 @@ export type TaskDraft = {
   title: string
   description: string | null
   priority: TaskPriority
-  status: TaskStatus
+  statusId: string | null
   startDate: string | null
   dueDate: string | null
   estimatedMinutes: number | null
@@ -65,7 +66,7 @@ export type TaskApi = {
   getTask(workspaceId: string, taskId: string): Promise<WorkTask>
   moveTask(
     task: WorkTask,
-    status: TaskStatus,
+    statusId: string,
     beforeTaskId: string | null,
   ): Promise<void>
   createTask(
@@ -96,10 +97,10 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
       ).data,
     getTask: async (workspaceId, taskId) =>
       (await client.get<WorkTask>(taskPath(workspaceId, taskId))).data,
-    moveTask: async (task, status, beforeTaskId) => {
+    moveTask: async (task, statusId, beforeTaskId) => {
       await client.patch(
         taskPath(task.workspaceId, task.id),
-        { status, boardPosition: { beforeTaskId } },
+        { statusId, boardPosition: { beforeTaskId } },
         { headers: { 'If-Match': `"${task.rowVersion}"` } },
       )
     },

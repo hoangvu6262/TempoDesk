@@ -226,6 +226,7 @@ public sealed class TaskCollaborationTests(
         };
         await using var context = database.CreateContext();
         context.Projects.Add(project);
+        context.ProjectTaskStatuses.AddRange(ProjectTaskStatus.Defaults(project));
         await context.SaveChangesAsync();
         var task = await Service(context).CreateAsync(
             scenario.MemberUserId,
@@ -233,7 +234,7 @@ public sealed class TaskCollaborationTests(
             project.Id,
             new TaskMutation(
                 "Task", null, WorkItemPriorityValues.None,
-                WorkItemStatusValues.Todo, null, null, null, null));
+                null, null, null, null, null));
         return (scenario, task.Value!.Id);
     }
 

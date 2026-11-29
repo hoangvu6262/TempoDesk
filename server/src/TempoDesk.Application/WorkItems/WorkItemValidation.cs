@@ -11,13 +11,6 @@ public static class WorkItemValidation
         WorkItemPriorityValues.Urgent
     ];
 
-    private static readonly HashSet<string> Statuses =
-    [
-        WorkItemStatusValues.Todo,
-        WorkItemStatusValues.InProgress,
-        WorkItemStatusValues.Done
-    ];
-
     public static TextValidationResult ProjectName(string? name) =>
         RequiredText(name, "name", WorkItemLimits.ProjectName);
 
@@ -45,8 +38,8 @@ public static class WorkItemValidation
         if (task.Priority is null || !Priorities.Contains(task.Priority))
             errors["priority"] = ["Priority is invalid."];
 
-        if (task.Status is null || !Statuses.Contains(task.Status))
-            errors["status"] = ["Status is invalid."];
+        if (task.StatusId == Guid.Empty)
+            errors["statusId"] = ["Status is invalid."];
 
         if (task.StartDate is not null && task.DueDate is not null &&
             task.DueDate < task.StartDate)

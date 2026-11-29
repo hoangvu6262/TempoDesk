@@ -1,14 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Outlet, useMatch, useNavigate } from 'react-router'
+import { Toast } from '@base-ui/react/toast'
+import { IconAdjustmentsHorizontal, IconSquarePlus } from '@tabler/icons-react'
 import {
-  createTaskApi,
-  type TaskStatus,
-  type WorkTask,
-} from '../../../api/task-api'
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
+import { Outlet, useMatch, useNavigate } from 'react-router'
+import { createTaskApi, type WorkTask } from '../../../api/task-api'
+import {
+  projectTaskStatusApi,
+  type ProjectTaskStatus,
+} from '../../../api/project-task-status-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
+import { canManageProjects } from '../../projects/project-permissions'
+import { BoardSettings } from '../components/BoardSettings'
 import { TaskBoardToolbar } from '../components/TaskBoardToolbar'
+import { TaskIconAction } from '../components/TaskIconAction'
 import { TaskBoard } from '../components/TaskList'
 import {
   useProjectTaskRoute,
@@ -19,7 +31,13 @@ import { canManageTasks } from '../task-permissions'
 import './TaskPages.scss'
 
 export function ProjectTasksPage() {
+  const { workspace, project } = useProjectTaskRoute()
+  return <ProjectTasksBoard key={`${workspace.id}/${project.id}`} />
+}
+
+function ProjectTasksBoard() {
   const navigate = useNavigate()
+  const { add: notify } = Toast.useToastManager()
   const { workspace, project } = useProjectTaskRoute()
   const taskCreateMatch = useMatch(
     `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/new`,
@@ -27,20 +45,38 @@ export function ProjectTasksPage() {
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
+  const statusApi = useMemo(
+    () => projectTaskStatusApi(client, workspace.id, project.id),
+    [client, workspace.id, project.id],
+  )
   const [tasks, setTasks] = useState<WorkTask[]>()
+  const [statuses, setStatuses] = useState<ProjectTaskStatus[]>()
   const [error, setError] = useState<string>()
   const [loadVersion, setLoadVersion] = useState(0)
   const [moving, setMoving] = useState(false)
-  const [moveError, setMoveError] = useState<string>()
   const [view, setView] = useState(EMPTY_BOARD_VIEW)
+  const [settingsEntry, setSettingsEntry] = useState<'add' | 'list'>()
+  const settingsTrigger = useRef<HTMLButtonElement>(null)
   const canManage = canManageTasks(workspace.role)
+  const canConfigure = canManageProjects(workspace.role)
+
+  function openSettings(
+    entry: 'add' | 'list',
+    event: MouseEvent<HTMLButtonElement>,
+  ) {
+    settingsTrigger.current = event.currentTarget
+    setSettingsEntry(entry)
+  }
 
   useEffect(() => {
     let active = true
-    void api
-      .listTasks(workspace.id, project.id)
-      .then((items) => {
+    void Promise.all([
+      api.listTasks(workspace.id, project.id),
+      statusApi.list(),
+    ])
+      .then(([items, columns]) => {
         if (active) {
+          setStatuses(columns)
           setTasks((current) =>
             current
               ? [
@@ -77,18 +113,26 @@ export function ProjectTasksPage() {
     return () => {
       active = false
     }
-  }, [api, loadVersion, navigate, project.id, refreshWorkspaces, workspace.id])
+  }, [
+    api,
+    loadVersion,
+    navigate,
+    project.id,
+    refreshWorkspaces,
+    statusApi,
+    workspace.id,
+  ])
 
   function retry() {
     setTasks(undefined)
+    setStatuses(undefined)
     setError(undefined)
-    setMoveError(undefined)
     setLoadVersion((value) => value + 1)
   }
 
-  function openCreate(status: TaskStatus) {
+  function openCreate(status?: string) {
     const path = `/app/workspaces/${encodeURIComponent(workspace.id)}/projects/${encodeURIComponent(project.id)}/tasks/new`
-    navigate(`${path}?status=${encodeURIComponent(status)}`)
+    navigate(status ? `${path}?statusId=${encodeURIComponent(status)}` : path)
   }
 
   const saveTask = useCallback(
@@ -109,28 +153,46 @@ export function ProjectTasksPage() {
 
   async function moveTask(
     task: WorkTask,
-    status: TaskStatus,
+    status: string,
     beforeTaskId: string | null,
   ) {
     if (moving || !canManage) return
     setMoving(true)
-    setMoveError(undefined)
     try {
       await api.moveTask(task, status, beforeTaskId)
+      notify({ title: 'Task moved.', type: 'success' })
     } catch (reason) {
-      setMoveError(
-        reason instanceof ApiError && reason.status === 409
-          ? 'This task changed while you were moving it. Try again.'
-          : 'Unable to move the task. Please try again.',
-      )
+      notify({
+        type: 'error',
+        priority: 'high',
+        title:
+          reason instanceof ApiError && reason.status === 409
+            ? 'This task changed while you were moving it. Try again.'
+            : 'Unable to move the task. Please try again.',
+      })
     }
     try {
-      setTasks(await api.listTasks(workspace.id, project.id))
+      await refreshBoard()
     } catch {
       setError('Unable to refresh tasks. Please try again.')
     } finally {
       setMoving(false)
     }
+  }
+
+  async function refreshBoard() {
+    const [items, columns] = await Promise.all([
+      api.listTasks(workspace.id, project.id),
+      statusApi.list(),
+    ])
+    setTasks(items)
+    setStatuses(columns)
+    setView((current) => ({
+      ...current,
+      statusIds: current.statusIds.filter((id) =>
+        columns.some((column) => column.id === id),
+      ),
+    }))
   }
 
   let content
@@ -143,7 +205,7 @@ export function ProjectTasksPage() {
         </Button>
       </Alert>
     )
-  } else if (!tasks) {
+  } else if (!tasks || !statuses) {
     content = (
       <div className="td-task-workspace__state" role="status">
         <Spinner /> Loading tasks…
@@ -160,11 +222,40 @@ export function ProjectTasksPage() {
     const hasActiveView = !!(
       view.query.trim() ||
       view.priorities.length ||
-      view.assigneeIds.length
+      view.assigneeIds.length ||
+      view.statusIds.length
     )
     content = (
       <>
-        <TaskBoardToolbar tasks={tasks} view={view} onChange={setView} />
+        <div className="td-board-options">
+          <TaskBoardToolbar
+            tasks={tasks}
+            statuses={statuses}
+            view={view}
+            onChange={setView}
+          />
+          <div className="td-board-options__actions">
+            {canManage && !taskCreateMatch && (
+              <TaskIconAction
+                label="New task"
+                variant="primary"
+                onClick={() => openCreate()}
+              >
+                <IconSquarePlus aria-hidden="true" />
+              </TaskIconAction>
+            )}
+            {canConfigure && (
+              <TaskIconAction
+                label="Board settings"
+                variant="secondary"
+                aria-haspopup="dialog"
+                onClick={(event) => openSettings('list', event)}
+              >
+                <IconAdjustmentsHorizontal aria-hidden="true" />
+              </TaskIconAction>
+            )}
+          </div>
+        </div>
         {hasActiveView && visibleTaskIds.size === 0 && (
           <div className="td-task-toolbar__empty">
             <span role="status">No matching tasks</span>
@@ -179,13 +270,27 @@ export function ProjectTasksPage() {
         )}
         <TaskBoard
           tasks={tasks}
+          statuses={statuses}
           visibleTaskIds={visibleTaskIds}
           workspaceId={workspace.id}
           projectId={project.id}
           moving={moving}
           onMove={canManage ? moveTask : undefined}
           onCreate={canManage && !taskCreateMatch ? openCreate : undefined}
+          onAddStatus={
+            canConfigure ? (event) => openSettings('add', event) : undefined
+          }
         />
+        {canConfigure && settingsEntry && (
+          <BoardSettings
+            initialPanel={settingsEntry}
+            finalFocus={settingsTrigger}
+            onClose={() => setSettingsEntry(undefined)}
+            statuses={statuses}
+            api={statusApi}
+            refresh={refreshBoard}
+          />
+        )}
       </>
     )
   }
@@ -193,11 +298,6 @@ export function ProjectTasksPage() {
   return (
     <section className="td-task-workspace" aria-labelledby="project-board-tab">
       <div className="td-task-workspace__list">
-        {moveError && !error && (
-          <Alert variant="error" role="alert" title="Task move failed">
-            <p>{moveError}</p>
-          </Alert>
-        )}
         {moving && <p role="status">Saving task position…</p>}
         {content}
       </div>
@@ -207,6 +307,7 @@ export function ProjectTasksPage() {
             workspace,
             project,
             tasks,
+            statuses,
             saveTask,
           } satisfies TaskListRouteContext
         }

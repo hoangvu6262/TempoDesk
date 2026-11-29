@@ -31,6 +31,10 @@ public sealed record AssigneeSummary(Guid UserId, string Email);
 
 public sealed record LabelSummary(Guid Id, string Name);
 
+public sealed record ProjectTaskStatusSummary(
+    Guid Id, string Name, string Color, string Category,
+    decimal SortKey, bool IsDefault, long RowVersion);
+
 public sealed record TaskSummary(
     Guid Id,
     Guid WorkspaceId,
@@ -39,7 +43,7 @@ public sealed record TaskSummary(
     string Title,
     string? Description,
     string Priority,
-    string Status,
+    ProjectTaskStatusSummary Status,
     DateOnly? StartDate,
     DateOnly? DueDate,
     int? EstimatedMinutes,
@@ -56,7 +60,7 @@ public sealed record TaskMutation(
     string? Title,
     string? Description,
     string? Priority,
-    string? Status,
+    Guid? StatusId,
     DateOnly? StartDate,
     DateOnly? DueDate,
     int? EstimatedMinutes,
@@ -66,7 +70,7 @@ public sealed record TaskPatch(
     FieldUpdate<string> Title,
     FieldUpdate<string?> Description,
     FieldUpdate<string> Priority,
-    FieldUpdate<string> Status,
+    FieldUpdate<Guid?> StatusId,
     FieldUpdate<DateOnly?> StartDate,
     FieldUpdate<DateOnly?> DueDate,
     FieldUpdate<int?> EstimatedMinutes,

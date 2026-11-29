@@ -36,7 +36,7 @@ public sealed class TasksController(
             request.Title,
             request.Description,
             request.Priority ?? WorkItemPriorityValues.None,
-            request.Status ?? WorkItemStatusValues.Todo,
+            request.StatusId,
             request.StartDate,
             request.DueDate,
             request.EstimatedMinutes,
@@ -154,9 +154,11 @@ public sealed class TasksController(
         Read(WorkItemControllerSupport.TryRequiredString(
             Present(request.Priority), out var priority, out var priorityError),
             "priority", priorityError, found);
-        Read(WorkItemControllerSupport.TryRequiredString(
-            Present(request.Status), out var status, out var statusError),
-            "status", statusError, found);
+        Read(WorkItemControllerSupport.TryNullableGuid(
+            Present(request.StatusId), out var status, out var statusError),
+            "statusId", statusError, found);
+        if (status.IsSpecified && status.Value is null)
+            found["statusId"] = ["Status is required."];
         Read(WorkItemControllerSupport.TryNullableDate(
             Present(request.StartDate), out var startDate, out var startDateError),
             "startDate", startDateError, found);

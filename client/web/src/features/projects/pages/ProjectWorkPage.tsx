@@ -5,7 +5,7 @@ import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Spinner } from '../../../ui'
 import { useProjectTaskRoute } from '../../tasks/routes/task-route-context'
-import { formatTaskDate, taskStatusLabel } from '../../tasks/task-display'
+import { formatTaskDate } from '../../tasks/task-display'
 import { ProjectSummary } from '../components/ProjectSummary'
 import './ProjectWorkPage.scss'
 
@@ -114,7 +114,7 @@ function ProjectWorkList({
 }) {
   const { label, empty } = WORK_VIEWS[view]
   const workItems = tasks.filter((task) => {
-    if (view === 'backlog') return task.status === 'todo'
+    if (view === 'backlog') return task.status.category === 'todo'
     if (view === 'calendar') return task.dueDate !== null
     return task.startDate !== null || task.dueDate !== null
   })
@@ -148,7 +148,7 @@ function ProjectWorkList({
                       {task.title}
                     </Link>
                   </td>
-                  <td>{taskStatusLabel(task.status)}</td>
+                  <td>{task.status.name}</td>
                   {view === 'timeline' && (
                     <td>{formatTaskDate(task.startDate)}</td>
                   )}
