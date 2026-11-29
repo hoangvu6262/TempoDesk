@@ -1,3 +1,4 @@
+import { Toast } from '@base-ui/react/toast'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Outlet, useMatch, useNavigate } from 'react-router'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
@@ -27,6 +28,7 @@ export function ProjectTasksPage() {
 
 function ProjectTasksBoard() {
   const navigate = useNavigate()
+  const { add: notify } = Toast.useToastManager()
   const { workspace, project } = useProjectTaskRoute()
   const taskCreateMatch = useMatch(
     `/app/workspaces/${workspace.id}/projects/${project.id}/tasks/new`,
@@ -43,7 +45,6 @@ function ProjectTasksBoard() {
   const [error, setError] = useState<string>()
   const [loadVersion, setLoadVersion] = useState(0)
   const [moving, setMoving] = useState(false)
-  const [moveError, setMoveError] = useState<string>()
   const [view, setView] = useState(EMPTY_BOARD_VIEW)
   const canManage = canManageTasks(workspace.role)
 
@@ -106,7 +107,6 @@ function ProjectTasksBoard() {
     setTasks(undefined)
     setStatuses(undefined)
     setError(undefined)
-    setMoveError(undefined)
     setLoadVersion((value) => value + 1)
   }
 
@@ -138,15 +138,18 @@ function ProjectTasksBoard() {
   ) {
     if (moving || !canManage) return
     setMoving(true)
-    setMoveError(undefined)
     try {
       await api.moveTask(task, status, beforeTaskId)
+      notify({ title: 'Task moved.', type: 'success' })
     } catch (reason) {
-      setMoveError(
-        reason instanceof ApiError && reason.status === 409
-          ? 'This task changed while you were moving it. Try again.'
-          : 'Unable to move the task. Please try again.',
-      )
+      notify({
+        type: 'error',
+        priority: 'high',
+        title:
+          reason instanceof ApiError && reason.status === 409
+            ? 'This task changed while you were moving it. Try again.'
+            : 'Unable to move the task. Please try again.',
+      })
     }
     try {
       await refreshBoard()
@@ -253,11 +256,6 @@ function ProjectTasksBoard() {
   return (
     <section className="td-task-workspace" aria-labelledby="project-board-tab">
       <div className="td-task-workspace__list">
-        {moveError && !error && (
-          <Alert variant="error" role="alert" title="Task move failed">
-            <p>{moveError}</p>
-          </Alert>
-        )}
         {moving && <p role="status">Saving task position…</p>}
         {content}
       </div>

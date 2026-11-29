@@ -1,4 +1,5 @@
 import { Dialog } from '@base-ui/react/dialog'
+import { Toast } from '@base-ui/react/toast'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router'
 import {
@@ -152,6 +153,7 @@ function TaskFormPanel({
   }
 }) {
   const [originalTask] = useState(initialTask)
+  const { add: notify } = Toast.useToastManager()
   const navigate = useNavigate()
   const { workspace, project, statuses, saveTask } = useTaskListRoute()
   const { client } = useApiRuntime()
@@ -304,19 +306,20 @@ function TaskFormPanel({
         )
         return
       }
+      notify({
+        title: originalTask
+          ? 'Task updated.'
+          : parentTaskId
+            ? 'Subtask created.'
+            : 'Task created.',
+        type: 'success',
+      })
       if (embedded) {
         embedded.onFinish(task)
         return
       }
       navigate(`${tasksPath}/${encodeURIComponent(task.id)}`, {
         replace: true,
-        state: {
-          success: originalTask
-            ? 'Task updated.'
-            : parentTaskId
-              ? 'Subtask created.'
-              : 'Task created.',
-        },
       })
     } catch (reason: unknown) {
       setServerError(reason)

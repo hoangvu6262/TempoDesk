@@ -101,12 +101,56 @@ test('Custom Board status and replacement survive reload', async ({
   await expect(page.getByRole('combobox', { name: 'Task status' })).toHaveText(
     'To do',
   )
-  await page.keyboard.press('Escape')
+  const notifications = page.getByRole('region', {
+    name: 'Notifications',
+    includeHidden: true,
+  })
+  await expect(
+    notifications.getByText('Task created.', { exact: true }),
+  ).toHaveCount(1)
+  await page.getByRole('button', { name: 'Close task details' }).click()
+  await expect(
+    page.getByRole('button', { name: 'Close task details' }),
+  ).toHaveCount(0)
+  await expect(
+    notifications.getByText('Task created.', { exact: true }),
+  ).toBeVisible()
+  await notifications
+    .getByRole('button', { name: 'Dismiss notification' })
+    .click()
+  await expect(
+    notifications.getByText('Task created.', { exact: true }),
+  ).toHaveCount(0)
   const reviewColumn = page.getByRole('region', { name: 'Review', exact: true })
-  await page
+  const card = page
     .getByRole('region', { name: 'To do', exact: true })
     .getByRole('link', { name: /^Review me\b/ })
-    .dragTo(reviewColumn, { targetPosition: { x: 16, y: 16 } })
+  const taskRequest = '**/api/workspaces/*/tasks/*'
+  await page.route(taskRequest, (route) =>
+    route.request().method() === 'PATCH'
+      ? route.fulfill({ status: 409 })
+      : route.continue(),
+  )
+  await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        /\/projects\/[^/]+\/tasks$/.test(response.url()) &&
+        response.ok(),
+    ),
+    card.dragTo(reviewColumn, { targetPosition: { x: 16, y: 16 } }),
+  ])
+  await expect(
+    notifications.getByText(
+      'This task changed while you were moving it. Try again.',
+    ),
+  ).toBeVisible()
+  await expect(card).toHaveAttribute('draggable', 'true')
+  await page.unroute(taskRequest)
+  await card.dragTo(reviewColumn, { targetPosition: { x: 16, y: 16 } })
+  await expect(
+    notifications.getByText('Task moved.', { exact: true }),
+  ).toBeVisible()
   await expect(
     reviewColumn.getByRole('link', { name: /^Review me\b/ }),
   ).toBeVisible()
@@ -254,6 +298,11 @@ for (const scope of ['personal', 'team'] as const) {
     await expect(
       page.getByRole('combobox', { name: 'Task status' }),
     ).toHaveText('Done')
+    await expect(
+      page
+        .getByRole('region', { name: 'Notifications', includeHidden: true })
+        .getByText('Status updated.', { exact: true }),
+    ).toBeVisible()
 
     const myWork =
       scope === 'team' ? await browser.newContext({ baseURL }) : context
