@@ -88,9 +88,55 @@ test('Custom Board status and replacement survive reload', async ({
   await page.getByLabel('Project name').fill(`Custom board ${id}`)
   await page.getByRole('button', { name: 'Create project' }).click()
   await page.getByRole('link', { name: 'Board', exact: true }).click()
-  await page.getByRole('button', { name: 'Add status', exact: true }).click()
+  const toolbar = page.locator('.td-board-options')
+  const settingsButton = toolbar.getByRole('button', { name: 'Board settings' })
+  const newTaskButton = toolbar.getByRole('button', { name: 'New task' })
+  await expect(settingsButton).toHaveText('')
+  await expect(newTaskButton).toHaveText('')
+  const [toolbarBox, searchBox, buttonBox] = await Promise.all([
+    toolbar.boundingBox(),
+    toolbar.getByRole('searchbox', { name: 'Search board' }).boundingBox(),
+    settingsButton.boundingBox(),
+  ])
+  expect(buttonBox!.x + buttonBox!.width).toBeCloseTo(
+    toolbarBox!.x + toolbarBox!.width,
+    0,
+  )
+  expect(buttonBox!.y + buttonBox!.height / 2).toBeCloseTo(
+    searchBox!.y + searchBox!.height / 2,
+    0,
+  )
+  const board = page.locator('.td-task-board')
+  const addStatus = board.getByRole('button', {
+    name: 'Add status',
+    exact: true,
+  })
+  await expect(addStatus).toBeVisible()
+  await expect(addStatus).toHaveText('')
+  await expect(board.locator(':scope > :last-child')).toHaveAccessibleName(
+    'Add status',
+  )
+  await page.setViewportSize({ width: 900, height: 900 })
+  await addStatus.hover()
+  expect(await board.evaluate((element) => element.scrollLeft)).toBeGreaterThan(
+    0,
+  )
+  await expect(
+    page.getByRole('tooltip').filter({ hasText: 'Add status' }),
+  ).toBeVisible()
+  await page.setViewportSize({ width: 1600, height: 900 })
+  await addStatus.click()
   await page.getByLabel('Status name').fill('Review')
-  await page.getByLabel('Category').selectOption('in_progress')
+  const color = page.getByRole('combobox', { name: 'Color' })
+  await color.click()
+  const blue = page.getByRole('option', { name: 'Blue', exact: true })
+  const blueSwatch = blue.locator('[data-color="blue"]')
+  await expect(blueSwatch).toBeVisible()
+  await expect(blueSwatch).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await blue.click()
+  await expect(color.locator('[data-color="blue"]')).toBeVisible()
+  await page.getByRole('combobox', { name: 'Category' }).click()
+  await page.getByRole('option', { name: 'In progress', exact: true }).click()
   await page.getByRole('button', { name: 'Create status' }).click()
   await expect(
     page.getByRole('region', { name: 'Review', exact: true }),
@@ -155,9 +201,21 @@ test('Custom Board status and replacement survive reload', async ({
     reviewColumn.getByRole('link', { name: /^Review me\b/ }),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Board settings' }).click()
+  const settings = page.getByRole('dialog', {
+    name: 'Board settings',
+    exact: true,
+  })
+  await expect(settings).toBeVisible()
+  const settingsBox = await settings.boundingBox()
+  expect(settingsBox!.x + settingsBox!.width).toBeCloseTo(
+    page.viewportSize()!.width,
+    0,
+  )
   await page.getByRole('button', { name: 'Edit Review' }).click()
   await page.getByLabel('Status name').fill('Peer review')
-  await page.getByLabel('Color').selectOption('purple')
+  await color.click()
+  await page.getByRole('option', { name: 'Purple', exact: true }).click()
+  await expect(color.locator('[data-color="purple"]')).toBeVisible()
   await page.getByRole('button', { name: 'Save status' }).click()
   await page.getByRole('button', { name: 'Move Peer review left' }).click()
   await expect(page.locator('.td-task-board__column').nth(2)).toHaveAttribute(
@@ -175,7 +233,8 @@ test('Custom Board status and replacement survive reload', async ({
   await page.getByRole('button', { name: 'Board settings' }).click()
   await page.getByRole('button', { name: 'Delete Peer review' }).click()
   await expect(page.getByText('1 task affected')).toBeVisible()
-  await page.getByLabel('Replacement status').selectOption({ label: 'Done' })
+  await page.getByRole('combobox', { name: 'Replacement status' }).click()
+  await page.getByRole('option', { name: 'Done', exact: true }).click()
   await page.getByText('I understand that the category will change').click()
   await page.getByRole('button', { name: 'Delete status', exact: true }).click()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
@@ -249,6 +308,8 @@ for (const scope of ['personal', 'team'] as const) {
     await page.getByLabel('Project name').fill(`Release ${id}`)
     await page.getByRole('button', { name: 'Create project' }).click()
     await page.getByRole('link', { name: 'Board', exact: true }).click()
+    await expect(page).toHaveURL(/\/tasks$/)
+    const boardUrl = page.url()
     await page.getByRole('button', { name: 'Create task in To do' }).click()
     await page.getByLabel('Title').fill(task)
     await page.getByRole('button', { name: 'Create task', exact: true }).click()
@@ -318,7 +379,19 @@ for (const scope of ['personal', 'team'] as const) {
       ).toBeVisible()
       const childLink = workPage.getByRole('link', { name: child, exact: true })
       if (scope === 'personal') await expect(childLink).toBeVisible()
-      else await expect(childLink).toHaveCount(0)
+      else {
+        await expect(childLink).toHaveCount(0)
+        await workPage.goto(boardUrl)
+        await expect(
+          workPage.getByRole('button', { name: 'New task' }),
+        ).toBeVisible()
+        await expect(
+          workPage.getByRole('button', { name: 'Add status' }),
+        ).toHaveCount(0)
+        await expect(
+          workPage.getByRole('button', { name: 'Board settings' }),
+        ).toHaveCount(0)
+      }
     } finally {
       if (scope === 'team') await myWork.close()
     }

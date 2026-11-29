@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Button, FormField } from '../../../ui'
 import { previewTaskDescription } from '../task-preview'
 import { getTaskRichTextPlainValue, readTaskRichText } from '../task-rich-text'
-import { TaskDetailIconAction } from './TaskDetailIconAction'
+import { TaskIconAction } from './TaskIconAction'
 import { TaskRichTextContent } from './TaskRichTextContent'
 import { TaskRichTextEditor } from './TaskRichTextEditor'
 
@@ -71,7 +71,7 @@ export function TaskDescription({
           )}
         </div>
         {onSave && draft === undefined && (
-          <TaskDetailIconAction
+          <TaskIconAction
             label="Edit description"
             disabled={disabled}
             onClick={() => {
@@ -80,7 +80,7 @@ export function TaskDescription({
             }}
           >
             <IconPencil />
-          </TaskDetailIconAction>
+          </TaskIconAction>
         )}
       </div>
       <div

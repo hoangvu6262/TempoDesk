@@ -1,5 +1,13 @@
 import { Toast } from '@base-ui/react/toast'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { IconAdjustmentsHorizontal, IconSquarePlus } from '@tabler/icons-react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type MouseEvent,
+} from 'react'
 import { Outlet, useMatch, useNavigate } from 'react-router'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import {
@@ -12,6 +20,7 @@ import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { canManageProjects } from '../../projects/project-permissions'
 import { BoardSettings } from '../components/BoardSettings'
 import { TaskBoardToolbar } from '../components/TaskBoardToolbar'
+import { TaskIconAction } from '../components/TaskIconAction'
 import { TaskBoard } from '../components/TaskList'
 import {
   useProjectTaskRoute,
@@ -46,7 +55,18 @@ function ProjectTasksBoard() {
   const [loadVersion, setLoadVersion] = useState(0)
   const [moving, setMoving] = useState(false)
   const [view, setView] = useState(EMPTY_BOARD_VIEW)
+  const [settingsEntry, setSettingsEntry] = useState<'add' | 'list'>()
+  const settingsTrigger = useRef<HTMLButtonElement>(null)
   const canManage = canManageTasks(workspace.role)
+  const canConfigure = canManageProjects(workspace.role)
+
+  function openSettings(
+    entry: 'add' | 'list',
+    event: MouseEvent<HTMLButtonElement>,
+  ) {
+    settingsTrigger.current = event.currentTarget
+    setSettingsEntry(entry)
+  }
 
   useEffect(() => {
     let active = true
@@ -214,18 +234,27 @@ function ProjectTasksBoard() {
             view={view}
             onChange={setView}
           />
-          {canManage && !taskCreateMatch && (
-            <Button size="small" onClick={() => openCreate()}>
-              New task
-            </Button>
-          )}
-          {canManageProjects(workspace.role) && (
-            <BoardSettings
-              statuses={statuses}
-              api={statusApi}
-              refresh={refreshBoard}
-            />
-          )}
+          <div className="td-board-options__actions">
+            {canManage && !taskCreateMatch && (
+              <TaskIconAction
+                label="New task"
+                variant="primary"
+                onClick={() => openCreate()}
+              >
+                <IconSquarePlus aria-hidden="true" />
+              </TaskIconAction>
+            )}
+            {canConfigure && (
+              <TaskIconAction
+                label="Board settings"
+                variant="secondary"
+                aria-haspopup="dialog"
+                onClick={(event) => openSettings('list', event)}
+              >
+                <IconAdjustmentsHorizontal aria-hidden="true" />
+              </TaskIconAction>
+            )}
+          </div>
         </div>
         {hasActiveView && visibleTaskIds.size === 0 && (
           <div className="td-task-toolbar__empty">
@@ -248,7 +277,20 @@ function ProjectTasksBoard() {
           moving={moving}
           onMove={canManage ? moveTask : undefined}
           onCreate={canManage && !taskCreateMatch ? openCreate : undefined}
+          onAddStatus={
+            canConfigure ? (event) => openSettings('add', event) : undefined
+          }
         />
+        {canConfigure && settingsEntry && (
+          <BoardSettings
+            initialPanel={settingsEntry}
+            finalFocus={settingsTrigger}
+            onClose={() => setSettingsEntry(undefined)}
+            statuses={statuses}
+            api={statusApi}
+            refresh={refreshBoard}
+          />
+        )}
       </>
     )
   }

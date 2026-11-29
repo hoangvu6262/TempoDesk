@@ -1,5 +1,6 @@
 import { Dialog } from '@base-ui/react/dialog'
-import { useState, type FormEvent } from 'react'
+import { IconX } from '@tabler/icons-react'
+import { useState, type FormEvent, type RefObject } from 'react'
 import {
   statusColors,
   statusVersion,
@@ -9,21 +10,54 @@ import {
   type TaskStatus,
 } from '../../../api/project-task-status-api'
 import { ApiError } from '../../../lib/api'
-import { Alert, Button, Checkbox, Input } from '../../../ui'
+import {
+  Alert,
+  Button,
+  Checkbox,
+  FormField,
+  IconButton,
+  Input,
+  Select,
+} from '../../../ui'
 import { taskStatusLabel } from '../task-display'
 
 type Panel = 'list' | 'add' | 'edit' | 'delete'
 
+const colorOptions = statusColors.map((color) => ({
+  value: color,
+  label: color[0].toUpperCase() + color.slice(1),
+  icon: (
+    <span
+      className="td-board-settings__swatch"
+      data-color={color}
+      aria-hidden="true"
+    />
+  ),
+}))
+
+const categoryOptions = (['todo', 'in_progress', 'done'] as const).map(
+  (value) => ({
+    value,
+    label: taskStatusLabel(value),
+  }),
+)
+
 export function BoardSettings({
+  initialPanel,
+  finalFocus,
+  onClose,
   statuses,
   api,
   refresh,
 }: {
+  initialPanel: 'list' | 'add'
+  finalFocus: RefObject<HTMLButtonElement | null>
+  onClose: () => void
   statuses: ProjectTaskStatus[]
   api: ReturnType<typeof projectTaskStatusApi>
   refresh: () => Promise<void>
 }) {
-  const [panel, setPanel] = useState<Panel>()
+  const [panel, setPanel] = useState<Panel>(initialPanel)
   const [selected, setSelected] = useState<ProjectTaskStatus>()
   const [name, setName] = useState('')
   const [color, setColor] = useState<StatusColor>('gray')
@@ -86,7 +120,8 @@ export function BoardSettings({
     try {
       await action()
       await refresh()
-      setPanel(next)
+      if (next) setPanel(next)
+      else onClose()
     } catch (reason) {
       if (
         reason instanceof ApiError &&
@@ -134,41 +169,38 @@ export function BoardSettings({
   }
 
   return (
-    <>
-      <Button size="small" variant="secondary" onClick={() => open('add')}>
-        Add status
-      </Button>
-      <Button size="small" variant="secondary" onClick={() => open('list')}>
-        Board settings
-      </Button>
-      <Dialog.Root
-        open={!!panel}
-        onOpenChange={(next) => {
-          if (!next && !busy) setPanel(undefined)
-        }}
-      >
-        <Dialog.Portal>
-          <Dialog.Backdrop className="td-task-details__backdrop" />
-          <Dialog.Viewport className="td-task-details__viewport">
-            <Dialog.Popup className="td-task-modal__dialog">
-              <header className="td-task-panel__header">
-                <Dialog.Title>
-                  {panel === 'add'
-                    ? 'Add status'
-                    : panel === 'edit'
-                      ? 'Edit status'
-                      : panel === 'delete'
-                        ? 'Delete status'
-                        : 'Board settings'}
-                </Dialog.Title>
-                <Dialog.Close
-                  render={
-                    <Button size="small" variant="ghost" disabled={busy} />
-                  }
-                >
-                  Close
-                </Dialog.Close>
-              </header>
+    <Dialog.Root
+      open
+      onOpenChange={(next) => {
+        if (!next && !busy) onClose()
+      }}
+    >
+      <Dialog.Portal>
+        <Dialog.Backdrop className="td-board-settings__backdrop" />
+        <Dialog.Viewport className="td-board-settings__viewport">
+          <Dialog.Popup
+            className="td-board-settings__panel"
+            finalFocus={finalFocus}
+          >
+            <header className="td-board-settings__header">
+              <Dialog.Title>
+                {panel === 'add'
+                  ? 'Add status'
+                  : panel === 'edit'
+                    ? 'Edit status'
+                    : panel === 'delete'
+                      ? 'Delete status'
+                      : 'Board settings'}
+              </Dialog.Title>
+              <Dialog.Close
+                render={
+                  <IconButton size="small" aria-label="Close" disabled={busy} />
+                }
+              >
+                <IconX aria-hidden="true" />
+              </Dialog.Close>
+            </header>
+            <div className="td-board-settings__body">
               {error && <Alert variant="error" role="alert" title={error} />}
               {busy && <p role="status">Working…</p>}
               {panel === 'list' && (
@@ -258,41 +290,33 @@ export function BoardSettings({
                       disabled={busy}
                     />
                   </label>
-                  <label>
-                    Color
-                    <select
-                      value={color}
-                      disabled={busy}
-                      onChange={(event) =>
-                        setColor(event.target.value as StatusColor)
-                      }
-                    >
-                      {statusColors.map((item) => (
-                        <option key={item} value={item}>
-                          {item}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {panel === 'add' && (
-                    <label>
-                      Category
-                      <select
-                        value={category}
+                  <FormField label="Color">
+                    {(props) => (
+                      <Select
+                        {...props}
+                        value={color}
+                        options={colorOptions}
                         disabled={busy}
-                        onChange={(event) =>
-                          setCategory(event.target.value as TaskStatus)
+                        onValueChange={(value) =>
+                          setColor(value as StatusColor)
                         }
-                      >
-                        {(['todo', 'in_progress', 'done'] as const).map(
-                          (item) => (
-                            <option key={item} value={item}>
-                              {taskStatusLabel(item)}
-                            </option>
-                          ),
-                        )}
-                      </select>
-                    </label>
+                      />
+                    )}
+                  </FormField>
+                  {panel === 'add' && (
+                    <FormField label="Category">
+                      {(props) => (
+                        <Select
+                          {...props}
+                          value={category}
+                          options={categoryOptions}
+                          disabled={busy}
+                          onValueChange={(value) =>
+                            setCategory(value as TaskStatus)
+                          }
+                        />
+                      )}
+                    </FormField>
                   )}
                   <Button type="submit" size="small" disabled={busy}>
                     {panel === 'add' ? 'Create status' : 'Save status'}
@@ -306,24 +330,24 @@ export function BoardSettings({
                     {impact.taskCount === 1 ? 'task' : 'tasks'} affected
                   </p>
                   {(impact.taskCount > 0 || selected.isDefault) && (
-                    <label>
-                      Replacement status
-                      <select
-                        value={replacementId}
-                        disabled={busy}
-                        onChange={(event) => {
-                          setReplacementId(event.target.value)
-                          setConfirmed(false)
-                        }}
-                      >
-                        <option value="">Select a status</option>
-                        {replacements.map(({ id, name }) => (
-                          <option key={id} value={id}>
-                            {name}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                    <FormField label="Replacement status">
+                      {(props) => (
+                        <Select
+                          {...props}
+                          value={replacementId}
+                          disabled={busy}
+                          placeholder="Select a status"
+                          options={replacements.map(({ id, name }) => ({
+                            value: id,
+                            label: name,
+                          }))}
+                          onValueChange={(value) => {
+                            setReplacementId(value)
+                            setConfirmed(false)
+                          }}
+                        />
+                      )}
+                    </FormField>
                   )}
                   {categoryChanges && (
                     <Checkbox
@@ -358,10 +382,10 @@ export function BoardSettings({
                   </Button>
                 </div>
               )}
-            </Dialog.Popup>
-          </Dialog.Viewport>
-        </Dialog.Portal>
-      </Dialog.Root>
-    </>
+            </div>
+          </Dialog.Popup>
+        </Dialog.Viewport>
+      </Dialog.Portal>
+    </Dialog.Root>
   )
 }

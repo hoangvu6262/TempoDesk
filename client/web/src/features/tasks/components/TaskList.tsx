@@ -6,7 +6,13 @@ import {
   IconProgress,
   IconUser,
 } from '@tabler/icons-react'
-import { useLayoutEffect, useRef, useState, type DragEvent } from 'react'
+import {
+  useLayoutEffect,
+  useRef,
+  useState,
+  type DragEvent,
+  type MouseEventHandler,
+} from 'react'
 import { NavLink } from 'react-router'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import type { WorkTask } from '../../../api/task-api'
@@ -14,6 +20,7 @@ import { IconButton } from '../../../ui'
 import { nextBoardAnchor } from '../task-board-view'
 import { formatTaskDate } from '../task-display'
 import { TaskCardActions } from './TaskCardActions'
+import { TaskIconAction } from './TaskIconAction'
 import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskBoardProps = {
@@ -24,6 +31,7 @@ type TaskBoardProps = {
   projectId: string
   moving: boolean
   onCreate?: (status: string) => void
+  onAddStatus?: MouseEventHandler<HTMLButtonElement>
   onMove?: (task: WorkTask, status: string, beforeTaskId: string | null) => void
 }
 
@@ -143,6 +151,7 @@ export function TaskBoard({
   moving,
   onMove,
   onCreate,
+  onAddStatus,
 }: TaskBoardProps) {
   const [dragged, setDragged] = useState<WorkTask>()
   const [target, setTarget] = useState<BoardPosition>()
@@ -361,6 +370,17 @@ export function TaskBoard({
           </section>
         )
       })}
+      {onAddStatus && (
+        <TaskIconAction
+          label="Add status"
+          variant="secondary"
+          aria-haspopup="dialog"
+          disabled={moving}
+          onClick={onAddStatus}
+        >
+          <IconPlus aria-hidden="true" />
+        </TaskIconAction>
+      )}
     </div>
   )
 }
