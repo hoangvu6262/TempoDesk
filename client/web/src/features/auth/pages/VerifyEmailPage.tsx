@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Alert, AuthLayout, Button, FormField, Input } from '../../../ui'
+import {
+  Alert,
+  AuthLayout,
+  Button,
+  FormField,
+  Input,
+  Skeleton,
+} from '../../../ui'
 import { fieldError, pageError, validateEmail } from '../forms/form-errors'
 import { useAuth } from '../state/AuthContext'
 import './AuthPages.scss'
@@ -53,7 +60,7 @@ export function VerifyEmailPage() {
   if (state === 'pending' && validToken) {
     return (
       <AuthLayout title="Verify your email">
-        <div role="status">Verifying your email…</div>
+        <Skeleton label="Verifying your email" layout="line" />
       </AuthLayout>
     )
   }

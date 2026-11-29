@@ -15,7 +15,7 @@ import {
   type WorkTask,
 } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, IconButton, Spinner } from '../../../ui'
+import { Alert, Button, IconButton, Skeleton } from '../../../ui'
 import { projectPath } from '../../projects/project-path'
 import { isTaskKey, taskPath } from '../routes/task-path'
 import { useTaskListRoute } from '../routes/task-route-context'
@@ -363,9 +363,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                       </Button>
                     </Alert>
                   ) : (
-                    <div className="td-task-details__loading" role="status">
-                      <Spinner /> Loading task…
-                    </div>
+                    <Skeleton label="Loading task" layout="form" />
                   )}
                 </div>
               )}

@@ -23,7 +23,7 @@ import {
   type ProjectDraft,
 } from '../../../api/project-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
@@ -222,11 +222,7 @@ function ProjectDetailsContent() {
   }
 
   if (!project) {
-    return (
-      <div className="td-project-page__state" role="status">
-        <Spinner /> Loading project…
-      </div>
-    )
+    return <Skeleton label="Loading project" layout="cards" />
   }
 
   const currentPath = location.pathname.replace(/\/+$/, '')

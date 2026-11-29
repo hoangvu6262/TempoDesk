@@ -1,18 +1,14 @@
 import type { PropsWithChildren } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { useAuth } from '../features/auth/state/AuthContext'
-import { Alert, Button, Spinner } from '../ui'
+import { Alert, Button, Skeleton } from '../ui'
 
 export function ProtectedRoute({ children }: PropsWithChildren) {
   const { status, retrySession } = useAuth()
   const location = useLocation()
 
   if (status === 'initializing') {
-    return (
-      <div role="status">
-        <Spinner /> Checking your session…
-      </div>
-    )
+    return <Skeleton label="Checking your session" layout="cards" />
   }
   if (status === 'anonymous') {
     const returnTo = `${location.pathname}${location.search}${location.hash}`

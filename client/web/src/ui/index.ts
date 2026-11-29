@@ -24,6 +24,7 @@ export {
   type SelectProps,
 } from './components/Select/Select'
 export { Spinner, type SpinnerProps } from './components/Spinner/Spinner'
+export { Skeleton } from './components/Skeleton/Skeleton'
 export { Text, type TextProps } from './components/Text/Text'
 export {
   AuthLayout,

@@ -6,7 +6,7 @@ import type {
   WorkspaceMember,
 } from '../../../api/workspace-api'
 import { ApiError } from '../../../lib/api'
-import { Alert, Button, Spinner } from '../../../ui'
+import { Alert, Button, Skeleton } from '../../../ui'
 import { InvitationList } from '../components/InvitationList'
 import { InviteMemberForm } from '../components/InviteMemberForm'
 import { MemberList, type PendingMemberAction } from '../components/MemberList'
@@ -297,11 +297,7 @@ export function WorkspaceMembersPage() {
   }
 
   if (!data && !loadError) {
-    return (
-      <div className="td-workspace-page__state" role="status">
-        <Spinner /> Loading members…
-      </div>
-    )
+    return <Skeleton label="Loading members" />
   }
 
   if (!data) {

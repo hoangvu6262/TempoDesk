@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import type { WorkTask } from '../../../api/task-api'
 import type { WorkspaceMemberListItem } from '../../../api/workspace-api'
-import { Alert, Button, Checkbox, Input, Spinner } from '../../../ui'
+import { Alert, Button, Checkbox, Input, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { taskActionError } from '../task-errors'
 import { TaskFieldPopover } from './TaskFieldPopover'
@@ -107,9 +107,7 @@ export function TaskAssigneeEditor({
             </Button>
           </>
         ) : !members ? (
-          <p role="status">
-            <Spinner size="small" /> Loading members…
-          </p>
+          <Skeleton label="Loading members" />
         ) : (
           <fieldset
             className="td-task-details__assignee-list"

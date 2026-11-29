@@ -6,7 +6,7 @@ import type {
   TaskComment,
   WorkTask,
 } from '../../../api/task-api'
-import { Alert, Button, FormField, Spinner } from '../../../ui'
+import { Alert, Button, FormField, Skeleton } from '../../../ui'
 import { taskActionError } from '../task-errors'
 import { buildTaskTimeline, type TaskTimelineFilter } from '../task-preview'
 import { TaskPerson } from './TaskPerson'
@@ -109,11 +109,7 @@ export function TaskHistory({
           </Button>
         </Alert>
       )}
-      {!error && !history && (
-        <p role="status">
-          <Spinner size="small" /> Loading history…
-        </p>
-      )}
+      {!error && !history && <Skeleton label="Loading history" />}
       <section
         className="td-task-details__activity"
         aria-labelledby="task-activity-heading"
