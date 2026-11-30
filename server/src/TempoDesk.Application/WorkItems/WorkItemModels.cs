@@ -26,7 +26,8 @@ public sealed record ProjectSummary(
     string? Description,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string Key);
+    string Key,
+    bool BacklogSprintEnabled = true);
 
 public sealed record AssigneeSummary(Guid UserId, string Email);
 

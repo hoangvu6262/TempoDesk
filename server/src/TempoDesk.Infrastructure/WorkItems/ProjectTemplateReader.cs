@@ -45,10 +45,7 @@ internal sealed class ProjectTemplateReader(
         if (snapshot.Status != WorkItemResultStatus.Success)
             return new(snapshot.Status, Errors: snapshot.Errors);
 
-        var summary = new ProjectTemplateSummary(
-            template.Id, template.Name, template.Description, template.Kind, template.SchemaVersion,
-            template.WorkspaceId, template.CreatedByUserId, template.CreatedAt, template.UpdatedAt, template.RowVersion);
-        return new(WorkItemResultStatus.Success, new(summary, snapshot.Value!));
+        return new(WorkItemResultStatus.Success, new(template.ToSummary(), snapshot.Value!));
     }
 
     private IQueryable<ProjectTemplate> VisibleTemplates(Guid workspaceId) =>

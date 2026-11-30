@@ -17,7 +17,8 @@ internal static class WorkItemControllerSupport
         project.Description,
         project.CreatedAt,
         project.UpdatedAt,
-        project.Key);
+        project.Key,
+        project.BacklogSprintEnabled);
 
     public static TaskResponseDto ToDto(TaskSummary task) => new(
         task.Id,

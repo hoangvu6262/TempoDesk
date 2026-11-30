@@ -566,23 +566,7 @@ internal sealed class TaskService(
             return new(WorkItemResultStatus.NotFound);
 
         var now = timeProvider.GetUtcNow();
-        foreach (var (normalizedName, displayName) in normalized)
-        {
-            await context.Database.ExecuteSqlInterpolatedAsync($"""
-                INSERT INTO public.labels
-                    (id, workspace_id, name, normalized_name, created_at)
-                VALUES
-                    ({Guid.NewGuid()}, {workspaceId}, {displayName},
-                     {normalizedName}, {now})
-                ON CONFLICT (workspace_id, normalized_name) DO NOTHING
-                """, cancellationToken);
-        }
-
-        var normalizedNames = normalized.Keys.ToArray();
-        var labels = await context.Labels
-            .Where(label => label.WorkspaceId == workspaceId &&
-                normalizedNames.Contains(label.NormalizedName))
-            .ToListAsync(cancellationToken);
+        var labels = await WorkspaceLabels.ResolveAsync(context, workspaceId, normalized, now, cancellationToken);
         var desired = labels.Select(label => label.Id).ToHashSet();
         var current = task.TaskLabels.Select(link => link.LabelId).ToHashSet();
         var added = desired.Except(current).Order().ToArray();
