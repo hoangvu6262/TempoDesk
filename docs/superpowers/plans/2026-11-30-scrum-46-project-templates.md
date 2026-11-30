@@ -37,7 +37,7 @@
 
 **Interface** — `ProjectTemplatePayloadValidator.Validate(int schemaVersion, JsonElement payload)` returns `WorkItemResult<ProjectTemplatePayload>`. Use success only for a validated, normalized snapshot. Add `SchemaVersion = 1`, `MaximumEntries = 200`, and `MaximumPayloadBytes = 1_048_576` constants on the validator.
 
-- [ ] Write a failing test using a valid raw JSON document with `backlogSprintEnabled`, `statuses`, and `tasks`. Assert typed values and array order. Add malformed shape cases using JSON strings so missing booleans cannot silently become false. Check invalid categories, category coverage, zero/two defaults and a non-todo default, duplicate normalized names, invalid colors, null entries, and unsupported versions. Test a child before its root, a missing parent, self-parent, a two-node cycle, a grandchild, duplicate keys, and root/child type mismatches. Also cover title, duplicate and malformed labels, invalid priority, zero and fractional estimates, and null estimates. Example assertion:
+- [x] Write a failing test using a valid raw JSON document with `backlogSprintEnabled`, `statuses`, and `tasks`. Assert typed values and array order. Add malformed shape cases using JSON strings so missing booleans cannot silently become false. Check invalid categories, category coverage, zero/two defaults and a non-todo default, duplicate normalized names, invalid colors, null entries, and unsupported versions. Test a child before its root, a missing parent, self-parent, a two-node cycle, a grandchild, duplicate keys, and root/child type mismatches. Also cover title, duplicate and malformed labels, invalid priority, zero and fractional estimates, and null estimates. Example assertion:
 
   ```csharp
   var result = ProjectTemplatePayloadValidator.Validate(1, document.RootElement);
@@ -46,8 +46,8 @@
   ```
 
   Build 199 roots and one subtask, then append a distinct subtask to exceed the limit. Assert the first payload succeeds and the second reports `tasks`. Separately add a description consisting of more than `MaximumPayloadBytes` ASCII characters and assert an error at `payload`.
-- [ ] Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTemplatePayloadValidatorTests`. Expect missing payload/validator types on the first run.
-- [ ] Define the records below in `TempoDesk.Application.WorkItems`. Annotate the non-optional JSON properties with `[property: JsonRequired]`, including each flag, list, and non-null status/task field. Validate null collection values, elements and non-null strings explicitly because a required property can be present with a null value.
+- [x] Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTemplatePayloadValidatorTests`. Expect missing payload/validator types on the first run.
+- [x] Define the records below in `TempoDesk.Application.WorkItems`. Annotate the non-optional JSON properties with `[property: JsonRequired]`, including each flag, list, and non-null status/task field. Validate null collection values, elements and non-null strings explicitly because a required property can be present with a null value.
 
   ```csharp
   public sealed record ProjectTemplatePayload(bool BacklogSprintEnabled,
@@ -58,7 +58,7 @@
       IReadOnlyList<string> Labels);
   ```
 
-- [ ] Implement `Validate`. Reject an unsupported version at `schemaVersion` and a non-object at `payload`. Measure compact UTF-8 JSON with `JsonSerializer.SerializeToUtf8Bytes(payload).Length`. Deserialize with web camel-case names, strict number handling and unmapped members disallowed. Convert `JsonException.Path` to a field path by removing the `$.` prefix, falling back to `payload`. Use the existing result convention:
+- [x] Implement `Validate`. Reject an unsupported version at `schemaVersion` and a non-object at `payload`. Measure compact UTF-8 JSON with `JsonSerializer.SerializeToUtf8Bytes(payload).Length`. Deserialize with web camel-case names, strict number handling and unmapped members disallowed. Convert `JsonException.Path` to a field path by removing the `$.` prefix, falling back to `payload`. Use the existing result convention:
 
   ```csharp
   return errors.Count == 0
@@ -66,8 +66,8 @@
       : new(WorkItemResultStatus.Invalid, Errors: errors);
   ```
 
-  Check the task limit before traversing tasks. Build a `Dictionary<string, ProjectTemplateTask>` with ordinal comparison using `TryAdd` so a duplicate reports `tasks[i].key` instead of throwing. For each supplied parent key, require a different key and a lookup hit with `ParentKey == null`. Use `WorkItemTypeValues.IsValid` with `Guid.Empty` as a presence marker for child type checks. Use `WorkItemValidation.Task(new(task.Title, task.Description, task.Priority, null, null, null, task.EstimatedMinutes))` and prefix its keys with `tasks[i].`. Use `WorkItemValidation.Label` and an ordinal set of normalized names per task. Move the SCRUM-45 color predicate (`gray`, `blue`, `green`, `purple`, `orange`, `red`), category predicate, and name limit (100) into shared Application code. Reject embedded NUL in status names as the existing status service does. Compare trimmed status names after `ToUpperInvariant()`. Preserve array order and use normalized display values for trimmed status names, task titles, descriptions, and labels in a successful preview. Report aggregate category coverage/default count at `statuses` and individual failures at the corresponding indexed field.
-- [ ] Rerun the validator filter. Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTaskStatusApiTests` if status constants moved. Expect both filters to pass. Commit the validator, records, related constant changes and tests together.
+  Check the task limit before traversing tasks. Build a `Dictionary<string, ProjectTemplateTask>` with ordinal comparison using `TryAdd` so a duplicate reports `tasks[i].key` instead of throwing. For each supplied parent key, require a different key and a lookup hit with `ParentKey == null`. Use `WorkItemTypeValues.IsValid` with `Guid.Empty` as a presence marker for child type checks. Use `WorkItemValidation.Task(new(task.Title, task.Description, task.Priority, null, null, null, task.EstimatedMinutes, ParentTaskId: null))` and prefix its keys with `tasks[i].`. Use `WorkItemValidation.Label` and an ordinal set of normalized names per task. Move the SCRUM-45 color predicate (`gray`, `blue`, `green`, `purple`, `orange`, `red`), category predicate, and name limit (100) into shared Application code. Reject embedded NUL in status names as the existing status service does. Compare trimmed status names after `ToUpperInvariant()`. Preserve array order and use normalized display values for trimmed status names, task titles, descriptions, and labels in a successful preview. Report aggregate category coverage/default count at `statuses` and individual failures at the corresponding indexed field.
+- [x] Rerun the validator filter. Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTaskStatusApiTests` if status constants moved. Expect both filters to pass. Commit the validator, records, related constant changes and tests together.
 
 ## Task 2 — Database catalog, runtime guard and deterministic seeds
 
@@ -79,7 +79,7 @@
 
 **Interfaces** — `TempoDeskIdentityDbContext.ProjectTemplates` is a `DbSet<ProjectTemplate>`. Map row properties `Id`, `Name`, `Description`, `Kind`, `SchemaVersion`, `WorkspaceId`, `CreatedByUserId`, `CreatedAt`, `UpdatedAt`, `RowVersion`, and `Payload`. `Payload` is a `JsonDocument` mapped to `jsonb`. Task 3 reads these rows and passes `Payload.RootElement` to Task 1.
 
-- [ ] Add tests for clean migration and upgrade. Use a fresh fixture with `InitializeAsync()` for the clean case. In the upgrade case, initialize through `202611300900_keep_task_update_timestamps_monotonic.sql`, use `WorkItemScenario` and the existing project, task and sprint services to create a project with its default statuses, a draft and a task assigned to it. Capture project, status, task and sprint rows including IDs, references, versions and timestamps. Apply `database.ApplyMigrationsAsync(afterMigration: previousMigration)` and compare the captured data using fresh no-tracking queries. In both cases assert exactly three fixed seeds and validate each stored payload:
+- [x] Add tests for clean migration and upgrade. Use a fresh fixture with `InitializeAsync()` for the clean case. In the upgrade case, initialize through `202611300900_keep_task_update_timestamps_monotonic.sql`, use `WorkItemScenario` and the existing project, task and sprint services to create a project with its default statuses, a draft and a task assigned to it. Capture project, status, task and sprint rows including IDs, references, versions and timestamps. Apply `database.ApplyMigrationsAsync(afterMigration: previousMigration)` and compare the captured data using fresh no-tracking queries. In both cases assert exactly three fixed seeds and validate each stored payload:
 
   ```csharp
   var seeds = await context.ProjectTemplates.AsNoTracking().OrderBy(x => x.Id).ToListAsync();
@@ -89,8 +89,8 @@
   ```
 
   Add runtime-role tests using separate commands for system insert, update, delete and private-to-system reclassification. Assert SQLSTATE `42501` and reload the seeds afterward. For reclassification, insert an otherwise valid workspace row with a real creator and set kind and both ownership fields together in the prohibited update.
-- [ ] Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTemplateMigrationTests`. Expect the missing EF set to cause compilation failure before implementation.
-- [ ] Add the table with `uuid` PK and foreign keys, `varchar(200)` name, `text` nullable description, `varchar(20)` kind, `integer` schema version, `timestamptz` timestamps, `bigint` row version default 1, and `jsonb` payload. Use workspace cascade and creator restrict. Add a lookup index `(workspace_id, kind, name, id)`. Require a nonblank trimmed name, `updated_at >= created_at`, positive versions and `jsonb_typeof(payload) = 'object'`. Use this ownership check:
+- [x] Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTemplateMigrationTests`. Expect the missing EF set to cause compilation failure before implementation.
+- [x] Add the table with `uuid` PK and foreign keys, `varchar(200)` name, `text` nullable description, `varchar(20)` kind, `integer` schema version, `timestamptz` timestamps, `bigint` row version default 1, and `jsonb` payload. Use workspace cascade and creator restrict. Add a lookup index `(workspace_id, kind, name, id)`. Require a nonblank trimmed name, `updated_at >= created_at`, positive versions and `jsonb_typeof(payload) = 'object'`. Use this ownership check:
 
   ```sql
   CHECK ((kind = 'system' AND workspace_id IS NULL AND created_by_user_id IS NULL)
@@ -105,7 +105,7 @@
   ```
 
   For `current_user <> table_owner`, reject `OLD.kind = 'system'` on UPDATE/DELETE and `NEW.kind = 'system'` on INSERT/UPDATE with `RAISE EXCEPTION 'System project templates are read-only' USING ERRCODE = '42501'`. Branch on the operation before checking `OLD` or `NEW`, return `OLD` for deletes and `NEW` otherwise. The runtime role has no `TRUNCATE` grant.
-- [ ] Seed system IDs `46a00000-0000-4000-8000-000000000001` through `46a00000-0000-4000-8000-000000000003` in Kanban, Scrum, Checklist order. Set both timestamps to `TIMESTAMPTZ '2026-11-30 00:00:00+00'`, both versions to 1, kind to `system`, and both ownership fields to null. Use the spec's names, with descriptions `Track work on a simple board.`, `Organize backlog work into sprints.`, and `Start with a task and an ordered checklist.` Build each snapshot from one shared status literal and three fixed flag/task values using `jsonb_build_object`. Use this structure for the ordered status literal:
+- [x] Seed system IDs `46a00000-0000-4000-8000-000000000001` through `46a00000-0000-4000-8000-000000000003` in Kanban, Scrum, Checklist order. Set both timestamps to `TIMESTAMPTZ '2026-11-30 00:00:00+00'`, both versions to 1, kind to `system`, and both ownership fields to null. Use the spec's names, with descriptions `Track work on a simple board.`, `Organize backlog work into sprints.`, and `Start with a task and an ordered checklist.` Build each snapshot from one shared status literal and three fixed flag/task values using `jsonb_build_object`. Use this structure for the ordered status literal:
 
   ```json
   [
@@ -125,8 +125,8 @@
   ]
   ```
 
-- [ ] Map the EF entity to `public.project_templates` in `ConfigureProjectTemplates`, called from `WorkItemPersistenceConfiguration.Configure`. Match columns, default, foreign keys, index and SQL checks. Configure `RowVersion` with `.HasDefaultValue(1L).IsConcurrencyToken()` and add `public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();` to the context. Add assertions for fixed IDs, metadata, and full payload equality between fresh and upgraded databases. Compare JSON structurally.
-- [ ] Rerun the migration filter. Expect clean and legacy paths and runtime guard tests to pass against PostgreSQL. Commit the migration, mappings and tests together.
+- [x] Map the EF entity to `public.project_templates` in `ConfigureProjectTemplates`, called from `WorkItemPersistenceConfiguration.Configure`. Match columns, default, foreign keys, index and SQL checks. Configure `RowVersion` with `.HasDefaultValue(1L).IsConcurrencyToken()` and add `public DbSet<ProjectTemplate> ProjectTemplates => Set<ProjectTemplate>();` to the context. Add assertions for fixed IDs, metadata, and full payload equality between fresh and upgraded databases. Compare JSON structurally.
+- [x] Rerun the migration filter. Expect clean and legacy paths and runtime guard tests to pass against PostgreSQL. Commit the migration, mappings and tests together.
 
 ## Task 3 — Workspace-authorized list and preview
 
@@ -145,7 +145,7 @@ Task<WorkItemResult<ProjectTemplatePreview>> GetAsync(
     Guid actorUserId, Guid workspaceId, Guid templateId, CancellationToken cancellationToken = default);
 ```
 
-- [ ] Add a PostgreSQL test that creates `WorkItemScenario` in an isolated fixture and inserts private templates in its team and personal workspaces, where the owner has membership in both. Use the existing owner, admin, member and Viewer identities, plus the unrelated actor for the negative case. Read all seeds and assert the common column order, Scrum-only flag, empty Scrum task list, Checklist parent and child order, and system-first list sort. Seed an invalid private payload using the fixture so get returns `Invalid` at the indexed field. Test both directions of private ID isolation and compare with an unknown ID:
+- [x] Add a PostgreSQL test that creates `WorkItemScenario` in an isolated fixture and inserts private templates in its team and personal workspaces, where the owner has membership in both. Use the existing owner, admin, member and Viewer identities, plus the unrelated actor for the negative case. Read all seeds and assert the common column order, Scrum-only flag, empty Scrum task list, Checklist parent and child order, and system-first list sort. Seed an invalid private payload using the fixture so get returns `Invalid` at the indexed field. Test both directions of private ID isolation and compare with an unknown ID:
 
   ```csharp
   var foreign = await reader.GetAsync(scenario.OwnerUserId, scenario.TeamWorkspaceId, personalId);
@@ -155,8 +155,8 @@ Task<WorkItemResult<ProjectTemplatePreview>> GetAsync(
   ```
 
   Assert non-members get `NotFound` for both list and get, including a known system ID. Check that the foreign result carries no metadata. Exercise the scoped DI registration when resolving the reader for at least one test.
-- [ ] Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTemplateReaderTests`. Expect missing reader types before implementation.
-- [ ] Implement `internal sealed class ProjectTemplateReader(TempoDeskIdentityDbContext context, IWorkspaceAuthorizationService authorization) : IProjectTemplateReader`. Authorize with `WorkspaceAction.ViewWorkItems` at the start of each operation. Map missing access to `NotFound` and denied access to `Forbidden` as in `ProjectService`. Start every template query with:
+- [x] Run `dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter FullyQualifiedName~ProjectTemplateReaderTests`. Expect missing reader types before implementation.
+- [x] Implement `internal sealed class ProjectTemplateReader(TempoDeskIdentityDbContext context, IWorkspaceAuthorizationService authorization) : IProjectTemplateReader`. Authorize with `WorkspaceAction.ViewWorkItems` at the start of each operation. Map missing access to `NotFound` and denied access to `Forbidden` as in `ProjectService`. Start every template query with:
 
   ```csharp
   context.ProjectTemplates.AsNoTracking()
@@ -164,7 +164,7 @@ Task<WorkItemResult<ProjectTemplatePreview>> GetAsync(
   ```
 
   List with `OrderBy(template => template.WorkspaceId != null).ThenBy(template => template.Name).ThenBy(template => template.Id)`. Project only `ProjectTemplateSummary` in SQL. Get a single scoped row by ID, return `NotFound` when absent, validate using its schema version and payload, and pass through the validation errors if invalid. Register `services.AddScoped<IProjectTemplateReader, ProjectTemplateReader>();` near the existing work-item services.
-- [ ] Run the reader filter, then the full verification set. Expect all template cases and existing server suites to pass. Commit reader and tests together.
+- [x] Run the reader filter, then the full verification set. Expect all template cases and existing server suites to pass. Commit reader and tests together.
 
   ```sh
   dotnet test server/tests/TempoDesk.Tests/TempoDesk.Tests.csproj --filter 'FullyQualifiedName~ProjectTemplate'
