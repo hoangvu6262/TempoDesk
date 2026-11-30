@@ -119,6 +119,7 @@ public static class IdentityConfiguration
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IWorkspaceMembershipService,
             WorkspaceMembershipService>();
+        services.AddScoped<IWorkspaceInvitationOnboarding, WorkspaceInvitationOnboarding>();
         services.AddScoped<IAccountRegistrationService,
             AccountRegistrationService>();
         services.AddScoped<IAccountLoginService, AccountLoginService>();

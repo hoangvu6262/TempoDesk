@@ -1,5 +1,5 @@
 import { useAppToast } from '../../../app/useAppToast'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
   Alert,
@@ -11,6 +11,8 @@ import {
 } from '../../../ui'
 import { fieldError, pageError, validateEmail } from '../forms/form-errors'
 import { useAuth } from '../state/AuthContext'
+import { createWorkspaceApi } from '../../../api/workspace-api'
+import { useApiRuntime } from '../../../lib/api'
 import './AuthPages.scss'
 
 type VerificationState = 'pending' | 'success' | 'error'
@@ -18,11 +20,14 @@ type VerificationState = 'pending' | 'success' | 'error'
 export function VerifyEmailPage() {
   const notify = useAppToast()
   const { api } = useAuth()
+  const { client } = useApiRuntime()
+  const workspaceApi = useMemo(() => createWorkspaceApi(client), [client])
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
   const validToken = Boolean(token && token.length <= 512)
   const started = useRef(false)
   const [state, setState] = useState<VerificationState>('pending')
+  const [signInPath, setSignInPath] = useState('/login')
   const [requestError, setRequestError] = useState<string>()
   const [email, setEmail] = useState('')
   const [emailError, setEmailError] = useState<string>()
@@ -33,7 +38,9 @@ export function VerifyEmailPage() {
     started.current = true
     void api
       .verifyEmail(token)
-      .then(() => {
+      .then(async () => {
+        const pending = await workspaceApi.resumeInvitation().catch(() => null)
+        if (pending) setSignInPath('/login?returnTo=%2Faccept-invitation')
         notify('Your email address is ready to use.', 'success')
         setState('success')
       })
@@ -41,7 +48,7 @@ export function VerifyEmailPage() {
         setRequestError(fieldError(error, 'token') ?? pageError(error, []))
         setState('error')
       })
-  }, [api, notify, token, validToken])
+  }, [api, notify, token, validToken, workspaceApi])
 
   async function resend(event: FormEvent) {
     event.preventDefault()
@@ -72,7 +79,7 @@ export function VerifyEmailPage() {
     return (
       <AuthLayout title="Email verified">
         <p>
-          <Link to="/login">Sign in</Link>
+          <Link to={signInPath}>Sign in</Link>
         </p>
       </AuthLayout>
     )

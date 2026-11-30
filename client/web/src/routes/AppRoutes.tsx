@@ -139,14 +139,7 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
       <Route path="/auth/google/callback" element={<GoogleCallbackPage />} />
-      <Route
-        path="/accept-invitation"
-        element={
-          <ProtectedRoute>
-            <AcceptInvitationPage />
-          </ProtectedRoute>
-        }
-      />
+      <Route path="/accept-invitation" element={<AcceptInvitationPage />} />
       <Route
         element={
           <ProtectedRoute>

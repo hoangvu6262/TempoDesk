@@ -326,6 +326,52 @@ public sealed class WorkspaceInvitationTests(
     }
 
     [Fact]
+    public async Task OnboardingResolvesAccountStepsOnlyForActiveInvitations()
+    {
+        var newToken = CreateToken();
+        var existingToken = CreateToken();
+        var expiredToken = CreateToken();
+        var cancelledToken = CreateToken();
+        var usedToken = CreateToken();
+        await SeedInvitationAsync("new@example.com", WorkspaceRoles.Member, newToken);
+        await SeedInvitationAsync("invitee@example.com", WorkspaceRoles.Member, existingToken);
+        await SeedInvitationAsync("expired@example.com", WorkspaceRoles.Member, expiredToken,
+            Now.AddDays(-8), Now.AddDays(-1));
+        await SeedInvitationAsync("cancelled@example.com", WorkspaceRoles.Member, cancelledToken, cancelledAt: Now);
+        await SeedInvitationAsync("used@example.com", WorkspaceRoles.Member, usedToken, acceptedAt: Now);
+        await using var context = database.CreateContext();
+        var onboarding = new WorkspaceInvitationOnboarding(context, new FixedTimeProvider(Now));
+        var pending = (await onboarding.FindAsync(newToken, null))!;
+        Assert.Equal("register", pending.Step);
+        Assert.Equal("Delivery Team", pending.WorkspaceName);
+        Assert.Equal("new@example.com", pending.Email);
+        Assert.Equal("switchAccount", (await onboarding.FindAsync(newToken, scenario.OwnerUserId))!.Step);
+        Assert.Equal("signIn", (await onboarding.FindAsync(existingToken, null))!.Step);
+        Assert.Equal("accept", (await onboarding.FindAsync(existingToken, scenario.InviteeUserId))!.Step);
+        foreach (var token in new[] { "", CreateToken(), expiredToken, cancelledToken, usedToken })
+            Assert.Null(await onboarding.FindAsync(token, null));
+    }
+
+    [Fact]
+    public async Task AcceptanceRequiresVerifiedRecipient()
+    {
+        var token = CreateToken();
+        var invite = await SeedInvitationAsync("invitee@example.com", WorkspaceRoles.Member, token);
+        await using var context = database.CreateContext();
+        var user = await context.Users.SingleAsync(item => item.Id == scenario.InviteeUserId);
+        user.EmailConfirmed = false;
+        await context.SaveChangesAsync();
+        var onboarding = new WorkspaceInvitationOnboarding(context, new FixedTimeProvider(Now));
+        Assert.Equal("verify", (await onboarding.FindAsync(token, null))!.Step);
+        var service = CreateService(context, new CapturingInvitationSender());
+        Assert.Equal(WorkspaceMembershipResultStatus.InvalidInvitation,
+            (await service.AcceptAsync(user.Id, token)).Status);
+        Assert.Null((await context.WorkspaceInvitations.SingleAsync(item => item.Id == invite)).AcceptedAt);
+        Assert.False(await context.WorkspaceMembers.AnyAsync(item =>
+            item.UserId == user.Id && item.WorkspaceId == scenario.TeamWorkspaceId));
+    }
+
+    [Fact]
     public async Task MissingMalformedAndUnknownTokensFailIdentically()
     {
         await using var context = database.CreateContext();

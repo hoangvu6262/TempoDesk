@@ -107,6 +107,82 @@ async function selectBoardScope(page: Page, name: string) {
   await expect(picker).toBeHidden()
 }
 
+test('A workspace invitation guides new recipients through account creation', async ({
+  page,
+  request,
+}) => {
+  const unique = randomUUID()
+  const owner = `inviter-${unique}@example.test`
+  const recipient = `invited-${unique}@example.test`
+  await register(request, owner)
+  const headers = await authorization(request, owner)
+  const created = await request.post('/api/workspaces', {
+    headers,
+    data: { name: 'Invitation onboarding' },
+  })
+  await expect(created).toBeOK()
+  const { id: workspaceId } = await created.json()
+  await expect(
+    await request.post(`/api/workspaces/${workspaceId}/invitations`, {
+      headers,
+      data: { email: recipient, role: 'member' },
+    }),
+  ).toBeOK()
+  const token = await mailToken(request, recipient, 'accept-invitation')
+  await signIn(page, owner)
+  await page.goto(`/accept-invitation?token=${encodeURIComponent(token)}`)
+  const switchButton = page.getByRole('button', { name: 'Switch accounts' })
+  await expect(switchButton).toBeVisible()
+  await expect(page).toHaveURL(/\/accept-invitation$/)
+  await switchButton.click()
+
+  const form = page.getByRole('form', { name: 'Create your account' })
+  await expect(form.getByLabel('Email')).toHaveValue(recipient)
+  await expect(form.getByLabel('Email')).not.toBeEditable()
+  await form.getByLabel(/^Password\b/).fill(password)
+  await form.getByLabel(/^Confirm password\b/).fill('incorrect')
+  await form.getByRole('button', { name: 'Create account' }).click()
+  await expect(form.getByText('Passwords do not match.')).toBeVisible()
+  await form.getByLabel(/^Confirm password\b/).fill(password)
+  await form.getByRole('button', { name: 'Create account' }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Verify your email' }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('button', { name: 'Resend verification' }),
+  ).toBeVisible()
+
+  const verification = await mailToken(request, recipient, 'verify-email')
+  const verifyPage = await page.context().newPage()
+  await verifyPage.goto(
+    `/verify-email?token=${encodeURIComponent(verification)}`,
+  )
+  await verifyPage.getByRole('link', { name: 'Sign in' }).click()
+  await expect(verifyPage).toHaveURL(/\/login\?returnTo=%2Faccept-invitation$/)
+  const loginForm = verifyPage.getByRole('form', { name: 'Sign in' })
+  await loginForm.getByLabel('Email').fill(recipient)
+  await loginForm.getByLabel(/^Password\b/).fill(password)
+  await loginForm.getByRole('button', { name: 'Sign in', exact: true }).click()
+  await expect(verifyPage).toHaveURL(/\/accept-invitation$/)
+
+  const memberEmails = async () => {
+    const response = await request.get(
+      `/api/workspaces/${workspaceId}/members`,
+      { headers },
+    )
+    await expect(response).toBeOK()
+    return ((await response.json()) as { email: string }[]).map(
+      ({ email }) => email,
+    )
+  }
+  expect(await memberEmails()).not.toContain(recipient)
+  await verifyPage.getByRole('button', { name: 'Accept invitation' }).click()
+  await expect(
+    verifyPage.getByRole('heading', { name: 'Projects', exact: true }),
+  ).toBeVisible()
+  expect(await memberEmails()).toContain(recipient)
+})
+
 test('Backlog carries unfinished work to a draft sprint', async ({
   page,
   request,

@@ -45,6 +45,8 @@ public sealed class SecurityOptions
         new() { PermitLimit = 3, WindowSeconds = 900 };
     public AuthenticationRateLimitOptions Refresh { get; set; } =
         new() { PermitLimit = 30, WindowSeconds = 60 };
+    public AuthenticationRateLimitOptions InvitationLookup { get; set; } =
+        new() { PermitLimit = 30, WindowSeconds = 60 };
     public int AuditRetentionDays { get; set; } = 90;
 }
 
@@ -100,7 +102,7 @@ public static class FoundationConfiguration
         Bind<SecurityOptions>("Security", o =>
             ValidRate(o.Register) && ValidRate(o.LoginIp) &&
             ValidRate(o.LoginAccount) && ValidRate(o.ForgotPasswordIp) &&
-            ValidRate(o.ForgotPasswordAccount) && ValidRate(o.Refresh) &&
+            ValidRate(o.ForgotPasswordAccount) && ValidRate(o.Refresh) && ValidRate(o.InvitationLookup) &&
             o.AuditRetentionDays is >= 1 and <= 3650);
         Bind<CorsOptions>("Cors", o => o.AllowedOrigins.Length > 0 && o.AllowedOrigins.All(HttpUrl));
         Bind<JiraOptions>("Jira", o => !o.Enabled || (HttpUrl(o.BaseUrl) && !string.IsNullOrWhiteSpace(o.Token) && o.TimeoutSeconds is >= 1 and <= 300));

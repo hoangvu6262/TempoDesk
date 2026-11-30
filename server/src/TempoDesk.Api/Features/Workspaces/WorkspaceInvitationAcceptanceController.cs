@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using TempoDesk.Application.Workspaces;
 
@@ -9,15 +10,32 @@ namespace TempoDesk.Api.Controllers;
 [Authorize]
 [Route("api/workspace-invitations")]
 public sealed class WorkspaceInvitationAcceptanceController(
-    IWorkspaceMembershipService memberships) : ControllerBase
+    IWorkspaceMembershipService memberships,
+    IWorkspaceInvitationOnboarding onboarding,
+    IDataProtectionProvider dataProtection,
+    TimeProvider clock) : ControllerBase
 {
+    private readonly WorkspaceInvitationContinuationCookie cookie = new(dataProtection, clock);
+
     [HttpPost("accept")]
     public async Task<IActionResult> Accept(
         AcceptWorkspaceInvitationRequestDto request,
         CancellationToken cancellationToken)
     {
-        var result = await memberships.AcceptAsync(
-            UserId(), request.Token, cancellationToken);
+        var continuation = cookie.Read(Request);
+        if (request.Token is null && continuation is not null && request.ContextId != continuation.ContextId)
+            return Conflict();
+
+        var continuedToken = continuation?.Token;
+        var token = request.Token ?? continuedToken;
+        var result = await memberships.AcceptAsync(UserId(), token, cancellationToken);
+        if (continuedToken is not null && token == continuedToken &&
+            (result.Status == WorkspaceMembershipResultStatus.Success ||
+                (result.Status == WorkspaceMembershipResultStatus.InvalidInvitation &&
+                 await onboarding.FindAsync(continuedToken, null, cancellationToken) is null)))
+        {
+            WorkspaceInvitationContinuationCookie.Clear(HttpContext);
+        }
         return result.Status == WorkspaceMembershipResultStatus.Success
             ? Ok(ToDto(result.Member!))
             : Failure(result);

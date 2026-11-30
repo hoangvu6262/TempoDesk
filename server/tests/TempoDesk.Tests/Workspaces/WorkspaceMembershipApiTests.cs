@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using TempoDesk.Api.Controllers;
@@ -108,7 +109,8 @@ public sealed class WorkspaceMembershipApiTests
             Result = new WorkspaceMembershipResult(status)
         };
         var controller = Authenticate(
-            new WorkspaceInvitationAcceptanceController(service));
+            new WorkspaceInvitationAcceptanceController(
+                service, null!, new EphemeralDataProtectionProvider(), TimeProvider.System));
 
         var action = await controller.Accept(
             new AcceptWorkspaceInvitationRequestDto("not-returned"),

@@ -50,6 +50,7 @@ public sealed class AuthenticationRateLimiter(
                 AuthenticationRateLimitPolicy.Login => options.LoginIp,
                 AuthenticationRateLimitPolicy.ForgotPassword =>
                     options.ForgotPasswordIp,
+                AuthenticationRateLimitPolicy.InvitationLookup => options.InvitationLookup,
                 _ => options.Refresh
             });
         if (request.Policy is AuthenticationRateLimitPolicy.Login or

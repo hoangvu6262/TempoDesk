@@ -11,7 +11,7 @@ People can open a workspace invitation, create their TempoDesk account when need
 
 ## API and validation
 
-Add anonymous onboarding operations under the existing `/api/workspace-invitations` route. The first operation takes the invitation token in a POST body and establishes browser continuation only for a valid pending team invitation. A read operation returns the current pending context. Both return only workspace name, invited email, and the account step needed for that invitation. Return a generic unavailable result for invalid tokens and use `Cache-Control: no-store` on invitation context responses. Looking up an arbitrary email is outside this contract.
+Add anonymous onboarding operations under the existing `/api/workspace-invitations` route. The first operation takes the invitation token in a POST body and establishes browser continuation only for a valid pending team invitation. A read operation returns the current pending context. Both return the workspace name, invited email, account step, and an opaque context ID. Return a generic unavailable result for invalid tokens and use `Cache-Control: no-store` on invitation context responses. Looking up an arbitrary email is outside this contract.
 
 The invitation registration operation takes a password and derives the email from the active invitation on the server. Validate the invitation again when submitting. Invoke the existing account registration service and share the existing registration rate limit, password validation and neutral registration response. Concurrent registration or an account created since the page loaded follows the existing duplicate-account behavior and preserves the recipient's ability to sign in. A valid invitation alone does not verify an email or create a membership. Rate limit the anonymous invitation lookup by client IP.
 
@@ -20,6 +20,8 @@ The authenticated acceptance operation stays authoritative. Recheck that the inv
 ## Browser continuation
 
 Keep the pending invite in a short-lived, purpose-protected HttpOnly cookie scoped to the invitation API. Cap its lifetime at 24 hours or the invite expiry, whichever comes first. Use SameSite Lax and the app's existing convention for Secure cookies on HTTPS. Revalidate the invite on each use of the continuation. Keep the cookie during an account switch, and clear it when accepted or when its invite is no longer active. Opening a different valid invite replaces the pending one for that browser.
+
+Browser registration and acceptance submit the context ID they are showing. Reject a stale ID with `409` so a tab cannot submit consent for a different invitation opened in another tab. The ID alone grants no access.
 
 After the browser establishes continuation, replace the invitation URL with `/accept-invitation` to keep subsequent navigation free of the raw token. Link from the verification success page to the existing login route with the fixed internal return path `/accept-invitation` when active invitation context is present. A regular verification or login without an active continuation follows its current flow. Account changes or sign-in from another tab cannot grant workspace access without the acceptance checks.
 
