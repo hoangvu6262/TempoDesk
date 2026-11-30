@@ -28,7 +28,6 @@ export type ProjectFormProps = {
   keyError?: string
   projectKey?: string
   descriptionError?: string
-  requestError?: string
   submitting: boolean
   disabled?: boolean
   submitLabel: string
@@ -42,7 +41,6 @@ export function ProjectForm({
   keyError,
   projectKey,
   descriptionError,
-  requestError,
   submitting,
   disabled = false,
   submitLabel,
@@ -84,11 +82,6 @@ export function ProjectForm({
 
   return (
     <form className="td-project-form" onSubmit={submit}>
-      {requestError && (
-        <div className="td-project-form__error" role="alert">
-          {requestError}
-        </div>
-      )}
       <FormField
         label="Project name"
         error={clientNameError ?? nameError}

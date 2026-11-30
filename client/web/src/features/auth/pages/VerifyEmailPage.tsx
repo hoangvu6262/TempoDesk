@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
@@ -15,6 +16,7 @@ import './AuthPages.scss'
 type VerificationState = 'pending' | 'success' | 'error'
 
 export function VerifyEmailPage() {
+  const notify = useAppToast()
   const { api } = useAuth()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
@@ -24,7 +26,6 @@ export function VerifyEmailPage() {
   const [requestError, setRequestError] = useState<string>()
   const [email, setEmail] = useState('')
   const [emailError, setEmailError] = useState<string>()
-  const [message, setMessage] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
 
   useEffect(() => {
@@ -32,12 +33,15 @@ export function VerifyEmailPage() {
     started.current = true
     void api
       .verifyEmail(token)
-      .then(() => setState('success'))
+      .then(() => {
+        notify('Your email address is ready to use.', 'success')
+        setState('success')
+      })
       .catch((error: unknown) => {
         setRequestError(fieldError(error, 'token') ?? pageError(error, []))
         setState('error')
       })
-  }, [api, token, validToken])
+  }, [api, notify, token, validToken])
 
   async function resend(event: FormEvent) {
     event.preventDefault()
@@ -45,13 +49,12 @@ export function VerifyEmailPage() {
     setEmailError(nextError)
     if (nextError) return
     setSubmitting(true)
-    setMessage(undefined)
     try {
-      setMessage((await api.resendVerification(email)).message)
+      notify((await api.resendVerification(email)).message, 'success')
       setRequestError(undefined)
     } catch (error) {
       setEmailError(fieldError(error, 'email'))
-      setRequestError(pageError(error, ['email']))
+      notify(pageError(error, ['email']), 'error')
     } finally {
       setSubmitting(false)
     }
@@ -68,7 +71,6 @@ export function VerifyEmailPage() {
   if (state === 'success') {
     return (
       <AuthLayout title="Email verified">
-        <Alert variant="success">Your email address is ready to use.</Alert>
         <p>
           <Link to="/login">Sign in</Link>
         </p>
@@ -90,11 +92,6 @@ export function VerifyEmailPage() {
         {(requestError || !validToken) && (
           <Alert role="alert" variant="error">
             {requestError ?? 'The verification link is invalid or expired.'}
-          </Alert>
-        )}
-        {message && (
-          <Alert role="alert" variant="success">
-            {message}
           </Alert>
         )}
         <FormField label="Email" error={emailError} required>

@@ -1,5 +1,5 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { Dialog } from '@base-ui/react/dialog'
-import { Toast } from '@base-ui/react/toast'
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
   Navigate,
@@ -210,7 +210,7 @@ function TaskFormPanel({
   }
 }) {
   const [originalTask] = useState(initialTask)
-  const { add: notify } = Toast.useToastManager()
+  const notify = useAppToast()
   const navigate = useNavigate()
   const route = useTaskListRoute()
   const { workspace, project, tasks, statuses, saveTask } = context ?? route
@@ -364,19 +364,20 @@ function TaskFormPanel({
               sprintId,
             })
       if (!saveTask(task)) {
-        setRequestError(
+        notify(
           'The server returned a task outside the current project.',
+          'error',
         )
         return
       }
-      notify({
-        title: originalTask
+      notify(
+        originalTask
           ? 'Task updated.'
           : parentTaskId
             ? 'Subtask created.'
             : 'Task created.',
-        type: 'success',
-      })
+        'success',
+      )
       if (embedded) {
         embedded.onFinish(task)
         return
@@ -386,18 +387,8 @@ function TaskFormPanel({
       })
     } catch (reason: unknown) {
       setServerError(reason)
-      const conflict = reason instanceof ApiError && reason.status === 409
-      if (conflict || !(reason instanceof ApiError && reason.errors)) {
-        notify({
-          type: conflict ? 'warning' : 'error',
-          priority: 'high',
-          title: taskActionError(
-            reason,
-            'Unable to save this task. Please try again.',
-          ),
-        })
-      }
-      if (conflict) {
+      if (reason instanceof ApiError && reason.status === 409) {
+        notify(taskActionError(reason, 'This task changed.'), 'warning')
         setConflict(true)
         setRequestError(
           'This task changed. Reload its current version before saving again. Your edits will be kept.',
@@ -411,22 +402,24 @@ function TaskFormPanel({
           workspaces &&
           !workspaces.some((item) => item.id === workspace.id)
         ) {
+          notify('This workspace is no longer available.', 'error')
           navigate('/app', { replace: true })
         } else {
           setRequestError('This project is no longer available.')
           setDisabled(true)
         }
-      } else if (!(reason instanceof ApiError && reason.errors)) {
+      } else if (reason instanceof ApiError && reason.errors) {
         setRequestError(
+          taskFieldError(reason, 'parentTaskId') ??
+            taskFieldError(reason, 'sprintId'),
+        )
+      } else {
+        notify(
           taskActionError(
             reason,
             'Unable to save this task. Please try again.',
           ),
-        )
-      } else {
-        setRequestError(
-          taskFieldError(reason, 'parentTaskId') ??
-            taskFieldError(reason, 'sprintId'),
+          'error',
         )
       }
     } finally {

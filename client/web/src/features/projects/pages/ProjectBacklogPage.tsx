@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { Dialog } from '@base-ui/react/dialog'
 import { IconChevronDown, IconPlus } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
@@ -45,6 +46,7 @@ export function ProjectBacklogPage() {
 }
 
 function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
+  const notify = useAppToast()
   const { client } = useApiRuntime()
   const api = useMemo(
     () => projectSprintApi(client, workspace.id, project.id),
@@ -61,7 +63,6 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
     revision: number
     message: string
   }>()
-  const [error, setError] = useState<string>()
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>()
   const [view, setView] = useState(EMPTY_BOARD_VIEW)
@@ -101,24 +102,26 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
   const canManage = canManageProjects(workspace.role)
 
   function open(next?: Panel) {
-    setError(undefined)
     setPanel(next)
   }
 
-  async function save(action: () => Promise<unknown>) {
+  async function save(action: () => Promise<unknown>, success: string) {
     if (disabled) return
     setBusy(true)
-    setError(undefined)
     try {
       await action()
+      notify(success, 'success')
       setPanel(undefined)
       refresh()
     } catch (reason: unknown) {
-      setError(
+      notify(
         sprintRequestError(
           reason,
           'Could not save your changes. Please try again.',
         ),
+        reason instanceof ApiError && reason.status === 409
+          ? 'warning'
+          : 'error',
       )
       if (reason instanceof ApiError && reason.status === 409) refresh()
     } finally {
@@ -188,11 +191,6 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
         )}
       </div>
       {!panel && loadNotice}
-      {!panel && error && (
-        <Alert variant="error" role="alert">
-          {error}
-        </Alert>
-      )}
       {!panel && busy && <p role="status">Saving changes…</p>}
       {[...openSprints, null].map((sprint) => {
         const items = itemsBySprint.get(sprint?.id ?? null) ?? []
@@ -281,7 +279,9 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                     <Button
                       size="small"
                       disabled={disabled || Boolean(active)}
-                      onClick={() => void save(() => api.start(sprint))}
+                      onClick={() =>
+                        void save(() => api.start(sprint), 'Sprint started.')
+                      }
                     >
                       Start sprint
                     </Button>
@@ -351,11 +351,13 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                               onChange={(event) => {
                                 const target = event.currentTarget.value
                                 if (target)
-                                  void save(() =>
-                                    api.move(
-                                      task,
-                                      target === 'backlog' ? null : target,
-                                    ),
+                                  void save(
+                                    () =>
+                                      api.move(
+                                        task,
+                                        target === 'backlog' ? null : target,
+                                      ),
+                                    'Work item moved.',
                                   )
                               }}
                             >
@@ -445,11 +447,6 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                   </Button>
                 </header>
                 {loadNotice}
-                {error && (
-                  <Alert variant="error" role="alert">
-                    {error}
-                  </Alert>
-                )}
                 {busy && <p role="status">Saving changes…</p>}
                 {panel.kind === 'task' && canAllocate && (
                   <ContextualTaskCreatePanel
@@ -479,10 +476,12 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                         (panel.kind === 'edit' && selected?.status !== 'draft')
                       }
                       onSave={(draft) =>
-                        save(() =>
-                          selected
-                            ? api.update(selected, draft)
-                            : api.create(draft),
+                        save(
+                          () =>
+                            selected
+                              ? api.update(selected, draft)
+                              : api.create(draft),
+                          selected ? 'Sprint updated.' : 'Sprint created.',
                         )
                       }
                     />
@@ -498,7 +497,12 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                           disabled ||
                           tasks.some(({ sprintId }) => sprintId === selected.id)
                         }
-                        onClick={() => void save(() => api.remove(selected))}
+                        onClick={() =>
+                          void save(
+                            () => api.remove(selected),
+                            'Sprint deleted.',
+                          )
+                        }
                       >
                         Delete sprint
                       </Button>
@@ -515,8 +519,9 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                       disabled={disabled}
                       revision={loaded.revision}
                       onComplete={(preview, destination) =>
-                        save(() =>
-                          api.complete(selected.id, preview, destination),
+                        save(
+                          () => api.complete(selected.id, preview, destination),
+                          'Sprint completed.',
                         )
                       }
                     />

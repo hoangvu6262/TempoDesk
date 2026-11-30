@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { Dialog } from '@base-ui/react/dialog'
 import { IconX } from '@tabler/icons-react'
 import { useState, type FormEvent, type RefObject } from 'react'
@@ -64,6 +65,7 @@ export function BoardSettings({
   groupByParent: boolean
   onGroupByParentChange: (enabled: boolean) => void
 }) {
+  const notify = useAppToast()
   const [panel, setPanel] = useState<Panel>(initialPanel)
   const [selected, setSelected] = useState<ProjectTaskStatus>()
   const [name, setName] = useState('')
@@ -121,12 +123,26 @@ export function BoardSettings({
     }
   }
 
-  async function save(action: () => Promise<unknown>, next?: Panel) {
+  async function save(
+    action: () => Promise<unknown>,
+    success: string,
+    next?: Panel,
+  ) {
     setBusy(true)
     setError(undefined)
     try {
       await action()
-      await refresh()
+      try {
+        await refresh()
+      } catch {
+        notify(
+          'Board settings were saved, but the board could not be refreshed.',
+          'warning',
+        )
+        onClose()
+        return
+      }
+      notify(success, 'success')
       if (next) setPanel(next)
       else onClose()
     } catch (reason) {
@@ -137,12 +153,14 @@ export function BoardSettings({
         setPanel('list')
         try {
           await refresh()
-          setError(
+          notify(
             'Board settings changed. Review the updated columns and try again.',
+            'warning',
           )
         } catch {
-          setError(
+          notify(
             'Unable to reload Board settings. Close and reload the board.',
+            'error',
           )
         }
       } else if (reason instanceof ApiError && reason.status === 400) {
@@ -151,7 +169,7 @@ export function BoardSettings({
             'Check the status settings and try again.',
         )
       } else {
-        setError('Unable to save Board settings. Try again.')
+        notify('Unable to save Board settings. Try again.', 'error')
       }
     } finally {
       setBusy(false)
@@ -162,9 +180,13 @@ export function BoardSettings({
     event.preventDefault()
     if (busy) return
     if (panel === 'edit' && selected) {
-      void save(() => api.update(selected, name, color), 'list')
+      void save(
+        () => api.update(selected, name, color),
+        'Status updated.',
+        'list',
+      )
     } else {
-      void save(() => api.create(name, color, category))
+      void save(() => api.create(name, color, category), 'Status created.')
     }
   }
 
@@ -172,7 +194,7 @@ export function BoardSettings({
     const order = statuses.map(statusVersion)
     const [item] = order.splice(index, 1)
     order.splice(nextIndex, 0, item)
-    void save(() => api.reorder(order), 'list')
+    void save(() => api.reorder(order), 'Column order updated.', 'list')
   }
 
   return (
@@ -281,6 +303,7 @@ export function BoardSettings({
                                         statusVersion(currentDefault),
                                         statusVersion(status),
                                       ),
+                                    'Default status updated.',
                                     'list',
                                   )
                                 }
@@ -399,6 +422,7 @@ export function BoardSettings({
                             replacement ? statusVersion(replacement) : null,
                             confirmed,
                           ),
+                        'Status deleted.',
                         'list',
                       )
                     }

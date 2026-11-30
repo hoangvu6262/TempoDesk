@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { IconFolder, IconSearch } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
@@ -18,12 +19,12 @@ import './ProjectPages.scss'
 
 export type ProjectRouteState = {
   project?: Project
-  success?: string
 }
 
 const projectDate = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' })
 
 export function ProjectListPage() {
+  const notify = useAppToast()
   const navigate = useNavigate()
   const workspace = useSelectedWorkspace()
   const { client } = useApiRuntime()
@@ -38,7 +39,6 @@ export function ProjectListPage() {
   const [nameError, setNameError] = useState<string>()
   const [keyError, setKeyError] = useState<string>()
   const [descriptionError, setDescriptionError] = useState<string>()
-  const [actionError, setActionError] = useState<string>()
   const [query, setQuery] = useState('')
 
   useEffect(() => {
@@ -86,7 +86,6 @@ export function ProjectListPage() {
       setNameError(undefined)
       setKeyError(undefined)
       setDescriptionError(undefined)
-      setActionError(undefined)
     }
 
     window.addEventListener('keydown', closeOnEscape)
@@ -107,7 +106,6 @@ export function ProjectListPage() {
     setNameError(undefined)
     setKeyError(undefined)
     setDescriptionError(undefined)
-    setActionError(undefined)
   }
 
   async function createProject(draft: ProjectDraft) {
@@ -115,7 +113,6 @@ export function ProjectListPage() {
     setNameError(undefined)
     setKeyError(undefined)
     setDescriptionError(undefined)
-    setActionError(undefined)
     try {
       const project = await api.createProject(workspace.id, draft)
       setProjects((current) =>
@@ -123,10 +120,10 @@ export function ProjectListPage() {
           left.name.localeCompare(right.name),
         ),
       )
+      notify('Project created.', 'success')
       navigate(projectPath(workspace.id, project.key), {
         state: {
           project,
-          success: 'Project created.',
         } satisfies ProjectRouteState,
       })
       return true
@@ -137,16 +134,17 @@ export function ProjectListPage() {
       setDescriptionError(projectFieldError(reason, 'description'))
       if (reason instanceof ApiError && reason.status === 403) {
         setAccessRevoked(true)
-        setActionError('You no longer have permission to create projects.')
+        notify('You no longer have permission to create projects.', 'error')
       } else if (reason instanceof ApiError && reason.status === 404) {
         await refreshWorkspaces().catch(() => [])
         navigate('/app', { replace: true })
       } else if (!projectKeyError) {
-        setActionError(
+        notify(
           projectRequestError(
             reason,
             'Unable to create the project. Please try again.',
           ),
+          'error',
         )
       }
       return false
@@ -219,7 +217,6 @@ export function ProjectListPage() {
               nameError={nameError}
               keyError={keyError}
               descriptionError={descriptionError}
-              requestError={actionError}
               submitting={submitting}
               disabled={accessRevoked}
               submitLabel="Create project"

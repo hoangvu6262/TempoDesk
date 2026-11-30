@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
 import { createWorkspaceApi } from '../../../api/workspace-api'
@@ -10,39 +11,46 @@ const INVALID_INVITATION_MESSAGE =
   'This invitation is invalid or no longer active.'
 
 export function AcceptInvitationPage() {
+  const notify = useAppToast()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { client } = useApiRuntime()
   const api = useMemo(() => createWorkspaceApi(client), [client])
   const token = searchParams.get('token')
   const [submitting, setSubmitting] = useState(false)
-  const [error, setError] = useState<string>()
 
   async function acceptInvitation() {
     if (!token) return
     setSubmitting(true)
-    setError(undefined)
     try {
       await api.acceptInvitation(token)
+      notify('Invitation accepted.', 'success')
       navigate('/app', { replace: true })
     } catch (requestError) {
       if (requestError instanceof ApiError) {
         if (requestError.status === 400) {
-          setError(INVALID_INVITATION_MESSAGE)
+          notify(INVALID_INVITATION_MESSAGE, 'error')
         } else if (requestError.status === 403) {
-          setError('You do not have permission to accept this invitation.')
+          notify(
+            'You do not have permission to accept this invitation.',
+            'error',
+          )
         } else if (requestError.status === 409) {
-          setError('The invitation conflicts with the current workspace state.')
+          notify(
+            'The invitation conflicts with the current workspace state.',
+            'error',
+          )
         } else {
-          setError(
+          notify(
             workspaceRequestError(
               requestError,
               'Unable to accept the invitation. Please try again.',
             ),
+            'error',
           )
         }
       } else {
-        setError('Unable to accept the invitation. Please try again.')
+        notify('Unable to accept the invitation. Please try again.', 'error')
       }
     } finally {
       setSubmitting(false)
@@ -66,11 +74,6 @@ export function AcceptInvitationPage() {
           </Alert>
         ) : (
           <div className="td-invitation-page__actions">
-            {error && (
-              <Alert variant="error" role="alert">
-                {error}
-              </Alert>
-            )}
             <Button
               loading={submitting}
               onClick={() => void acceptInvitation()}

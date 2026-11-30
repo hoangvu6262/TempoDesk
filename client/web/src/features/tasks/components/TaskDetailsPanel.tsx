@@ -1,5 +1,5 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { Dialog } from '@base-ui/react/dialog'
-import { Toast } from '@base-ui/react/toast'
 import { IconPencil, IconX } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
 import {
@@ -35,7 +35,7 @@ type TaskDetailsPanelContentProps = {
 function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
   const location = useLocation()
-  const { add: notify } = Toast.useToastManager()
+  const notify = useAppToast()
   const { workspace, project, tasks, loadError, statuses, saveTask } =
     useTaskListRoute()
   const { client } = useApiRuntime()
@@ -128,21 +128,19 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     setSaving(true)
     try {
       await action()
-      notify({ title: successMessage, type: 'success' })
+      notify(successMessage, 'success')
       setHistoryVersion((version) => version + 1)
       return true
     } catch (reason: unknown) {
-      notify({
-        type:
-          reason instanceof ApiError && reason.status === 409
-            ? 'warning'
-            : 'error',
-        priority: 'high',
-        title: taskActionError(
+      notify(
+        taskActionError(
           reason,
           'Unable to save this change. Please try again.',
         ),
-      })
+        reason instanceof ApiError && reason.status === 409
+          ? 'warning'
+          : 'error',
+      )
       return false
     } finally {
       setSaving(false)

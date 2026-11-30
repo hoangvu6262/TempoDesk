@@ -1,4 +1,4 @@
-import { Toast } from '@base-ui/react/toast'
+import { useAppToast } from '../../../app/useAppToast'
 import { IconAdjustmentsHorizontal, IconSquarePlus } from '@tabler/icons-react'
 import {
   useCallback,
@@ -38,7 +38,7 @@ export function ProjectTasksPage() {
 
 function ProjectTasksBoard() {
   const navigate = useNavigate()
-  const { add: notify } = Toast.useToastManager()
+  const notify = useAppToast()
   const { workspace, project } = useProjectTaskRoute()
   const taskCreateMatch = useMatch(
     `${projectPath(workspace.id, project.key)}/tasks/new`,
@@ -178,16 +178,15 @@ function ProjectTasksBoard() {
     setMoving(true)
     try {
       await api.moveTask(task, status, beforeTaskId)
-      notify({ title: 'Task moved.', type: 'success' })
+      notify('Task moved.', 'success')
     } catch (reason) {
       const conflict = reason instanceof ApiError && reason.status === 409
-      notify({
-        type: conflict ? 'warning' : 'error',
-        priority: 'high',
-        title: conflict
+      notify(
+        conflict
           ? 'This task changed while you were moving it. Try again.'
           : 'Unable to move the task. Please try again.',
-      })
+        conflict ? 'warning' : 'error',
+      )
     }
     try {
       await refreshBoard()

@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router'
 import type {
@@ -25,13 +26,12 @@ type ManagementData = {
 }
 
 export function WorkspaceMembersPage() {
+  const notify = useAppToast()
   const navigate = useNavigate()
   const workspace = useSelectedWorkspace()
   const { api, refreshWorkspaces } = useWorkspaces()
   const [data, setData] = useState<ManagementData | null>(null)
   const [loadError, setLoadError] = useState<string>()
-  const [actionError, setActionError] = useState<string>()
-  const [success, setSuccess] = useState<string>()
   const [emailError, setEmailError] = useState<string>()
   const [inviting, setInviting] = useState(false)
   const [pendingInvitationId, setPendingInvitationId] = useState<string | null>(
@@ -102,8 +102,6 @@ export function WorkspaceMembersPage() {
   async function invite(email: string, role: ManageableWorkspaceRole) {
     setInviting(true)
     setEmailError(undefined)
-    setActionError(undefined)
-    setSuccess(undefined)
     try {
       const invitation = await api.invite(workspace.id, email, role)
       setData((current) =>
@@ -114,16 +112,17 @@ export function WorkspaceMembersPage() {
             }
           : current,
       )
-      setSuccess(`Invitation sent to ${invitation.email}.`)
+      notify(`Invitation sent to ${invitation.email}.`, 'success')
       return true
     } catch (error) {
       setEmailError(workspaceFieldError(error, 'email'))
-      setActionError(
+      notify(
         await mutationError(
           error,
           'This person is already a member or has an active invitation.',
           'Unable to send the invitation. Please try again.',
         ),
+        'error',
       )
       return false
     } finally {
@@ -133,8 +132,6 @@ export function WorkspaceMembersPage() {
 
   async function cancelInvitation(invitationId: string) {
     setPendingInvitationId(invitationId)
-    setActionError(undefined)
-    setSuccess(undefined)
     try {
       await api.cancelInvitation(workspace.id, invitationId)
       setData((current) =>
@@ -147,14 +144,15 @@ export function WorkspaceMembersPage() {
             }
           : current,
       )
-      setSuccess('Invitation cancelled.')
+      notify('Invitation cancelled.', 'success')
     } catch (error) {
-      setActionError(
+      notify(
         await mutationError(
           error,
           'The invitation is no longer active.',
           'Unable to cancel the invitation. Please try again.',
         ),
+        'error',
       )
     } finally {
       setPendingInvitationId(null)
@@ -167,8 +165,6 @@ export function WorkspaceMembersPage() {
   ) {
     if (member.role === role) return
     setPendingMemberAction({ kind: 'role', memberId: member.id })
-    setActionError(undefined)
-    setSuccess(undefined)
     try {
       const updatedMember = await api.changeRole(workspace.id, member.id, role)
       setData((current) =>
@@ -183,14 +179,15 @@ export function WorkspaceMembersPage() {
             }
           : current,
       )
-      setSuccess(`${member.email} is now ${role}.`)
+      notify(`${member.email} is now ${role}.`, 'success')
     } catch (error) {
-      setActionError(
+      notify(
         await mutationError(
           error,
           'The member role changed before this request completed. Refresh and try again.',
           'Unable to change the member role. Please try again.',
         ),
+        'error',
       )
     } finally {
       setPendingMemberAction(null)
@@ -199,8 +196,6 @@ export function WorkspaceMembersPage() {
 
   async function removeMember(member: WorkspaceMember) {
     setPendingMemberAction({ kind: 'remove', memberId: member.id })
-    setActionError(undefined)
-    setSuccess(undefined)
     try {
       await api.removeMember(workspace.id, member.id)
       setData((current) =>
@@ -213,14 +208,15 @@ export function WorkspaceMembersPage() {
             }
           : current,
       )
-      setSuccess(`${member.email} was removed from the workspace.`)
+      notify(`${member.email} was removed from the workspace.`, 'success')
     } catch (error) {
-      setActionError(
+      notify(
         await mutationError(
           error,
           'The member could not be removed because their workspace access changed.',
           'Unable to remove the member. Please try again.',
         ),
+        'error',
       )
     } finally {
       setPendingMemberAction(null)
@@ -229,12 +225,8 @@ export function WorkspaceMembersPage() {
 
   async function transferOwnership(member: WorkspaceMember) {
     setPendingMemberAction({ kind: 'transfer', memberId: member.id })
-    setActionError(undefined)
-    setSuccess(undefined)
     try {
       await api.transferOwnership(workspace.id, member.id)
-      setSuccess(`Ownership transferred to ${member.email}.`)
-
       const [workspaceResult, managementResult] = await Promise.allSettled([
         refreshWorkspaces(),
         Promise.all([
@@ -250,17 +242,21 @@ export function WorkspaceMembersPage() {
         workspaceResult.status === 'rejected' ||
         managementResult.status === 'rejected'
       ) {
-        setActionError(
+        notify(
           'Ownership was transferred, but the latest workspace details could not be loaded. Refresh to see the current access.',
+          'warning',
         )
+      } else {
+        notify(`Ownership transferred to ${member.email}.`, 'success')
       }
     } catch (error) {
-      setActionError(
+      notify(
         await mutationError(
           error,
           'Ownership could not be transferred because workspace membership changed.',
           'Unable to transfer ownership. Please try again.',
         ),
+        'error',
       )
     } finally {
       setPendingMemberAction(null)
@@ -277,19 +273,19 @@ export function WorkspaceMembersPage() {
     }
 
     setLeaving(true)
-    setActionError(undefined)
-    setSuccess(undefined)
     try {
       await api.leave(workspace.id)
+      notify('You left the workspace.', 'success')
       await refreshWorkspaces().catch(() => undefined)
       navigate('/app', { replace: true })
     } catch (error) {
-      setActionError(
+      notify(
         await mutationError(
           error,
           'You cannot leave because your workspace access changed.',
           'Unable to leave the workspace. Please try again.',
         ),
+        'error',
       )
     } finally {
       setLeaving(false)
@@ -327,19 +323,6 @@ export function WorkspaceMembersPage() {
         <h1 id="members-heading">Members</h1>
         <p>Manage access to {workspace.name}.</p>
       </header>
-
-      <div className="td-workspace-management__feedback">
-        {actionError && (
-          <Alert variant="error" role="alert">
-            {actionError}
-          </Alert>
-        )}
-        {success && (
-          <Alert variant="success" role="status">
-            {success}
-          </Alert>
-        )}
-      </div>
 
       {allowedInviteRoles.length > 0 && (
         <section className="td-workspace-management__section">

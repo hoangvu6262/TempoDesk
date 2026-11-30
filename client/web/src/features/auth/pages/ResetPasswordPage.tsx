@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router'
 import {
@@ -19,6 +20,7 @@ import './AuthPages.scss'
 type ResetErrors = { password?: string; confirmation?: string }
 
 export function ResetPasswordPage() {
+  const notify = useAppToast()
   const { api } = useAuth()
   const [searchParams] = useSearchParams()
   const token = searchParams.get('token')
@@ -26,7 +28,6 @@ export function ResetPasswordPage() {
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [errors, setErrors] = useState<ResetErrors>({})
-  const [requestError, setRequestError] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
   const [complete, setComplete] = useState(false)
 
@@ -38,15 +39,16 @@ export function ResetPasswordPage() {
     if (!token || !validToken || passwordError || confirmationError) return
 
     setSubmitting(true)
-    setRequestError(undefined)
     try {
       await api.resetPassword(token, password)
+      notify('Your password has been updated.', 'success')
       setComplete(true)
     } catch (error) {
       setErrors({ password: fieldError(error, 'newPassword') })
-      setRequestError(
+      notify(
         fieldError(error, 'token') ??
           pageError(error, ['newPassword', 'token']),
+        'error',
       )
     } finally {
       setSubmitting(false)
@@ -69,7 +71,6 @@ export function ResetPasswordPage() {
   if (complete) {
     return (
       <AuthLayout title="Password reset">
-        <Alert variant="success">Your password has been updated.</Alert>
         <p>
           <Link to="/login">Sign in</Link>
         </p>
@@ -88,11 +89,6 @@ export function ResetPasswordPage() {
         aria-label="Reset password"
         onSubmit={submit}
       >
-        {requestError && (
-          <Alert role="alert" variant="error">
-            {requestError}
-          </Alert>
-        )}
         <FormField
           label="New password"
           description="Use at least 12 characters."

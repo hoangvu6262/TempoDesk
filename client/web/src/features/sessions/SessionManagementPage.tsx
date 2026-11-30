@@ -1,3 +1,4 @@
+import { useAppToast } from '../../app/useAppToast'
 import { useEffect, useState } from 'react'
 import type { AuthenticationSession } from '../../api/auth-api'
 import { Alert, Button, Skeleton } from '../../ui'
@@ -6,11 +7,10 @@ import { describeDevice, formatSessionDate } from './session-display'
 import './SessionManagementPage.scss'
 
 export function SessionManagementPage() {
+  const notify = useAppToast()
   const { api, logoutLocal } = useAuth()
   const [sessions, setSessions] = useState<AuthenticationSession[] | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
-  const [actionError, setActionError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [revokingAll, setRevokingAll] = useState(false)
 
@@ -48,11 +48,10 @@ export function SessionManagementPage() {
     if (!confirmed) return
 
     setPendingId(session.id)
-    setActionError(null)
-    setSuccess(null)
     try {
       await api.revokeSession(session.id)
       if (session.isCurrent) {
+        notify('Session revoked successfully.', 'success')
         logoutLocal()
         return
       }
@@ -62,16 +61,17 @@ export function SessionManagementPage() {
             item.id === session.id ? { ...item, status: 'revoked' } : item,
           ) ?? null,
       )
-      setSuccess('Session revoked successfully.')
       try {
         setSessions(await api.listSessions())
+        notify('Session revoked successfully.', 'success')
       } catch {
-        setActionError(
+        notify(
           'Session revoked, but the latest session list could not be loaded.',
+          'warning',
         )
       }
     } catch {
-      setActionError('Unable to revoke the session. Please try again.')
+      notify('Unable to revoke the session. Please try again.', 'error')
     } finally {
       setPendingId(null)
     }
@@ -84,13 +84,12 @@ export function SessionManagementPage() {
     if (!confirmed) return
 
     setRevokingAll(true)
-    setActionError(null)
-    setSuccess(null)
     try {
       await api.revokeAllSessions()
+      notify('All sessions revoked.', 'success')
       logoutLocal()
     } catch {
-      setActionError('Unable to revoke all sessions. Please try again.')
+      notify('Unable to revoke all sessions. Please try again.', 'error')
       setRevokingAll(false)
     }
   }
@@ -132,16 +131,6 @@ export function SessionManagementPage() {
             >
               Try again
             </Button>
-          </Alert>
-        )}
-        {actionError && (
-          <Alert variant="error" role="alert">
-            {actionError}
-          </Alert>
-        )}
-        {success && (
-          <Alert variant="success" role="status">
-            {success}
           </Alert>
         )}
       </div>

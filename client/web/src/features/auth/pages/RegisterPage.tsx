@@ -1,7 +1,7 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useState, type FormEvent } from 'react'
 import { Link } from 'react-router'
 import {
-  Alert,
   AuthLayout,
   Button,
   FormField,
@@ -25,13 +25,12 @@ type RegisterErrors = {
 }
 
 export function RegisterPage() {
+  const notify = useAppToast()
   const { api } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmation, setConfirmation] = useState('')
   const [errors, setErrors] = useState<RegisterErrors>({})
-  const [requestError, setRequestError] = useState<string>()
-  const [message, setMessage] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
 
   async function submit(event: FormEvent) {
@@ -45,16 +44,14 @@ export function RegisterPage() {
     if (Object.values(nextErrors).some(Boolean)) return
 
     setSubmitting(true)
-    setRequestError(undefined)
-    setMessage(undefined)
     try {
-      setMessage((await api.register(email, password)).message)
+      notify((await api.register(email, password)).message, 'success')
     } catch (error) {
       setErrors({
         email: fieldError(error, 'email'),
         password: fieldError(error, 'password'),
       })
-      setRequestError(pageError(error, ['email', 'password']))
+      notify(pageError(error, ['email', 'password']), 'error')
     } finally {
       setSubmitting(false)
     }
@@ -75,16 +72,6 @@ export function RegisterPage() {
         aria-label="Create account"
         onSubmit={submit}
       >
-        {message && (
-          <Alert role="alert" variant="success">
-            {message}
-          </Alert>
-        )}
-        {requestError && (
-          <Alert role="alert" variant="error">
-            {requestError}
-          </Alert>
-        )}
         <FormField label="Email" error={errors.email} required>
           {(props) => (
             <Input

@@ -1,3 +1,4 @@
+import { useAppToast } from '../../../app/useAppToast'
 import {
   IconCalendar,
   IconColumns,
@@ -50,6 +51,7 @@ export function ProjectDetailsPage() {
 }
 
 function ProjectDetailsContent() {
+  const notify = useAppToast()
   const { projectId: projectReference } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -75,8 +77,6 @@ function ProjectDetailsContent() {
   const [accessRevoked, setAccessRevoked] = useState(false)
   const [nameError, setNameError] = useState<string>()
   const [descriptionError, setDescriptionError] = useState<string>()
-  const [actionError, setActionError] = useState<string>()
-  const [success, setSuccess] = useState(routeState?.success)
 
   useEffect(() => {
     if (!projectReference || cachedProject) return
@@ -138,15 +138,12 @@ function ProjectDetailsContent() {
   function startEdit() {
     setNameError(undefined)
     setDescriptionError(undefined)
-    setActionError(undefined)
-    setSuccess(undefined)
     setEditing(true)
   }
 
   function cancelEdit() {
     setNameError(undefined)
     setDescriptionError(undefined)
-    setActionError(undefined)
     setEditing(false)
   }
 
@@ -155,7 +152,6 @@ function ProjectDetailsContent() {
     setSubmitting(true)
     setNameError(undefined)
     setDescriptionError(undefined)
-    setActionError(undefined)
     try {
       const updatedProject = await api.updateProject(
         workspace.id,
@@ -164,7 +160,7 @@ function ProjectDetailsContent() {
       )
       setProject(updatedProject)
       setEditing(false)
-      setSuccess('Project updated.')
+      notify('Project updated.', 'success')
       navigate('.', {
         replace: true,
         state: { project: updatedProject } satisfies ProjectRouteState,
@@ -175,7 +171,7 @@ function ProjectDetailsContent() {
       setDescriptionError(projectFieldError(reason, 'description'))
       if (reason instanceof ApiError && reason.status === 403) {
         setAccessRevoked(true)
-        setActionError('You no longer have permission to edit this project.')
+        notify('You no longer have permission to edit this project.', 'error')
       } else if (reason instanceof ApiError && reason.status === 404) {
         const workspaces = await refreshWorkspaces().catch(() => undefined)
         if (
@@ -187,11 +183,12 @@ function ProjectDetailsContent() {
           setNotFound(true)
         }
       } else {
-        setActionError(
+        notify(
           projectRequestError(
             reason,
             'Unable to update the project. Please try again.',
           ),
+          'error',
         )
       }
       return false
@@ -261,11 +258,6 @@ function ProjectDetailsContent() {
           </Button>
         )}
       </header>
-      {success && (
-        <p className="td-project-page__success" role="status">
-          {success}
-        </p>
-      )}
       {editing ? (
         <ProjectForm
           projectKey={project.key}
@@ -275,7 +267,6 @@ function ProjectDetailsContent() {
           }}
           nameError={nameError}
           descriptionError={descriptionError}
-          requestError={actionError}
           submitting={submitting}
           disabled={accessRevoked}
           submitLabel="Save changes"

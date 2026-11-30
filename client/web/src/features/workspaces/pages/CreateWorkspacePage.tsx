@@ -1,7 +1,8 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router'
 import { ApiError } from '../../../lib/api'
-import { Alert, Button, FormField, Input } from '../../../ui'
+import { Button, FormField, Input } from '../../../ui'
 import { useWorkspaces } from '../state/WorkspaceContext'
 import { workspaceFieldError, workspaceRequestError } from '../workspace-errors'
 import './WorkspacePages.scss'
@@ -41,10 +42,10 @@ export function CreateWorkspaceForm({
   onSubmittingChange,
   cancel,
 }: CreateWorkspaceFormProps) {
+  const notify = useAppToast()
   const { api, addWorkspace } = useWorkspaces()
   const [name, setName] = useState('')
   const [nameError, setNameError] = useState<string>()
-  const [requestError, setRequestError] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
 
   async function submit(event: FormEvent) {
@@ -61,20 +62,21 @@ export function CreateWorkspaceForm({
 
     setSubmitting(true)
     onSubmittingChange?.(true)
-    setRequestError(undefined)
     try {
       const workspace = await api.createWorkspace(normalizedName)
       addWorkspace(workspace)
+      notify('Workspace created.', 'success')
       onCreated(workspace.id)
     } catch (error) {
       setNameError(workspaceFieldError(error, 'name'))
-      setRequestError(
+      notify(
         error instanceof ApiError && error.status === 409
           ? 'The workspace could not be created because its state changed. Please try again.'
           : workspaceRequestError(
               error,
               'Unable to create the workspace. Please try again.',
             ),
+        'error',
       )
     } finally {
       setSubmitting(false)
@@ -84,11 +86,6 @@ export function CreateWorkspaceForm({
 
   return (
     <form className="td-workspace-page__form" onSubmit={submit}>
-      {requestError && (
-        <Alert variant="error" role="alert">
-          {requestError}
-        </Alert>
-      )}
       <FormField label="Workspace name" error={nameError} required>
         {(props) => (
           <Input

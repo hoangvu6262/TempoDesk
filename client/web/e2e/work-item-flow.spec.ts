@@ -119,6 +119,11 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   await page.getByRole('button', { name: 'New project' }).click()
   await page.getByLabel('Project name').fill('Sprint planning')
   await page.getByRole('button', { name: 'Create project' }).click()
+  await expect(
+    page.locator('.td-app-toast[data-type="success"]').filter({
+      hasText: 'Project created.',
+    }),
+  ).toBeVisible()
   let releaseSprintRequest = () => {}
   const sprintRequest = new Promise<void>((resolve) => {
     releaseSprintRequest = resolve
@@ -154,7 +159,11 @@ test('Backlog carries unfinished work to a draft sprint', async ({
           : route.continue(),
       )
       await dialog.getByRole('button', { name: 'Save sprint' }).click()
-      await expect(dialog.getByRole('alert')).toContainText('permission')
+      await expect(
+        page
+          .locator('.td-app-toast[data-type="error"]')
+          .filter({ hasText: 'permission' }),
+      ).toBeVisible()
       await expect(dialog.getByLabel('Sprint name')).toHaveValue(name)
       await page.unroute('**/sprints')
     }
@@ -223,9 +232,11 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   )
   await completion.getByRole('button', { name: 'Complete sprint' }).click()
   await refreshedPreview
-  await expect(completion.getByRole('alert')).toContainText(
-    'Project work changed',
-  )
+  await expect(
+    page.locator('.td-app-toast[data-type="warning"]').filter({
+      hasText: 'Project work changed',
+    }),
+  ).toBeVisible()
   await expect(
     completion.getByLabel('Carry unfinished work to').locator('option:checked'),
   ).toHaveText('Next sprint')
@@ -417,6 +428,8 @@ test('Custom Board status and replacement survive reload', async ({
     notifications.getByText('Task created.', { exact: true }),
   ).toBeVisible()
   await notifications
+    .locator('.td-app-toast')
+    .filter({ hasText: 'Task created.' })
     .getByRole('button', { name: 'Dismiss notification' })
     .click()
   await expect(

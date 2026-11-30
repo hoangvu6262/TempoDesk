@@ -74,13 +74,6 @@
     font-size: var(--font-size-caption);
   }
 
-  &__success {
-    border-radius: var(--radius-medium);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-success-subtle);
-    color: var(--color-success);
-  }
-
   &__tabs {
     display: flex;
     flex-wrap: wrap;
@@ -303,13 +296,6 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-3);
-  }
-
-  &__error {
-    border-radius: var(--radius-medium);
-    padding: var(--space-3) var(--space-4);
-    background: var(--color-danger-subtle);
-    color: var(--color-danger);
   }
 }
 

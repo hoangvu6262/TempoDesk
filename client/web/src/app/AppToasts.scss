@@ -15,10 +15,10 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--color-border);
+  border: 1px solid #454549;
   border-radius: var(--radius-medium);
-  background: light-dark(#f3f4f6, #292b2f);
-  color: var(--color-text);
+  background: #1f1f21;
+  color: #edf2fb;
   box-shadow: var(--shadow-raised);
   overflow-wrap: anywhere;
   pointer-events: auto;
@@ -35,15 +35,15 @@
   }
 
   &[data-type='success'] &__icon {
-    color: var(--color-success);
+    color: #72d3a6;
   }
 
   &[data-type='error'] &__icon {
-    color: var(--color-danger);
+    color: #ff8d83;
   }
 
   &[data-type='warning'] &__icon {
-    color: var(--color-warning);
+    color: #efc06c;
   }
 
   &[data-limited],
@@ -53,5 +53,10 @@
 
   button {
     flex-shrink: 0;
+    color: inherit;
+
+    &:hover:not(:disabled) {
+      background: #38383b;
+    }
   }
 }

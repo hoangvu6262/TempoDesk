@@ -1,7 +1,7 @@
+import { useAppToast } from '../../../app/useAppToast'
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import {
-  Alert,
   AuthLayout,
   Button,
   FormField,
@@ -16,13 +16,13 @@ import './AuthPages.scss'
 type LoginErrors = { email?: string; password?: string }
 
 export function LoginPage() {
+  const notify = useAppToast()
   const { login } = useAuth()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [errors, setErrors] = useState<LoginErrors>({})
-  const [requestError, setRequestError] = useState<string>()
   const [submitting, setSubmitting] = useState(false)
 
   async function submit(event: FormEvent) {
@@ -35,12 +35,11 @@ export function LoginPage() {
     if (Object.values(nextErrors).some(Boolean)) return
 
     setSubmitting(true)
-    setRequestError(undefined)
     try {
       await login(email, password)
       navigate(safeReturnPath(searchParams.get('returnTo')), { replace: true })
     } catch {
-      setRequestError('Email or password is incorrect.')
+      notify('Email or password is incorrect.', 'error')
     } finally {
       setSubmitting(false)
     }
@@ -57,11 +56,6 @@ export function LoginPage() {
       }
     >
       <form className="td-auth-form" aria-label="Sign in" onSubmit={submit}>
-        {requestError && (
-          <Alert role="alert" variant="error">
-            {requestError}
-          </Alert>
-        )}
         <FormField label="Email" error={errors.email} required>
           {(props) => (
             <Input
