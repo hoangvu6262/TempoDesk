@@ -84,6 +84,7 @@ export type TaskApi = {
     draft: TaskDraft & { parentTaskId?: string; sprintId?: string },
   ): Promise<WorkTask>
   updateTask(task: WorkTask, patch: Partial<TaskDraft>): Promise<WorkTask>
+  deleteTask(task: WorkTask): Promise<void>
   replaceAssignees(task: WorkTask, userIds: string[]): Promise<WorkTask>
   replaceLabels(task: WorkTask, names: string[]): Promise<WorkTask>
   listComments(task: WorkTask): Promise<TaskComment[]>
@@ -131,6 +132,11 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
           },
         )
       ).data,
+    deleteTask: async (task) => {
+      await client.delete(taskPath(task.workspaceId, task.id), {
+        headers: { 'If-Match': `"${task.rowVersion}"` },
+      })
+    },
     replaceAssignees: async (task, userIds) =>
       (
         await client.put<WorkTask>(

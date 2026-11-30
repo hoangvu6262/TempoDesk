@@ -191,8 +191,14 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   await taskDialog.getByRole('button', { name: 'Create task' }).click()
   await expect(taskDialog).toBeHidden()
   await page
-    .getByLabel('Move Carry this task')
-    .selectOption({ label: 'First sprint' })
+    .getByRole('link', { name: 'Carry this task' })
+    .locator('..')
+    .getByRole('button', { name: /^Actions for / })
+    .click()
+  await page.getByRole('menuitem', { name: 'Move work item' }).hover()
+  await page
+    .getByRole('menuitem', { name: 'First sprint', exact: true })
+    .click()
 
   const first = page.getByRole('region', { name: 'First sprint' })
   await expect(
@@ -477,7 +483,21 @@ test('Backlog carries unfinished work to a draft sprint', async ({
         name: /^(Create sprint|Edit sprint|Start sprint|Complete sprint|Delete sprint|New task)$/,
       }),
     ).toHaveCount(0)
-    await expect(viewerPage.getByLabel('Move Carry this task')).toHaveCount(0)
+    const viewerActions = viewerPage
+      .getByRole('button', { name: /^Actions for / })
+      .first()
+    await expect(viewerActions).toBeVisible()
+    await viewerActions.click()
+    await expect(
+      viewerPage.getByRole('menuitem', { name: 'Copy key' }),
+    ).toBeVisible()
+    await expect(
+      viewerPage.getByRole('menuitem', { name: 'Move work item' }),
+    ).toHaveCount(0)
+    await expect(
+      viewerPage.getByRole('menuitem', { name: 'Delete', exact: true }),
+    ).toHaveCount(0)
+    await viewerPage.keyboard.press('Escape')
     await viewerPage.getByRole('link', { name: 'Board', exact: true }).click()
     await selectBoardScope(viewerPage, 'Next sprint')
     const viewerCard = viewerPage.getByRole('link', {
@@ -491,6 +511,198 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   } finally {
     await viewerPage.close()
   }
+})
+
+test('Backlog row actions apply to a task and its subtasks', async ({
+  page,
+  request,
+}) => {
+  const owner = `backlog-actions-${randomUUID()}@example.test`
+  await register(request, owner)
+  const headers = await authorization(request, owner)
+  const workspace = await request.post('/api/workspaces', {
+    headers,
+    data: { name: 'Action team' },
+  })
+  await expect(workspace).toBeOK()
+  const { id: workspaceId } = await workspace.json()
+  const projects = `/api/workspaces/${workspaceId}/projects`
+  const project = await request.post(projects, {
+    headers,
+    data: { name: 'Action project', key: 'ACT' },
+  })
+  await expect(project).toBeOK()
+  const { id: projectId } = await project.json()
+  const projectApi = `${projects}/${projectId}`
+  const root = await request.post(`${projectApi}/tasks`, {
+    headers,
+    data: { title: 'Parent item', priority: 'none' },
+  })
+  await expect(root).toBeOK()
+  const { id: rootId, key: rootKey } = await root.json()
+  const child = await request.post(`${projectApi}/tasks`, {
+    headers,
+    data: { title: 'Child item', priority: 'none', parentTaskId: rootId },
+  })
+  await expect(child).toBeOK()
+  const { id: childId, key: childKey } = await child.json()
+
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) =>
+          sessionStorage.setItem('copied', text),
+      },
+    })
+  })
+  await signIn(page, owner)
+  await page.goto(
+    `/app/workspaces/${workspaceId}/projects/${projectId}/backlog`,
+  )
+  const backlog = page.getByRole('region', { name: 'Backlog', exact: true })
+  const actions = (key: string) =>
+    page.getByRole('button', { name: `Actions for ${key}`, exact: true })
+  const item = (name: string) =>
+    page.getByRole('menuitem', { name, exact: true })
+  const taskData = async (id: string) => {
+    const response = await request.get(
+      `/api/workspaces/${workspaceId}/tasks/${id}`,
+      { headers },
+    )
+    await expect(response).toBeOK()
+    return response.json()
+  }
+  await expect(backlog.getByRole('link', { name: 'Parent item' })).toBeVisible()
+  await expect(actions(rootKey)).toBeVisible()
+  await expect(actions(childKey)).toBeVisible()
+  await actions(rootKey).click()
+  await expect(item('Move work item')).toHaveCount(0)
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await item('Copy key').click()
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('copied')))
+    .toBe(rootKey)
+  await actions(childKey).click()
+  await item('Copy link').click()
+  await expect
+    .poll(() => page.evaluate(() => sessionStorage.getItem('copied')))
+    .toMatch(new RegExp(`/projects/ACT/tasks/${childKey}$`))
+  await actions(childKey).click()
+  await item('Open details').click()
+  await expect(page).toHaveURL(/\/backlog\?/)
+  await page.getByRole('button', { name: 'Close task details' }).click()
+
+  const draft = await request.post(`${projectApi}/sprints`, {
+    headers,
+    data: { name: 'Move family' },
+  })
+  await expect(draft).toBeOK()
+  const { id: sprintId } = await draft.json()
+  await page.reload()
+  await actions(childKey).click()
+  await expect(item('Move work item')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+  await expect(actions(childKey)).toBeFocused()
+  for (const [destination, id] of [
+    ['Move family', sprintId],
+    ['Backlog', null],
+  ]) {
+    await actions(rootKey).click()
+    const move = item('Move work item')
+    if (id === null) {
+      await move.focus()
+      await page.keyboard.press('ArrowRight')
+    } else {
+      await move.hover()
+    }
+    await item(destination).click()
+    const region = page.getByRole('region', { name: destination, exact: true })
+    await expect(
+      region.getByRole('link', { name: 'Parent item' }),
+    ).toBeVisible()
+    await expect(region.getByRole('link', { name: 'Child item' })).toBeVisible()
+    expect((await taskData(childId)).sprintId).toBe(id)
+  }
+
+  await actions(childKey).click()
+  await item('Change status').hover()
+  await item('In progress').click()
+  await expect
+    .poll(async () => (await taskData(childId)).status.name)
+    .toBe('In progress')
+  const search = page.getByRole('searchbox', { name: 'Search backlog' })
+  await search.fill('Child item')
+  await page.route(
+    `**/tasks/${childId}`,
+    (route) => route.fulfill({ status: 409 }),
+    { times: 1 },
+  )
+  await actions(childKey).click()
+  await item('Change priority').hover()
+  await item('High').click()
+  await expect(page.locator('.td-app-toast[data-type="warning"]')).toBeVisible()
+  await expect(search).toHaveValue('Child item')
+  await actions(childKey).click()
+  await item('Change priority').hover()
+  await item('High').click()
+  await expect.poll(async () => (await taskData(childId)).priority).toBe('high')
+  await search.clear()
+
+  await actions(childKey).click()
+  await item('Assignees').click()
+  let dialog = page.getByRole('dialog', {
+    name: `Assignees · ${childKey}`,
+    exact: true,
+  })
+  await dialog.getByRole('checkbox', { name: owner.split('@')[0] }).click()
+  await expect
+    .poll(async () =>
+      (await taskData(childId)).assignees.map(
+        ({ email }: { email: string }) => email,
+      ),
+    )
+    .toEqual([owner])
+  await dialog.getByRole('button', { name: 'Unassigned', exact: true }).click()
+  await expect.poll(async () => (await taskData(childId)).assignees).toEqual([])
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click()
+  await expect(actions(childKey)).toBeFocused()
+
+  for (const estimate of [45, null]) {
+    await actions(childKey).click()
+    await item('Estimate').click()
+    dialog = page.getByRole('dialog', {
+      name: `Estimate · ${childKey}`,
+      exact: true,
+    })
+    await dialog
+      .getByLabel('Estimate (minutes)')
+      .fill(estimate?.toString() ?? '')
+    await dialog.getByRole('button', { name: 'Save estimate' }).click()
+    await expect(dialog).toBeHidden()
+    await expect
+      .poll(async () => (await taskData(childId)).estimatedMinutes)
+      .toBe(estimate)
+  }
+
+  await page.setViewportSize({ width: 430, height: 850 })
+  await expect(actions(childKey)).toBeVisible()
+  await actions(rootKey).click()
+  await item('Delete').click()
+  dialog = page.getByRole('dialog', {
+    name: `Delete · ${rootKey}`,
+    exact: true,
+  })
+  await expect(dialog.getByText(/also deletes its subtasks/i)).toBeVisible()
+  await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
+  await expect(actions(rootKey)).toBeFocused()
+  await actions(rootKey).click()
+  await item('Delete').click()
+  await dialog.getByRole('button', { name: 'Delete', exact: true }).click()
+  await expect(backlog.getByRole('link', { name: 'Parent item' })).toHaveCount(
+    0,
+  )
+  await expect(backlog.getByRole('link', { name: 'Child item' })).toHaveCount(0)
 })
 
 test('Custom Board status and replacement survive reload', async ({
