@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata;
 using TempoDesk.Application.WorkItems;
+using TempoDesk.Infrastructure.Identity;
+using TempoDesk.Infrastructure.Workspaces.Persistence;
 
 namespace TempoDesk.Infrastructure.WorkItems.Persistence;
 
@@ -9,6 +11,7 @@ public static class WorkItemPersistenceConfiguration
     public static void Configure(ModelBuilder builder)
     {
         ConfigureProjects(builder);
+        ConfigureProjectTemplates(builder);
         ConfigureSprints(builder);
         ConfigureProjectTaskStatuses(builder);
         ConfigureTasks(builder);
@@ -67,6 +70,44 @@ public static class WorkItemPersistenceConfiguration
                 { project.WorkspaceId, project.Name, project.Id })
                 .HasDatabaseName("ix_projects_workspace_active")
                 .HasFilter("archived_at IS NULL");
+        });
+    }
+
+    private static void ConfigureProjectTemplates(ModelBuilder builder)
+    {
+        builder.Entity<ProjectTemplate>(entity =>
+        {
+            entity.ToTable("project_templates", "public", table =>
+            {
+                table.HasCheckConstraint("ck_project_templates_ownership", """
+                    (kind = 'system' AND workspace_id IS NULL AND created_by_user_id IS NULL)
+                    OR (kind = 'workspace' AND workspace_id IS NOT NULL AND created_by_user_id IS NOT NULL)
+                    """);
+                table.HasCheckConstraint("ck_project_templates_name", "name = btrim(name) AND name <> ''");
+                table.HasCheckConstraint("ck_project_templates_schema_version", "schema_version > 0");
+                table.HasCheckConstraint("ck_project_templates_row_version", "row_version > 0");
+                table.HasCheckConstraint("ck_project_templates_updated_at", "updated_at >= created_at");
+                table.HasCheckConstraint("ck_project_templates_payload", "jsonb_typeof(payload) = 'object'");
+            });
+            entity.HasKey(template => template.Id);
+            entity.Property(template => template.Id).HasColumnName("id");
+            entity.Property(template => template.Name).HasColumnName("name").HasMaxLength(200);
+            entity.Property(template => template.Description).HasColumnName("description");
+            entity.Property(template => template.Kind).HasColumnName("kind").HasMaxLength(20);
+            entity.Property(template => template.SchemaVersion).HasColumnName("schema_version");
+            entity.Property(template => template.WorkspaceId).HasColumnName("workspace_id");
+            entity.Property(template => template.CreatedByUserId).HasColumnName("created_by_user_id");
+            entity.Property(template => template.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(template => template.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("CURRENT_TIMESTAMP");
+            entity.Property(template => template.RowVersion).HasColumnName("row_version")
+                .HasDefaultValue(1L).IsConcurrencyToken();
+            entity.Property(template => template.Payload).HasColumnName("payload").HasColumnType("jsonb");
+            entity.HasOne<Workspace>().WithMany().HasForeignKey(template => template.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade).HasConstraintName("fk_project_templates_workspace");
+            entity.HasOne<ApplicationUser>().WithMany().HasForeignKey(template => template.CreatedByUserId)
+                .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_project_templates_creator");
+            entity.HasIndex(template => new { template.WorkspaceId, template.Kind, template.Name, template.Id })
+                .HasDatabaseName("ix_project_templates_workspace_kind_name");
         });
     }
 

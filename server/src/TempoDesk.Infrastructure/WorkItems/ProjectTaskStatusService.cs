@@ -12,8 +12,6 @@ internal sealed class ProjectTaskStatusService(
     IWorkspaceAuthorizationService authorization,
     TimeProvider timeProvider) : IProjectTaskStatusService
 {
-    private static readonly HashSet<string> Colors = ["gray", "blue", "green", "purple", "orange", "red"];
-
     public async Task<WorkItemResult<IReadOnlyList<ProjectTaskStatusSummary>>> ListAsync(
         Guid actor, Guid workspace, Guid project, CancellationToken cancellationToken = default)
     {
@@ -31,7 +29,7 @@ internal sealed class ProjectTaskStatusService(
         CancellationToken cancellationToken = default) =>
         MutateAsync(actor, workspace, project, async () =>
         {
-            if (category is not (WorkItemStatusValues.Todo or WorkItemStatusValues.InProgress or WorkItemStatusValues.Done))
+            if (!WorkItemStatusValues.IsValidCategory(category))
                 return Invalid<ProjectTaskStatusSummary>("category", "Category is invalid.");
             name = name?.Trim();
             var error = await ValidateMetadataAsync(workspace, project, null, name, color, cancellationToken);
@@ -44,7 +42,7 @@ internal sealed class ProjectTaskStatusService(
             {
                 Id = Guid.NewGuid(), WorkspaceId = workspace, ProjectId = project,
                 Name = name!, NormalizedName = name!.ToUpperInvariant(), Color = color!,
-                Category = category, SortKey = (last ?? -1m) + 1m, CreatedAt = now, UpdatedAt = now
+                Category = category!, SortKey = (last ?? -1m) + 1m, CreatedAt = now, UpdatedAt = now
             };
             context.ProjectTaskStatuses.Add(status);
             return Success(status.ToSummary());
@@ -222,11 +220,11 @@ internal sealed class ProjectTaskStatusService(
     private async Task<WorkItemResult<ProjectTaskStatusSummary>?> ValidateMetadataAsync(
         Guid workspace, Guid project, Guid? id, string? name, string? color, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrEmpty(name) || name.Length > 100 || name.Contains('\0'))
-            return Invalid<ProjectTaskStatusSummary>("name", "Name must contain 1 to 100 characters.");
-        if (color is null || !Colors.Contains(color))
+        if (!WorkItemStatusValues.IsValidName(name))
+            return Invalid<ProjectTaskStatusSummary>("name", $"Name must contain 1 to {WorkItemStatusValues.NameLimit} characters.");
+        if (!WorkItemStatusValues.IsValidColor(color))
             return Invalid<ProjectTaskStatusSummary>("color", "Color is invalid.");
-        var normalized = name.ToUpperInvariant();
+        var normalized = name!.ToUpperInvariant();
         return await Statuses(workspace, project).AnyAsync(
             status => status.Id != id && status.NormalizedName == normalized, cancellationToken)
             ? Invalid<ProjectTaskStatusSummary>("name", "A status with this name already exists.")

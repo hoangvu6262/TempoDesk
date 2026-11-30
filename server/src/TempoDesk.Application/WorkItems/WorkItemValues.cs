@@ -7,7 +7,7 @@ public static class WorkItemTypeValues
     public const string Story = "story";
     public const string Bug = "bug";
 
-    public static bool IsValid(string type, Guid? parentTaskId) =>
+    public static bool IsValid(string? type, Guid? parentTaskId) =>
         parentTaskId is null ? type is Task or Story or Bug : type == Subtask;
 
     public static string ForParent(Guid? parentTaskId) =>
@@ -16,9 +16,18 @@ public static class WorkItemTypeValues
 
 public static class WorkItemStatusValues
 {
+    public const int NameLimit = 100;
     public const string Todo = "todo";
     public const string InProgress = "in_progress";
     public const string Done = "done";
+
+    public static bool IsValidCategory(string? category) => category is Todo or InProgress or Done;
+
+    public static bool IsValidColor(string? color) =>
+        color is "gray" or "blue" or "green" or "purple" or "orange" or "red";
+
+    public static bool IsValidName(string? name) =>
+        name is { Length: > 0 and <= NameLimit } && !name.Contains('\0');
 }
 
 public static class WorkItemPriorityValues
