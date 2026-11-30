@@ -1,5 +1,5 @@
 import { IconPencil, IconPlus } from '@tabler/icons-react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate, type To } from 'react-router'
 import type { WorkTask } from '../../../api/task-api'
 import { TaskIconAction } from './TaskIconAction'
 import { TaskIdentity } from './TaskIdentity'
@@ -12,6 +12,8 @@ type TaskSubtasksProps = {
   parent: WorkTask
   canManage: boolean
   disabled: boolean
+  previewDestination?: (task: WorkTask) => To
+  onCreate?: () => void
 }
 
 export function TaskSubtasks({
@@ -20,8 +22,13 @@ export function TaskSubtasks({
   parent,
   canManage,
   disabled,
+  previewDestination,
+  onCreate,
 }: TaskSubtasksProps) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const scope = new URLSearchParams(location.search).get('boardScope')
+  const scopeQuery = scope ? `?boardScope=${encodeURIComponent(scope)}` : ''
   if (parent.parentTaskId) return null
   const children = tasks?.filter(
     ({ parentTaskId }) => parentTaskId === parent.id,
@@ -38,10 +45,12 @@ export function TaskSubtasks({
           <TaskIconAction
             label="Add subtask"
             disabled={disabled}
-            onClick={() =>
-              navigate(
-                `${boardPath}/new?parent=${encodeURIComponent(parent.id)}`,
-              )
+            onClick={
+              onCreate ??
+              (() =>
+                navigate(
+                  `${boardPath}/new?parent=${encodeURIComponent(parent.id)}${scope ? `&boardScope=${encodeURIComponent(scope)}` : ''}`,
+                ))
             }
           >
             <IconPlus />
@@ -54,11 +63,18 @@ export function TaskSubtasks({
         <ul className="td-task-details__subtask-list">
           {children.map((child) => {
             const childPath = `${boardPath}/${encodeURIComponent(child.key)}`
+            const destination = previewDestination?.(child)
             const editLabel = `Edit ${child.title}`
             return (
               <li key={child.id} className="td-task-details__subtask">
                 <TaskIdentity task={child} />
-                <Link className="td-task-details__subtask-link" to={childPath}>
+                <Link
+                  className="td-task-details__subtask-link"
+                  to={destination ?? `${childPath}${scopeQuery}`}
+                  replace={!!destination}
+                  state={destination ? location.state : undefined}
+                  preventScrollReset
+                >
                   {child.title}
                 </Link>
                 <span
@@ -72,7 +88,17 @@ export function TaskSubtasks({
                 {canManage && !disabled && (
                   <Link
                     className="td-task-details__subtask-edit"
-                    to={`${childPath}/edit`}
+                    to={
+                      destination && typeof destination !== 'string'
+                        ? {
+                            ...destination,
+                            search: `${destination.search}&previewEdit=1`,
+                          }
+                        : `${childPath}/edit${scopeQuery}`
+                    }
+                    replace={!!destination}
+                    state={destination ? location.state : undefined}
+                    preventScrollReset
                     aria-label={editLabel}
                     title={editLabel}
                   >

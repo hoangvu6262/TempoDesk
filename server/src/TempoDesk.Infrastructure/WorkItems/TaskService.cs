@@ -237,6 +237,8 @@ internal sealed class TaskService(
         decimal? boardSortKey = null;
         if (patch.BoardPosition is { } position)
         {
+            if (task.Sprint?.Status == SprintStatuses.Completed)
+                return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
             if (task.ParentTaskId is not null || next.ParentTaskId is not null)
                 return Invalid<TaskSummary>("boardPosition",
                     "Only top-level tasks can be moved on the board.");
@@ -281,6 +283,7 @@ internal sealed class TaskService(
     {
         var column = await ActiveTasks(task.WorkspaceId)
             .Where(item => item.ProjectId == task.ProjectId &&
+                item.SprintId == task.SprintId &&
                 item.ParentTaskId == null && item.StatusId == statusId)
             .OrderBy(item => item.SortKey).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);

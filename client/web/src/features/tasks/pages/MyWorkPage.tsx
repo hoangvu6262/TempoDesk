@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { createTaskApi, type MyWork } from '../../../api/task-api'
 import { useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
-import { taskPath } from '../routes/task-path'
+import { TaskPreview } from '../components/TaskPreview'
+import { TaskPreviewLink } from '../components/TaskPreviewLink'
 import { formatTaskDate } from '../task-display'
 import { taskActionError } from '../task-errors'
 import './TaskPages.scss'
@@ -86,10 +86,11 @@ export function MyWorkPage() {
             ) : (
               <ul className="td-my-work__items">
                 {work[key].map((task) => {
-                  const path = taskPath(task)
                   return (
                     <li key={task.id}>
-                      <Link to={path}>{task.title}</Link>
+                      <TaskPreviewLink task={task}>
+                        {task.title}
+                      </TaskPreviewLink>
                       <span>
                         {[
                           workspaceNames.get(task.workspaceId),
@@ -106,6 +107,14 @@ export function MyWorkPage() {
             )}
           </section>
         ))}
+      <TaskPreview
+        source="My Work"
+        onSave={() => {
+          setError(undefined)
+          setAttempt((value) => value + 1)
+          return true
+        }}
+      />
     </section>
   )
 }

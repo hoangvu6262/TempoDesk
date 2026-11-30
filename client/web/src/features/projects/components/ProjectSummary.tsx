@@ -11,7 +11,7 @@ import { Select } from '../../../ui'
 import { TaskPriorityLabel } from '../../tasks/components/TaskPriority'
 import { taskPriorityLabel, taskStatusLabel } from '../../tasks/task-display'
 import { summarizeProjectWork } from '../project-summary'
-import { taskPath } from '../../tasks/routes/task-path'
+import { TaskPreviewLink } from '../../tasks/components/TaskPreviewLink'
 
 const STATUSES = ['done', 'in_progress', 'todo'] as const
 const PRIORITIES = ['urgent', 'high', 'medium', 'low', 'none'] as const
@@ -145,7 +145,7 @@ export function ProjectSummary({ tasks, description }: ProjectSummaryProps) {
             <ul className="td-project-summary__activity">
               {recentTasks.map((task) => (
                 <li key={task.id}>
-                  <Link to={taskPath(task)}>{task.title}</Link>
+                  <TaskPreviewLink task={task}>{task.title}</TaskPreviewLink>
                   <time dateTime={task.updatedAt}>
                     {activityDate.format(new Date(task.updatedAt))}
                   </time>

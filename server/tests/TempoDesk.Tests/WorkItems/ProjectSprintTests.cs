@@ -15,6 +15,55 @@ public sealed class ProjectSprintTests(PostgreSqlFixture database) : IAsyncLifet
     public Task DisposeAsync() => Task.CompletedTask;
 
     [Fact]
+    public async Task BoardPositionIsScopedToSprint()
+    {
+        var scenario = await ArrangeAsync();
+        await using var context = database.CreateContext();
+        var sprint = await StartDraftAsync(context, scenario);
+        var first = await CreateTaskAsync(context, scenario, "First");
+        var moving = await CreateTaskAsync(context, scenario, "Moving");
+        var backlog = await CreateTaskAsync(context, scenario, "Backlog");
+        await AssignAsync(context, scenario, first, sprint.Id);
+        await AssignAsync(context, scenario, moving, sprint.Id);
+        var tasks = Tasks(context);
+        var listed = (await tasks.ListAsync(scenario.Member, scenario.Workspace, scenario.Project)).Value!;
+        moving = listed.Single(item => item.Id == moving.Id);
+
+        static TaskPatch Before(Guid? anchor) =>
+            new(default, default, default, default, default, default,
+                default, default, new TaskBoardPosition(anchor));
+
+        Assert.Equal(WorkItemResultStatus.Invalid,
+            (await tasks.UpdateAsync(scenario.Member, scenario.Workspace, moving.Id,
+                Before(backlog.Id), moving.RowVersion)).Status);
+        Assert.Equal(WorkItemResultStatus.Forbidden,
+            (await tasks.UpdateAsync(scenario.Viewer, scenario.Workspace, moving.Id,
+                Before(first.Id), moving.RowVersion)).Status);
+        var reordered = (await tasks.UpdateAsync(scenario.Member, scenario.Workspace, moving.Id,
+            Before(first.Id), moving.RowVersion)).Value!;
+        Assert.Equal(sprint.Id, reordered.SprintId);
+        Assert.Equal(WorkItemResultStatus.Conflict,
+            (await tasks.UpdateAsync(scenario.Member, scenario.Workspace, moving.Id,
+                Before(null), moving.RowVersion)).Status);
+        var doneStatus = await context.ProjectTaskStatuses.SingleAsync(status =>
+            status.ProjectId == scenario.Project && status.Category == WorkItemStatusValues.Done);
+        var done = await CreateTaskAsync(context, scenario, "Finished", statusId: doneStatus.Id);
+        await AssignAsync(context, scenario, done, sprint.Id);
+        var preview = await PreviewAsync(context, scenario, sprint);
+        Assert.Equal(WorkItemResultStatus.Success,
+            (await CompleteAsync(context, scenario, sprint, preview, null)).Status);
+        var snapshot = (await Sprints(context).SnapshotAsync(scenario.Viewer, scenario.Workspace,
+            scenario.Project, sprint.Id)).Value!;
+        Assert.Equal(new[] { moving.Id, first.Id, done.Id }, snapshot.Select(item => item.TaskId));
+        var finished = (await tasks.ListAsync(scenario.Member, scenario.Workspace, scenario.Project)).Value!
+            .Single(item => item.Id == done.Id);
+        Assert.Equal(sprint.Id, finished.SprintId);
+        Assert.Equal(WorkItemResultStatus.Conflict,
+            (await tasks.UpdateAsync(scenario.Member, scenario.Workspace, finished.Id,
+                Before(null), finished.RowVersion)).Status);
+    }
+
+    [Fact]
     public async Task MigrationCreatesSprintStorageAndNullableTaskMembership()
     {
         await using var context = database.CreateContext();
