@@ -15,6 +15,7 @@ import { TaskBoardToolbar } from '../../tasks/components/TaskBoardToolbar'
 import { TaskTypeIcon } from '../../tasks/components/TaskIdentity'
 import { TaskAssigneeAvatars } from '../../tasks/components/TaskPerson'
 import { TaskPriorityLabel } from '../../tasks/components/TaskPriority'
+import { TaskStatusBadge } from '../../tasks/components/TaskStatusBadge'
 import {
   useProjectTaskRoute,
   type ProjectTaskRouteContext,
@@ -381,40 +382,35 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                         </span>
                       </TaskPreviewLink>
                       <div className="td-backlog__row-meta">
-                        <span
-                          className="td-task-toolbar__status-badge"
-                          data-color={task.status.color}
-                        >
-                          {task.status.name}
-                        </span>
+                        <TaskStatusBadge status={task.status} />
                         <TaskPriorityLabel priority={task.priority} iconOnly />
                         <span className="td-backlog__assignees">
                           <TaskAssigneeAvatars assignees={task.assignees} />
                         </span>
+                        <BacklogTaskActions
+                          task={task}
+                          statuses={statuses}
+                          canEdit={canAllocate}
+                          pending={disabled}
+                          destinations={task.parentTaskId ? [] : destinations}
+                          onMove={(id) =>
+                            void save(
+                              () => api.move(task, id),
+                              'Work item moved.',
+                            )
+                          }
+                          onCopy={(value, kind) => void copy(value, kind)}
+                          onUpdate={(patch) =>
+                            void save(
+                              () => taskApi.updateTask(task, patch),
+                              'Work item updated.',
+                            )
+                          }
+                          onDialog={(kind, trigger) =>
+                            setTaskAction({ taskId: task.id, kind, trigger })
+                          }
+                        />
                       </div>
-                      <BacklogTaskActions
-                        task={task}
-                        statuses={statuses}
-                        canEdit={canAllocate}
-                        pending={disabled}
-                        destinations={task.parentTaskId ? [] : destinations}
-                        onMove={(id) =>
-                          void save(
-                            () => api.move(task, id),
-                            'Work item moved.',
-                          )
-                        }
-                        onCopy={(value, kind) => void copy(value, kind)}
-                        onUpdate={(patch) =>
-                          void save(
-                            () => taskApi.updateTask(task, patch),
-                            'Work item updated.',
-                          )
-                        }
-                        onDialog={(kind, trigger) =>
-                          setTaskAction({ taskId: task.id, kind, trigger })
-                        }
-                      />
                     </li>
                   ))}
                 </ul>

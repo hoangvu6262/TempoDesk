@@ -1,11 +1,5 @@
 import { Popover } from '@base-ui/react/popover'
-import {
-  IconCircle,
-  IconCircleCheck,
-  IconFilter,
-  IconProgress,
-  IconSearch,
-} from '@tabler/icons-react'
+import { IconFilter, IconSearch } from '@tabler/icons-react'
 import { useState } from 'react'
 import type { TaskPriority, WorkTask } from '../../../api/task-api'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
@@ -14,6 +8,7 @@ import type { TaskBoardView } from '../task-board-view'
 import { TASK_PRIORITIES } from '../task-display'
 import { TaskPerson } from './TaskPerson'
 import { TaskPriorityLabel } from './TaskPriority'
+import { TaskStatusBadge } from './TaskStatusBadge'
 
 type TaskBoardToolbarProps = {
   surface?: 'board' | 'backlog'
@@ -30,12 +25,6 @@ const filterSections = [
 ] as const
 
 type FilterSection = (typeof filterSections)[number]['key']
-
-const statusIcons = {
-  todo: IconCircle,
-  in_progress: IconProgress,
-  done: IconCircleCheck,
-}
 
 function toggle<T>(selected: T[], value: T) {
   return selected.includes(value)
@@ -132,30 +121,19 @@ export function TaskBoardToolbar({
                 <fieldset className="td-task-toolbar__filter-options">
                   <legend>{sectionLabel}</legend>
                   {section === 'statusIds' &&
-                    statuses.map(({ id, name, category, color }) => {
-                      const StatusIcon = statusIcons[category]
-                      return (
-                        <Checkbox
-                          key={id}
-                          label={
-                            <span
-                              className="td-task-toolbar__status-badge"
-                              data-color={color}
-                            >
-                              <StatusIcon aria-hidden="true" />
-                              {name}
-                            </span>
-                          }
-                          checked={view.statusIds.includes(id)}
-                          onCheckedChange={() =>
-                            onChange({
-                              ...view,
-                              statusIds: toggle(view.statusIds, id),
-                            })
-                          }
-                        />
-                      )
-                    })}
+                    statuses.map((status) => (
+                      <Checkbox
+                        key={status.id}
+                        label={<TaskStatusBadge status={status} />}
+                        checked={view.statusIds.includes(status.id)}
+                        onCheckedChange={() =>
+                          onChange({
+                            ...view,
+                            statusIds: toggle(view.statusIds, status.id),
+                          })
+                        }
+                      />
+                    ))}
                   {section === 'priorities' &&
                     TASK_PRIORITIES.map((priority) => (
                       <Checkbox

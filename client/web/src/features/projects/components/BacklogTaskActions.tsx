@@ -1,10 +1,12 @@
 import { Menu } from '@base-ui/react/menu'
 import { IconChevronRight, IconDotsVertical } from '@tabler/icons-react'
-import { useRef } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import type { TaskDraft, WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
+import { TaskPriorityLabel } from '../../tasks/components/TaskPriority'
+import { TaskStatusBadge } from '../../tasks/components/TaskStatusBadge'
 import { taskPath, taskPreviewLocation } from '../../tasks/routes/task-path'
 import { TASK_PRIORITIES, taskPriorityLabel } from '../../tasks/task-display'
 
@@ -33,7 +35,13 @@ function ActionSubmenu({
 }: {
   label: string
   pending: boolean
-  choices: { id: string; label: string; selected?: boolean; run: () => void }[]
+  choices: {
+    id: string
+    label: string
+    content?: ReactNode
+    selected?: boolean
+    run: () => void
+  }[]
 }) {
   return (
     <Menu.SubmenuRoot>
@@ -47,14 +55,15 @@ function ActionSubmenu({
       <Menu.Portal>
         <Menu.Positioner align="start" sideOffset={4} className={positioner}>
           <Menu.Popup className={popup}>
-            {choices.map(({ id, label, selected, run }) => (
+            {choices.map(({ id, label, content, selected, run }) => (
               <Menu.Item
                 key={id}
+                label={label}
                 className={menuItem}
                 disabled={pending || selected}
                 onClick={run}
               >
-                {label}
+                {content ?? label}
               </Menu.Item>
             ))}
           </Menu.Popup>
@@ -144,11 +153,12 @@ export function BacklogTaskActions({
                 <ActionSubmenu
                   label="Change status"
                   pending={pending}
-                  choices={statuses.map(({ id, name }) => ({
-                    id,
-                    label: name,
-                    selected: id === task.status.id,
-                    run: () => onUpdate({ statusId: id }),
+                  choices={statuses.map((status) => ({
+                    id: status.id,
+                    label: status.name,
+                    content: <TaskStatusBadge status={status} />,
+                    selected: status.id === task.status.id,
+                    run: () => onUpdate({ statusId: status.id }),
                   }))}
                 />
                 <ActionSubmenu
@@ -157,6 +167,7 @@ export function BacklogTaskActions({
                   choices={TASK_PRIORITIES.map((priority) => ({
                     id: priority,
                     label: taskPriorityLabel(priority),
+                    content: <TaskPriorityLabel priority={priority} />,
                     selected: priority === task.priority,
                     run: () => onUpdate({ priority }),
                   }))}
