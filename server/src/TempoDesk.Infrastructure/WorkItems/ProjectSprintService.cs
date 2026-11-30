@@ -121,7 +121,9 @@ internal sealed class ProjectSprintService(
                     return Invalid<SprintSummary>("destinationSprintId", "Choose a draft sprint in this project or move tasks to backlog.");
 
                 var now = clock.GetUtcNow();
-                sprint.CompletionSnapshot = JsonSerializer.SerializeToDocument(completion.Visible.Select(task =>
+                sprint.CompletionSnapshot = JsonSerializer.SerializeToDocument(completion.Visible
+                    .OrderBy(task => task.Status.SortKey).ThenBy(task => task.SortKey).ThenBy(task => task.Id)
+                    .Select(task =>
                 {
                     var carried = completion.CarryRoots.Contains(task.ParentTaskId ?? task.Id);
                     return new SprintTaskSnapshot(

@@ -12,6 +12,8 @@ export type ProjectTaskRouteContext = {
 export type TaskListRouteContext = ProjectTaskRouteContext & {
   tasks: WorkTask[] | undefined
   loadError?: string
+  boardSprintId?: string
+  boardCreationBlocked?: boolean
   statuses: ProjectTaskStatus[] | undefined
   saveTask(task: WorkTask): boolean
 }

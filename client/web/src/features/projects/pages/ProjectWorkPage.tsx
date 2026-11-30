@@ -1,14 +1,17 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import type { Project } from '../../../api/project-api'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Skeleton } from '../../../ui'
-import { useProjectTaskRoute } from '../../tasks/routes/task-route-context'
+import {
+  useProjectTaskRoute,
+  type ProjectTaskRouteContext,
+} from '../../tasks/routes/task-route-context'
 import { formatTaskDate } from '../../tasks/task-display'
 import { ProjectSummary } from '../components/ProjectSummary'
 import './ProjectWorkPage.scss'
-import { taskPath } from '../../tasks/routes/task-path'
+import { TaskPreview } from '../../tasks/components/TaskPreview'
+import { TaskPreviewLink } from '../../tasks/components/TaskPreviewLink'
 
 const WORK_VIEWS = {
   calendar: { label: 'Calendar', empty: 'No work items with a due date.' },
@@ -22,7 +25,7 @@ type WorkView = keyof typeof WORK_VIEWS
 type ProjectWorkPageProps = { view: 'summary' | WorkView }
 type ProjectWorkContentProps = ProjectWorkPageProps & {
   project: Project
-  workspaceId: string
+  workspace: ProjectTaskRouteContext['workspace']
 }
 
 type WorkLoadState =
@@ -36,7 +39,7 @@ export function ProjectWorkPage({ view }: ProjectWorkPageProps) {
     <ProjectWorkContent
       key={project.id}
       view={view}
-      workspaceId={workspace.id}
+      workspace={workspace}
       project={project}
     />
   )
@@ -44,9 +47,10 @@ export function ProjectWorkPage({ view }: ProjectWorkPageProps) {
 
 function ProjectWorkContent({
   view,
-  workspaceId,
+  workspace,
   project,
 }: ProjectWorkContentProps) {
+  const workspaceId = workspace.id
   const { client } = useApiRuntime()
   const [state, setState] = useState<WorkLoadState>({ status: 'loading' })
   const [loadVersion, setLoadVersion] = useState(0)
@@ -98,12 +102,36 @@ function ProjectWorkContent({
       </Alert>
     )
   }
-  if (view === 'summary') {
-    return (
-      <ProjectSummary tasks={state.tasks} description={project.description} />
+  function saveTask(task: WorkTask) {
+    if (task.workspaceId !== workspaceId || task.projectId !== project.id)
+      return false
+    setState((current) =>
+      current.status === 'ready'
+        ? {
+            status: 'ready',
+            tasks: current.tasks.some(({ id }) => id === task.id)
+              ? current.tasks.map((item) => (item.id === task.id ? task : item))
+              : [...current.tasks, task],
+          }
+        : current,
     )
+    return true
   }
-  return <ProjectWorkList view={view} tasks={state.tasks} />
+  return (
+    <>
+      {view === 'summary' ? (
+        <ProjectSummary tasks={state.tasks} description={project.description} />
+      ) : (
+        <ProjectWorkList view={view} tasks={state.tasks} />
+      )}
+      <TaskPreview
+        source={view === 'summary' ? 'Summary' : WORK_VIEWS[view].label}
+        projectContext={{ workspace, project }}
+        tasks={state.tasks}
+        onSave={saveTask}
+      />
+    </>
+  )
 }
 
 function ProjectWorkList({
@@ -142,7 +170,7 @@ function ProjectWorkList({
               {workItems.map((task) => (
                 <tr key={task.id}>
                   <td>
-                    <Link to={taskPath(task)}>{task.title}</Link>
+                    <TaskPreviewLink task={task}>{task.title}</TaskPreviewLink>
                   </td>
                   <td>{task.status.name}</td>
                   {view === 'timeline' && (

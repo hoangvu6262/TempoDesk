@@ -2,7 +2,6 @@ import { useAppToast } from '../../../app/useAppToast'
 import { Dialog } from '@base-ui/react/dialog'
 import { IconChevronDown, IconPlus } from '@tabler/icons-react'
 import { useEffect, useMemo, useState } from 'react'
-import { Link } from 'react-router'
 import { projectSprintApi, type Sprint } from '../../../api/project-sprint-api'
 import {
   projectTaskStatusApi,
@@ -20,7 +19,8 @@ import {
   useProjectTaskRoute,
   type ProjectTaskRouteContext,
 } from '../../tasks/routes/task-route-context'
-import { taskPath } from '../../tasks/routes/task-path'
+import { TaskPreview } from '../../tasks/components/TaskPreview'
+import { TaskPreviewLink } from '../../tasks/components/TaskPreviewLink'
 import { formatTaskDate } from '../../tasks/task-display'
 import { EMPTY_BOARD_VIEW, matchesBoardView } from '../../tasks/task-board-view'
 import { canManageTasks } from '../../tasks/task-permissions'
@@ -142,6 +142,20 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
   if (!loaded) return loadNotice
 
   const { tasks, sprints, statuses } = loaded
+  function savePreviewTask(task: WorkTask) {
+    if (task.workspaceId !== workspace.id || task.projectId !== project.id)
+      return false
+    setLoaded(
+      (current) =>
+        current && {
+          ...current,
+          tasks: current.tasks.some(({ id }) => id === task.id)
+            ? current.tasks.map((item) => (item.id === task.id ? task : item))
+            : [...current.tasks, task],
+        },
+    )
+    return true
+  }
   const active = sprints.find((sprint) => sprint.status === 'active')
   const drafts = sprints.filter((sprint) => sprint.status === 'draft')
   const finished = sprints.filter((sprint) => sprint.status === 'completed')
@@ -320,16 +334,16 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                 <ul className="td-backlog__items td-backlog__rows">
                   {visible.map((task) => (
                     <li key={task.id}>
-                      <Link
+                      <TaskPreviewLink
                         className="td-backlog__identity"
-                        to={taskPath(task)}
+                        task={task}
                       >
                         <TaskTypeIcon type={task.type} decorative />
                         <small>{task.key}</small>{' '}
                         <span className="td-task-list__title">
                           <strong>{task.title}</strong>
                         </span>
-                      </Link>
+                      </TaskPreviewLink>
                       <div className="td-backlog__row-meta">
                         <span
                           className="td-task-toolbar__status-badge"
@@ -543,6 +557,13 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
           </Dialog.Portal>
         </Dialog.Root>
       )}
+      <TaskPreview
+        source="Backlog"
+        projectContext={{ workspace, project }}
+        tasks={tasks}
+        statuses={statuses}
+        onSave={savePreviewTask}
+      />
     </div>
   )
 }

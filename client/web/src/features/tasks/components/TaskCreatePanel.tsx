@@ -62,11 +62,13 @@ export function TaskCreatePanel() {
 export function ContextualTaskCreatePanel({
   context,
   sprintId,
+  parentId,
   onFinish,
   onBusyChange,
 }: {
   context: TaskListRouteContext
   sprintId?: string
+  parentId?: string
   onFinish: (savedTask?: WorkTask) => void
   onBusyChange: (isBusy: boolean) => void
 }) {
@@ -74,6 +76,7 @@ export function ContextualTaskCreatePanel({
     <TaskFormPanel
       context={context}
       sprintId={sprintId}
+      parentId={parentId}
       embedded={{ onFinish, onBusyChange }}
     />
   )
@@ -183,15 +186,21 @@ function TaskEditEntry({
 
 export function TaskPreviewEditForm({
   task,
+  context,
   onFinish,
   onBusyChange,
 }: {
   task: WorkTask
+  context: TaskListRouteContext
   onFinish: (savedTask?: WorkTask) => void
   onBusyChange: (isBusy: boolean) => void
 }) {
   return (
-    <TaskFormPanel originalTask={task} embedded={{ onFinish, onBusyChange }} />
+    <TaskFormPanel
+      originalTask={task}
+      context={context}
+      embedded={{ onFinish, onBusyChange }}
+    />
   )
 }
 
@@ -200,10 +209,12 @@ function TaskFormPanel({
   embedded,
   context,
   sprintId,
+  parentId,
 }: {
   originalTask?: WorkTask
   context?: TaskListRouteContext
   sprintId?: string
+  parentId?: string
   embedded?: {
     onFinish: (savedTask?: WorkTask) => void
     onBusyChange: (isBusy: boolean) => void
@@ -213,13 +224,22 @@ function TaskFormPanel({
   const notify = useAppToast()
   const navigate = useNavigate()
   const route = useTaskListRoute()
-  const { workspace, project, tasks, statuses, saveTask } = context ?? route
+  const {
+    workspace,
+    project,
+    tasks,
+    statuses,
+    saveTask,
+    boardSprintId,
+    boardCreationBlocked,
+  } = context ?? route
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createTaskApi(client), [client])
   const [params] = useSearchParams()
   const parentTaskId =
-    originalTask || context ? undefined : params.get('parent') || undefined
+    parentId ??
+    (originalTask || context ? undefined : params.get('parent') || undefined)
   const [currentTask, setCurrentTask] = useState(originalTask)
   const [hasConflict, setConflict] = useState(false)
   const [reloading, setReloading] = useState(false)
@@ -256,8 +276,14 @@ function TaskFormPanel({
     : parentTaskId
       ? `${tasksPath}/${encodeURIComponent(parentTaskId)}`
       : tasksPath
+  const boardScope = params.get('boardScope')
+  const boardSearch = boardScope
+    ? `?boardScope=${encodeURIComponent(boardScope)}`
+    : ''
   const isBusy = submitting || reloading
-  const allowed = canManageTasks(workspace.role)
+  const allowed =
+    canManageTasks(workspace.role) &&
+    (!!originalTask || !!parentTaskId || !boardCreationBlocked)
   const formTitle = originalTask
     ? 'Edit task'
     : parentTaskId
@@ -267,7 +293,8 @@ function TaskFormPanel({
   function close() {
     if (isBusy) return
     if (embedded) embedded.onFinish()
-    else navigate(returnPath, { replace: true })
+    else
+      navigate({ pathname: returnPath, search: boardSearch }, { replace: true })
   }
 
   async function reloadTask() {
@@ -361,7 +388,7 @@ function TaskFormPanel({
           : await api.createTask(workspace.id, project.id, {
               ...values,
               parentTaskId,
-              sprintId,
+              sprintId: parentTaskId ? undefined : (sprintId ?? boardSprintId),
             })
       if (!saveTask(task)) {
         notify(
@@ -382,9 +409,12 @@ function TaskFormPanel({
         embedded.onFinish(task)
         return
       }
-      navigate(taskPath(task), {
-        replace: true,
-      })
+      navigate(
+        { pathname: taskPath(task), search: boardSearch },
+        {
+          replace: true,
+        },
+      )
     } catch (reason: unknown) {
       setServerError(reason)
       if (reason instanceof ApiError && reason.status === 409) {

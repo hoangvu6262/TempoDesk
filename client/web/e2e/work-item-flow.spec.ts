@@ -100,6 +100,13 @@ async function dragCard(
   await page.mouse.up()
 }
 
+async function selectBoardScope(page: Page, name: string) {
+  await page.getByRole('button', { name: /^Board scope:/ }).click()
+  const picker = page.getByRole('dialog', { name: 'Sprints' })
+  await picker.getByRole('button', { name, exact: true }).click()
+  await expect(picker).toBeHidden()
+}
+
 test('Backlog carries unfinished work to a draft sprint', async ({
   page,
   request,
@@ -153,6 +160,9 @@ test('Backlog carries unfinished work to a draft sprint', async ({
     const dialog = page.getByRole('dialog', { name: 'Create sprint' })
     await dialog.getByLabel('Sprint name').fill(name)
     if (name === 'First sprint') {
+      await dialog.getByLabel('Goal').fill('Ship the first release')
+      await dialog.getByLabel('Start date').fill('2026-11-10')
+      await dialog.getByLabel('End date').fill('2026-12-10')
       await page.route('**/sprints', (route) =>
         route.request().method() === 'POST'
           ? route.fulfill({ status: 403 })
@@ -177,6 +187,7 @@ test('Backlog carries unfinished work to a draft sprint', async ({
     .click()
   const taskDialog = page.getByRole('dialog', { name: 'New task' })
   await taskDialog.getByLabel('Title').fill('Carry this task')
+  await taskDialog.getByLabel('Due date').fill('2026-12-10')
   await taskDialog.getByRole('button', { name: 'Create task' }).click()
   await expect(taskDialog).toBeHidden()
   await page
@@ -213,10 +224,134 @@ test('Backlog carries unfinished work to a draft sprint', async ({
     first.getByRole('link', { name: 'Carry this task' }),
   ).toBeVisible()
   await first.getByRole('button', { name: 'Start sprint' }).click()
+  for (const tab of ['Summary', 'Calendar', 'Timeline']) {
+    await page.getByRole('link', { name: tab, exact: true }).click()
+    await page
+      .getByRole('link', { name: 'Carry this task', exact: true })
+      .click()
+    await expect(
+      page.getByRole('dialog', { name: 'Carry this task' }),
+    ).toContainText(`/ ${tab}`)
+    await page.getByRole('button', { name: 'Close task details' }).click()
+    await expect(
+      page.getByRole('link', { name: tab, exact: true }),
+    ).toHaveAttribute('aria-current', 'page')
+  }
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  const boardScope = page.getByRole('button', { name: /^Board scope:/ })
+  await expect(boardScope).toHaveText('First sprint')
+  const filterBox = await page
+    .getByRole('button', { name: 'Filter', exact: true })
+    .boundingBox()
+  const scopeBox = await boardScope.boundingBox()
+  const settingsBox = await page
+    .getByRole('button', { name: 'Board settings' })
+    .boundingBox()
+  expect(scopeBox!.x).toBeGreaterThan(filterBox!.x + filterBox!.width)
+  expect(scopeBox!.x + scopeBox!.width).toBeLessThan(settingsBox!.x)
+  await boardScope.click()
+  const sprintsPicker = page.getByRole('dialog', { name: 'Sprints' })
+  await expect(
+    sprintsPicker.getByRole('button', { name: 'First sprint', exact: true }),
+  ).toContainText('Ship the first release')
+  await expect(
+    sprintsPicker.getByRole('button', { name: 'First sprint', exact: true }),
+  ).toContainText(/Nov 10, 2026.*Dec 10, 2026/)
+  await expect(
+    sprintsPicker.getByRole('button', { name: 'Active sprint' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await expect(
+    sprintsPicker.getByRole('button', { name: 'Next sprint' }),
+  ).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(sprintsPicker).toBeHidden()
+  await expect(boardScope).toBeFocused()
+  await expect(
+    page.getByRole('link', { name: /^Carry this task/ }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: /^Created in sprint/ }),
+  ).toHaveCount(0)
+  const carriedCard = page.getByRole('link', { name: /^Carry this task/ })
+  const sprintColumn = page.getByRole('region', {
+    name: 'In progress',
+    exact: true,
+  })
+  const boardTaskRequest = '**/api/workspaces/*/tasks/*'
+  await sprintColumn
+    .getByRole('button', { name: 'Create task in In progress' })
+    .click()
+  await page.getByLabel('Title').fill('Sprint order anchor')
+  await page.getByRole('button', { name: 'Create task', exact: true }).click()
+  await expect(
+    page.getByRole('heading', { name: 'Sprint order anchor' }),
+  ).toBeVisible()
+  await page.getByRole('button', { name: 'Close task details' }).click()
+  const anchor = sprintColumn.getByRole('link', {
+    name: /^Sprint order anchor/,
+  })
+  await expect(anchor).toBeVisible()
+  for (const failure of [500, 409]) {
+    await page.route(boardTaskRequest, (route) =>
+      route.request().method() === 'PATCH'
+        ? route.fulfill({ status: failure })
+        : route.continue(),
+    )
+    await dragCard(page, carriedCard, sprintColumn)
+    await expect(
+      page
+        .locator(
+          `.td-app-toast[data-type="${failure === 409 ? 'warning' : 'error'}"]`,
+        )
+        .filter({
+          hasText:
+            failure === 409 ? 'This task changed' : 'Unable to move the task',
+        }),
+    ).toBeVisible()
+    await expect(carriedCard).toHaveAttribute('data-drag-enabled', 'true')
+    await page.unroute(boardTaskRequest)
+  }
+  await dragCard(page, carriedCard, sprintColumn, anchor.locator('..'))
+  await expect(
+    sprintColumn.getByRole('link', { name: /^Carry this task/ }),
+  ).toBeVisible()
+  await page.reload()
+  await expect(
+    sprintColumn.getByRole('link', { name: /^Carry this task/ }),
+  ).toBeVisible()
+  await expect(sprintColumn.getByRole('link')).toHaveText([
+    /Carry this task/,
+    /Sprint order anchor/,
+  ])
+  await anchor.click()
+  await page.getByRole('combobox', { name: 'Task status' }).click()
+  await page.getByRole('option', { name: 'Done', exact: true }).click()
+  await expect(page.getByRole('combobox', { name: 'Task status' })).toHaveText(
+    'Done',
+  )
+  await page.getByRole('button', { name: 'Close task details' }).click()
+  await selectBoardScope(page, 'Backlog')
+  await expect(
+    page.getByRole('link', { name: /^Carry this task/ }),
+  ).toHaveCount(0)
+  await page.reload()
+  await expect(boardScope).toHaveText('Backlog')
+  await page.getByRole('link', { name: 'Backlog', exact: true }).click()
+  await first
+    .getByRole('link', { name: 'Carry this task', exact: false })
+    .click()
+  await expect(
+    page.getByRole('dialog', { name: 'Carry this task' }),
+  ).toBeVisible()
+  await expect(page).toHaveURL(/\/backlog\?/)
+  await page.goBack()
+  await expect(
+    page.getByRole('dialog', { name: 'Carry this task' }),
+  ).toHaveCount(0)
   await first.getByRole('button', { name: 'Complete sprint' }).click()
   const completion = page.getByRole('dialog', { name: 'Complete sprint' })
   await expect(
-    completion.getByText('0 done · 1 unfinished · 1 to carry over'),
+    completion.getByText('1 done · 1 unfinished · 1 to carry over'),
   ).toBeVisible()
   await completion
     .getByLabel('Carry unfinished work to')
@@ -255,6 +390,21 @@ test('Backlog carries unfinished work to a draft sprint', async ({
       .getByText('Carried to Next sprint'),
   ).toBeVisible()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  await selectBoardScope(page, 'First sprint')
+  await expect(page.getByText('Completed · Read only')).toBeVisible()
+  const historyCard = sprintColumn.getByRole('button', {
+    name: /^Carry this task/,
+  })
+  await historyCard.click()
+  await expect(
+    page.getByRole('dialog', { name: 'Carry this task' }),
+  ).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Edit task' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Close task details' }).click()
+  await selectBoardScope(page, 'Next sprint')
+  await expect(carriedCard).toBeVisible()
+  await page.getByRole('link', { name: 'Backlog', exact: true }).click()
   await page.getByRole('button', { name: 'Create sprint', exact: true }).click()
   const sprintDialog = page.getByRole('dialog', { name: 'Create sprint' })
   await sprintDialog.getByLabel('Sprint name').fill('Unsaved sprint')
@@ -271,6 +421,29 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   await expect(page.getByText('Carry this task')).toHaveCount(0)
   await page.getByRole('button', { name: 'Create sprint', exact: true }).click()
   await expect(sprintDialog.getByLabel('Sprint name')).toBeEmpty()
+  const otherWorkspace = await request.post('/api/workspaces', {
+    headers,
+    data: { name: 'Second sprint workspace' },
+  })
+  await expect(otherWorkspace).toBeOK()
+  const { id: otherWorkspaceId } = await otherWorkspace.json()
+  await page.goto(`/app/workspaces/${otherWorkspaceId}/projects`)
+  await page.getByRole('button', { name: 'New project' }).click()
+  await page.getByLabel('Project name').fill('Separate board')
+  await page.getByRole('button', { name: 'Create project' }).click()
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  await expect(boardScope).toHaveText('Backlog')
+  await boardScope.click()
+  await expect(
+    sprintsPicker.getByRole('button', { name: 'First sprint' }),
+  ).toHaveCount(0)
+  await expect(
+    sprintsPicker.getByRole('button', { name: 'Active sprint' }),
+  ).toBeDisabled()
+  await sprintsPicker
+    .getByRole('button', { name: 'Close sprint picker' })
+    .click()
+  await expect(carriedCard).toHaveCount(0)
 
   const viewer = `viewer-${randomUUID()}@example.test`
   await register(request, viewer)
@@ -305,6 +478,16 @@ test('Backlog carries unfinished work to a draft sprint', async ({
       }),
     ).toHaveCount(0)
     await expect(viewerPage.getByLabel('Move Carry this task')).toHaveCount(0)
+    await viewerPage.getByRole('link', { name: 'Board', exact: true }).click()
+    await selectBoardScope(viewerPage, 'Next sprint')
+    const viewerCard = viewerPage.getByRole('link', {
+      name: /^Carry this task/,
+    })
+    await expect(viewerCard).toBeVisible()
+    await expect(viewerCard).not.toHaveAttribute('data-drag-enabled')
+    await expect(
+      viewerPage.getByRole('button', { name: 'New task' }),
+    ).toHaveCount(0)
   } finally {
     await viewerPage.close()
   }
@@ -646,7 +829,15 @@ test('Board drag keeps filtered order and supports keyboard and touch', async ({
   try {
     const touchPage = await touch.newPage()
     await signIn(touchPage, owner)
+    await touchPage.emulateMedia({ colorScheme: 'dark' })
     await touchPage.goto(boardUrl)
+    await touchPage.getByRole('button', { name: /^Board scope:/ }).tap()
+    const sprintPicker = touchPage.getByRole('dialog', { name: 'Sprints' })
+    await expect(sprintPicker).toBeInViewport()
+    await sprintPicker
+      .getByRole('button', { name: 'Close sprint picker' })
+      .tap()
+    await expect(sprintPicker).toBeHidden()
     const board = touchPage.locator('.td-task-board')
     const card = touchPage.getByRole('link', { name: /^Visible First\b/ })
     await card.tap()
@@ -1001,6 +1192,15 @@ for (const scope of ['personal', 'team'] as const) {
       await expect(
         recentlyCompleted.getByRole('link', { name: task, exact: true }),
       ).toBeVisible()
+      await recentlyCompleted
+        .getByRole('link', { name: task, exact: true })
+        .click()
+      await expect(
+        workPage.getByRole('dialog', { name: task, exact: true }),
+      ).toBeVisible()
+      await expect(workPage).toHaveURL(/\/app\/my-work\?preview=/)
+      await workPage.getByRole('button', { name: 'Close task details' }).click()
+      await expect(workPage).toHaveURL(/\/app\/my-work$/)
       const childLink = workPage.getByRole('link', { name: child, exact: true })
       if (scope === 'personal') await expect(childLink).toBeVisible()
       else {

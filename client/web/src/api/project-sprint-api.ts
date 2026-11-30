@@ -1,5 +1,6 @@
 import type { AxiosInstance } from 'axios'
-import type { WorkTask } from './task-api'
+import type { TaskPriority, TaskType, WorkTask } from './task-api'
+import type { StatusColor, TaskStatus } from './project-task-status-api'
 
 export type SprintDraft = {
   name: string
@@ -26,9 +27,19 @@ export type CompletionPreview = {
 
 export type SprintSnapshotItem = {
   taskId: string
+  parentTaskId: string | null
   key: string
   title: string
+  description: string | null
+  type: TaskType
+  priority: TaskPriority
+  startDate: string | null
+  dueDate: string | null
+  estimatedMinutes: number | null
+  statusId: string
   statusName: string
+  statusCategory: TaskStatus
+  statusColor: StatusColor
   carried: boolean
   destinationSprintId: string | null
 }

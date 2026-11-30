@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { Link } from 'react-router'
 import type {
   projectSprintApi,
   CompletionPreview,
@@ -9,7 +8,7 @@ import type {
 } from '../../../api/project-sprint-api'
 import type { WorkTask } from '../../../api/task-api'
 import { Alert, Button, FormField, Input, Skeleton } from '../../../ui'
-import { taskPath } from '../../tasks/routes/task-path'
+import { TaskPreviewLink } from '../../tasks/components/TaskPreviewLink'
 import { sprintRequestError } from '../sprint-errors'
 
 export function SprintForm({
@@ -182,9 +181,9 @@ export function Completion({
               return (
                 <li key={id}>
                   {task ? (
-                    <Link to={taskPath(task)}>
+                    <TaskPreviewLink task={task}>
                       {task.key} {task.title}
-                    </Link>
+                    </TaskPreviewLink>
                   ) : (
                     id
                   )}

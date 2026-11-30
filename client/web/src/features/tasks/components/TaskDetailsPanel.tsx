@@ -8,6 +8,7 @@ import {
   useLocation,
   useNavigate,
   useParams,
+  type To,
 } from 'react-router'
 import {
   createTaskApi,
@@ -17,11 +18,21 @@ import {
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, IconButton, Skeleton } from '../../../ui'
 import { projectPath } from '../../projects/project-path'
-import { isTaskKey, taskPath } from '../routes/task-path'
-import { useTaskListRoute } from '../routes/task-route-context'
+import {
+  isTaskKey,
+  taskPath,
+  type TaskPreviewTarget,
+} from '../routes/task-path'
+import {
+  useTaskListRoute,
+  type TaskListRouteContext,
+} from '../routes/task-route-context'
 import { taskActionError } from '../task-errors'
 import { canManageTasks } from '../task-permissions'
-import { TaskPreviewEditForm } from './TaskCreatePanel'
+import {
+  ContextualTaskCreatePanel,
+  TaskPreviewEditForm,
+} from './TaskCreatePanel'
 import { TaskDetailsView } from './TaskDetailsView'
 import { TaskHistory } from './TaskHistory'
 import { TaskIdentity, TaskTypeIcon } from './TaskIdentity'
@@ -30,14 +41,24 @@ import { TaskSubtasks } from './TaskSubtasks'
 
 type TaskDetailsPanelContentProps = {
   taskId?: string
+  context: TaskListRouteContext
+  preview?: {
+    close(): void
+    source: string
+    destination(task: TaskPreviewTarget): To
+    startEditing: boolean
+  }
 }
 
-function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
+export function TaskDetailsPanelContent({
+  taskId,
+  context,
+  preview,
+}: TaskDetailsPanelContentProps) {
   const navigate = useNavigate()
   const location = useLocation()
   const notify = useAppToast()
-  const { workspace, project, tasks, loadError, statuses, saveTask } =
-    useTaskListRoute()
+  const { workspace, project, tasks, loadError, statuses, saveTask } = context
   const { client } = useApiRuntime()
   const api = useMemo(() => createTaskApi(client), [client])
   const shortKey = !!taskId && isTaskKey(taskId)
@@ -53,10 +74,13 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   const [loadVersion, setLoadVersion] = useState(0)
   const task = cachedTask ?? loadedTask
   const notFound = missing || (shortKey && !!tasks && !cachedTask)
-  const error = shortKey ? loadError : requestError
+  const error = (shortKey ? loadError : requestError) ?? loadError
   const parentTask = tasks?.find(({ id }) => id === task?.parentTaskId)
   const [isSaving, setSaving] = useState(false)
-  const [isEditing, setEditing] = useState(false)
+  const [isEditing, setEditing] = useState(
+    !!preview?.startEditing && canManageTasks(workspace.role),
+  )
+  const [creatingSubtask, setCreatingSubtask] = useState(false)
   const [isEditBusy, setEditBusy] = useState(false)
   const [historyVersion, setHistoryVersion] = useState(0)
   const [staleTask, setStaleTask] = useState<WorkTask>()
@@ -97,7 +121,15 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
   }, [api, cachedTask, loadVersion, project.id, shortKey, taskId, workspace.id])
 
   function close() {
-    navigate(tasksPath)
+    if (preview) {
+      preview.close()
+      return
+    }
+    const scope = new URLSearchParams(location.search).get('boardScope')
+    navigate({
+      pathname: tasksPath,
+      search: scope ? `?boardScope=${encodeURIComponent(scope)}` : '',
+    })
   }
 
   function retry() {
@@ -170,7 +202,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
     }, 'Latest version loaded.')
   }
 
-  if (task && !error && !notFound && task.key !== taskId) {
+  if (!preview && task && !error && !notFound && task.key !== taskId) {
     return (
       <Navigate
         replace
@@ -201,7 +233,9 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
           <Dialog.Popup className="td-task-details" aria-modal="true">
             <header className="td-task-details__topbar">
               <span className="td-task-details__breadcrumbs">
-                <span>{project.name} / Board</span>
+                <span>
+                  {project.name} / {preview?.source ?? 'Board'}
+                </span>
                 {task && <TaskIdentity task={task} />}
               </span>
               <div className="td-task-details__topbar-actions">
@@ -212,7 +246,11 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                     title="Edit task"
                     aria-expanded={isEditing}
                     disabled={
-                      isSaving || isEditBusy || isEditing || !!staleTask
+                      isSaving ||
+                      isEditBusy ||
+                      isEditing ||
+                      creatingSubtask ||
+                      !!staleTask
                     }
                     onClick={() => setEditing(true)}
                   >
@@ -261,6 +299,7 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                     isEditing && (
                       <TaskPreviewEditForm
                         task={task}
+                        context={context}
                         onBusyChange={setEditBusy}
                         onFinish={(savedTask) => {
                           setEditing(false)
@@ -277,10 +316,19 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                         className="td-task-details__parent-link"
                         title={parentTask?.title}
                         to={
-                          parentTask
-                            ? taskPath(parentTask)
-                            : `${tasksPath}/${encodeURIComponent(task.parentTaskId)}`
+                          preview
+                            ? preview.destination({
+                                workspaceId: workspace.id,
+                                projectId: project.id,
+                                id: task.parentTaskId,
+                              })
+                            : parentTask
+                              ? taskPath(parentTask)
+                              : `${tasksPath}/${encodeURIComponent(task.parentTaskId)}`
                         }
+                        replace={!!preview}
+                        state={preview ? location.state : undefined}
+                        preventScrollReset={!!preview}
                       >
                         {parentTask && <TaskTypeIcon type={parentTask.type} />}
                         <span>{parentTask?.key ?? 'Open parent task'}</span>
@@ -325,8 +373,32 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
                     boardPath={tasksPath}
                     parent={task}
                     canManage={canManage}
-                    disabled={isSaving || !!staleTask}
+                    disabled={
+                      isSaving || isEditBusy || creatingSubtask || !!staleTask
+                    }
+                    previewDestination={preview?.destination}
+                    onCreate={
+                      preview ? () => setCreatingSubtask(true) : undefined
+                    }
                   />
+                  {creatingSubtask && (
+                    <ContextualTaskCreatePanel
+                      key={task.id}
+                      context={context}
+                      parentId={task.id}
+                      onBusyChange={setEditBusy}
+                      onFinish={(created) => {
+                        setCreatingSubtask(false)
+                        if (created && preview) {
+                          void navigate(preview.destination(created), {
+                            replace: true,
+                            state: location.state,
+                            preventScrollReset: true,
+                          })
+                        }
+                      }}
+                    />
+                  )}
                   <TaskHistory
                     api={api}
                     task={task}
@@ -375,5 +447,12 @@ function TaskDetailsPanelContent({ taskId }: TaskDetailsPanelContentProps) {
 
 export function TaskDetailsPanel() {
   const { taskId } = useParams()
-  return <TaskDetailsPanelContent key={taskId ?? 'missing'} taskId={taskId} />
+  const context = useTaskListRoute()
+  return (
+    <TaskDetailsPanelContent
+      key={taskId ?? 'missing'}
+      taskId={taskId}
+      context={context}
+    />
+  )
 }

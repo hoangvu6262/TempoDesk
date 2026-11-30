@@ -67,7 +67,11 @@ export type MyWork = Record<
 >
 
 export type TaskApi = {
-  listTasks(workspaceId: string, projectId: string): Promise<WorkTask[]>
+  listTasks(
+    workspaceId: string,
+    projectId: string,
+    signal?: AbortSignal,
+  ): Promise<WorkTask[]>
   getTask(workspaceId: string, taskId: string): Promise<WorkTask>
   moveTask(
     task: WorkTask,
@@ -94,10 +98,11 @@ const taskPath = (workspaceId: string, taskId: string) =>
 
 export function createTaskApi(client: AxiosInstance): TaskApi {
   return {
-    listTasks: async (workspaceId, projectId) =>
+    listTasks: async (workspaceId, projectId, signal) =>
       (
         await client.get<WorkTask[]>(
           `/api/workspaces/${pathId(workspaceId)}/projects/${pathId(projectId)}/tasks`,
+          { signal },
         )
       ).data,
     getTask: async (workspaceId, taskId) =>

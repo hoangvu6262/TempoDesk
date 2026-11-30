@@ -6,17 +6,18 @@ import {
   type MouseEventHandler,
   type ReactNode,
 } from 'react'
-import { NavLink } from 'react-router'
+import { useLocation } from 'react-router'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
 import type { WorkTask } from '../../../api/task-api'
 import { IconButton } from '../../../ui'
-import { taskPath } from '../routes/task-path'
+import { readTaskPreview } from '../routes/task-path'
 import { nextBoardAnchor } from '../task-board-view'
 import { TaskCardActions } from './TaskCardActions'
 import { TaskIconAction } from './TaskIconAction'
 import { TaskIdentity } from './TaskIdentity'
 import { TaskAssigneeAvatars } from './TaskPerson'
 import { TaskPriorityLabel } from './TaskPriority'
+import { TaskPreviewLink } from './TaskPreviewLink'
 
 type TaskBoardProps = {
   tasks: WorkTask[]
@@ -74,6 +75,10 @@ function TaskItem({
   children,
 }: TaskItemProps) {
   const sortable = index !== undefined && !nested
+  const { search, pathname } = useLocation()
+  const isActive =
+    readTaskPreview(search)?.id === task.id ||
+    pathname.endsWith(`/${encodeURIComponent(task.key)}`)
   const dragEnabled = sortable && canMove
   const { ref, handleRef, isDragging } = useSortable({
     id: task.id,
@@ -98,13 +103,11 @@ function TaskItem({
       data-dragging={isDragging || undefined}
       data-task-id={nested ? undefined : task.id}
     >
-      <NavLink
+      <TaskPreviewLink
         ref={sortable ? handleRef : undefined}
         role={sortable ? 'link' : undefined}
-        className={({ isActive }) =>
-          `td-task-list__item${isActive ? ' td-task-list__item--active' : ''}${children ? ' td-task-list__item--with-actions' : ''}`
-        }
-        to={taskPath(task)}
+        className={`td-task-list__item${isActive ? ' td-task-list__item--active' : ''}${children ? ' td-task-list__item--with-actions' : ''}`}
+        task={task}
         draggable={false}
         data-drag-enabled={dragEnabled || undefined}
         aria-keyshortcuts={dragEnabled ? 'Space' : undefined}
@@ -121,7 +124,7 @@ function TaskItem({
             <TaskAssigneeAvatars assignees={task.assignees} />
           </span>
         </span>
-      </NavLink>
+      </TaskPreviewLink>
       {children}
       {hasSubtasks && (
         <details
@@ -427,10 +430,10 @@ export function TaskBoard({
             aria-label={`Subtasks for ${parent.title}`}
           >
             <h3 className="td-task-board__group-heading">
-              <NavLink to={encodeURIComponent(parent.key)}>
+              <TaskPreviewLink task={parent}>
                 <TaskIdentity task={parent} />
                 <span>{parent.title}</span>
-              </NavLink>
+              </TaskPreviewLink>
             </h3>
             <div
               className="td-task-board__group-cells"
