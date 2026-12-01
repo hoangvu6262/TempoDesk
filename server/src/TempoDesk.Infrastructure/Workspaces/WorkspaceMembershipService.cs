@@ -295,10 +295,11 @@ internal sealed class WorkspaceMembershipService(
             .Select(candidate => new
             {
                 candidate.Email,
-                candidate.NormalizedEmail
+                candidate.NormalizedEmail,
+                candidate.EmailConfirmed
             })
             .SingleOrDefaultAsync(cancellationToken);
-        if (user?.NormalizedEmail is null ||
+        if (user?.EmailConfirmed != true || user.NormalizedEmail is null ||
             !string.Equals(user.NormalizedEmail,
                 invitation.NormalizedEmail, StringComparison.Ordinal))
         {

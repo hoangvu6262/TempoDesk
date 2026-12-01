@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TempoDesk.Application.WorkItems;
 
 namespace TempoDesk.Infrastructure.WorkItems.Persistence;
 
@@ -15,4 +16,7 @@ public sealed class ProjectTemplate
     public DateTimeOffset UpdatedAt { get; set; }
     public long RowVersion { get; set; } = 1;
     public JsonDocument Payload { get; set; } = null!;
+
+    internal ProjectTemplateSummary ToSummary() => new(
+        Id, Name, Description, Kind, SchemaVersion, WorkspaceId, CreatedByUserId, CreatedAt, UpdatedAt, RowVersion);
 }

@@ -1,4 +1,3 @@
-using System.Globalization;
 using Microsoft.EntityFrameworkCore;
 using TempoDesk.Application.WorkItems;
 using TempoDesk.Application.Workspaces;
@@ -29,7 +28,7 @@ internal sealed class ProjectService(
             .AsNoTracking()
             .OrderBy(project => project.Name)
             .ThenBy(project => project.Id)
-            .Select(project => ToSummary(project))
+            .Select(project => ProjectCreation.ToSummary(project))
             .ToListAsync(cancellationToken);
 
         return new(WorkItemResultStatus.Success, projects);
@@ -58,38 +57,21 @@ internal sealed class ProjectService(
         if (access.Status != WorkspaceAuthorizationStatus.Allowed)
             return AuthorizationFailure<ProjectSummary>(access);
 
-        var requestedKey = key?.Trim().ToUpperInvariant();
-        if (requestedKey is not null && !ProjectKey.IsValid(requestedKey))
-            return Invalid<ProjectSummary>(new Dictionary<string, string[]>
-            {
-                ["key"] = ["Use 2–8 letters or digits, starting with a letter."]
-            });
+        var input = ProjectCreation.Validate(name, description, key);
+        if (input.Status != WorkItemResultStatus.Success)
+            return Invalid<ProjectSummary>(input.Errors!);
+        var projectKey = await ProjectCreation.AllocateKeyAsync(context, workspaceId, input.Value!, cancellationToken);
+        if (projectKey.Status != WorkItemResultStatus.Success)
+            return Invalid<ProjectSummary>(projectKey.Errors!);
 
-        var usedKeys = (await context.Projects
-            .Where(item => item.WorkspaceId == workspaceId)
-            .Select(item => item.Key)
-            .ToListAsync(cancellationToken)).ToHashSet(StringComparer.Ordinal);
-        if (requestedKey is not null && usedKeys.Contains(requestedKey))
-            return Invalid<ProjectSummary>(new Dictionary<string, string[]>
-            {
-                ["key"] = ["This project key is already in use."]
-            });
-
-        var baseKey = requestedKey ?? ProjectKey.Suggest(validation.Value!);
-        var projectKey = baseKey;
-        for (var number = 2; usedKeys.Contains(projectKey); number++)
-        {
-            var suffix = number.ToString(CultureInfo.InvariantCulture);
-            projectKey = baseKey[..Math.Min(baseKey.Length, 8 - suffix.Length)] + suffix;
-        }
         var now = timeProvider.GetUtcNow();
         var project = new Project
         {
             Id = Guid.NewGuid(),
             WorkspaceId = workspaceId,
-            Name = validation.Value!,
-            Key = projectKey,
-            Description = WorkItemValidation.NormalizeOptional(description),
+            Name = input.Value!.Name,
+            Key = projectKey.Value!,
+            Description = input.Value.Description,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -98,7 +80,7 @@ internal sealed class ProjectService(
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return new(WorkItemResultStatus.Success, ToSummary(project));
+        return new(WorkItemResultStatus.Success, ProjectCreation.ToSummary(project));
     }
 
     public async Task<WorkItemResult<ProjectSummary>> GetAsync(
@@ -123,7 +105,7 @@ internal sealed class ProjectService(
 
         return project is null
             ? new(WorkItemResultStatus.NotFound)
-            : new(WorkItemResultStatus.Success, ToSummary(project));
+            : new(WorkItemResultStatus.Success, ProjectCreation.ToSummary(project));
     }
 
     public async Task<WorkItemResult<ProjectSummary>> UpdateAsync(
@@ -186,7 +168,7 @@ internal sealed class ProjectService(
             await transaction.CommitAsync(cancellationToken);
         }
 
-        return new(WorkItemResultStatus.Success, ToSummary(project));
+        return new(WorkItemResultStatus.Success, ProjectCreation.ToSummary(project));
     }
 
     public async Task<WorkItemResult<ProjectSummary>> ArchiveAsync(
@@ -218,22 +200,13 @@ internal sealed class ProjectService(
         await context.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        return new(WorkItemResultStatus.Success, ToSummary(project));
+        return new(WorkItemResultStatus.Success, ProjectCreation.ToSummary(project));
     }
 
     private IQueryable<Project> ActiveProjects(Guid workspaceId) =>
         context.Projects.Where(project =>
             project.WorkspaceId == workspaceId &&
             project.ArchivedAt == null);
-
-    private static ProjectSummary ToSummary(Project project) => new(
-        project.Id,
-        project.WorkspaceId,
-        project.Name,
-        project.Description,
-        project.CreatedAt,
-        project.UpdatedAt,
-        project.Key);
 
     private static WorkItemResult<T> Invalid<T>(
         IReadOnlyDictionary<string, string[]> errors) =>

@@ -5,5 +5,6 @@ public enum AuthenticationRateLimitPolicy
     Register,
     Login,
     ForgotPassword,
-    Refresh
+    Refresh,
+    InvitationLookup
 }

@@ -157,6 +157,8 @@
   }
 
   &__rows li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
     min-height: 2.5rem;
     padding: var(--space-1) var(--space-3);
 
@@ -187,17 +189,61 @@
 
   &__row-meta {
     flex-wrap: wrap;
-    justify-content: flex-start;
+    justify-content: flex-end;
+  }
 
-    select {
-      min-height: 1.75rem;
-      padding: 0.125rem var(--space-1);
-      font-size: var(--font-size-caption);
+  &__task-actions {
+    flex: none;
+  }
+
+  @media (max-width: 40rem) {
+    &__rows li {
+      grid-template-columns: minmax(0, 1fr);
+      row-gap: 0;
     }
   }
 
+  &__menu {
+    min-width: 10.5rem;
+    max-height: var(--available-height);
+    overflow-y: auto;
+  }
+
+  &__submenu-trigger,
+  &__dialog-actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+
+  &__submenu-trigger {
+    justify-content: space-between;
+  }
+
+  &__menu [data-disabled] {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  &__menu-separator {
+    margin-block: var(--space-1);
+    border: 0;
+    border-top: 1px solid var(--color-border);
+  }
+
+  &__menu-danger {
+    color: var(--color-danger);
+  }
+
+  &__action-dialog {
+    max-width: 32rem;
+  }
+
+  &__dialog-actions {
+    justify-content: flex-end;
+  }
+
   &__assignees {
-    min-width: 3.5rem;
     gap: var(--space-1);
   }
 

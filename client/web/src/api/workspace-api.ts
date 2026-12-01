@@ -28,6 +28,13 @@ export type WorkspaceInvitation = {
   expiresAt: string
 }
 
+export type InvitationOnboarding = {
+  contextId: string
+  workspaceName: string
+  email: string
+  step: 'register' | 'verify' | 'signIn' | 'switchAccount' | 'accept'
+}
+
 export type WorkspaceApi = {
   listWorkspaces(): Promise<Workspace[]>
   createWorkspace(name: string): Promise<Workspace>
@@ -39,7 +46,16 @@ export type WorkspaceApi = {
     role: ManageableWorkspaceRole,
   ): Promise<WorkspaceInvitation>
   cancelInvitation(workspaceId: string, invitationId: string): Promise<void>
-  acceptInvitation(token: string): Promise<WorkspaceMember>
+  startInvitation(
+    token: string,
+    signal?: AbortSignal,
+  ): Promise<InvitationOnboarding>
+  resumeInvitation(signal?: AbortSignal): Promise<InvitationOnboarding>
+  registerFromInvitation(
+    password: string,
+    contextId: string,
+  ): Promise<{ message: string }>
+  acceptInvitation(token?: string, contextId?: string): Promise<WorkspaceMember>
   changeRole(
     workspaceId: string,
     memberId: string,
@@ -82,11 +98,33 @@ export function createWorkspaceApi(client: AxiosInstance): WorkspaceApi {
         `/api/workspaces/${pathId(workspaceId)}/invitations/${pathId(invitationId)}`,
       )
     },
-    acceptInvitation: async (token) =>
+    startInvitation: async (token, signal) =>
+      (
+        await client.post<InvitationOnboarding>(
+          '/api/workspace-invitations/onboarding',
+          { token },
+          { signal },
+        )
+      ).data,
+    resumeInvitation: async (signal) =>
+      (
+        await client.get<InvitationOnboarding>(
+          '/api/workspace-invitations/onboarding',
+          { signal },
+        )
+      ).data,
+    registerFromInvitation: async (password, contextId) =>
+      (
+        await client.post<{ message: string }>(
+          '/api/workspace-invitations/onboarding/register',
+          { password, contextId },
+        )
+      ).data,
+    acceptInvitation: async (token, contextId) =>
       (
         await client.post<WorkspaceMember>(
           '/api/workspace-invitations/accept',
-          { token },
+          { token, contextId },
         )
       ).data,
     changeRole: async (workspaceId, memberId, role) =>

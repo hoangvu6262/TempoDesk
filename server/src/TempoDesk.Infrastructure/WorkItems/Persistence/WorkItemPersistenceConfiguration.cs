@@ -12,6 +12,7 @@ public static class WorkItemPersistenceConfiguration
     {
         ConfigureProjects(builder);
         ConfigureProjectTemplates(builder);
+        ConfigureProjectTemplateRequests(builder);
         ConfigureSprints(builder);
         ConfigureProjectTaskStatuses(builder);
         ConfigureTasks(builder);
@@ -49,6 +50,8 @@ public static class WorkItemPersistenceConfiguration
                 .HasColumnName("project_key").HasMaxLength(8).IsRequired();
             entity.Property(project => project.LastTaskNumber)
                 .HasColumnName("last_task_number").HasDefaultValue(0L);
+            entity.Property(project => project.BacklogSprintEnabled)
+                .HasColumnName("backlog_sprint_enabled").HasDefaultValue(true).HasSentinel(true);
             entity.HasIndex(project => new { project.WorkspaceId, project.Key })
                 .IsUnique().HasDatabaseName("uq_projects_workspace_project_key");
             entity.Property(project => project.Description)
@@ -108,6 +111,23 @@ public static class WorkItemPersistenceConfiguration
                 .OnDelete(DeleteBehavior.Restrict).HasConstraintName("fk_project_templates_creator");
             entity.HasIndex(template => new { template.WorkspaceId, template.Kind, template.Name, template.Id })
                 .HasDatabaseName("ix_project_templates_workspace_kind_name");
+        });
+    }
+
+    private static void ConfigureProjectTemplateRequests(ModelBuilder builder)
+    {
+        builder.Entity<ProjectTemplateRequest>(entity =>
+        {
+            entity.ToTable("project_template_requests", "public", table =>
+                table.HasCheckConstraint("ck_project_template_requests_response", "jsonb_typeof(response) = 'object'"));
+            entity.HasKey(item => new { item.WorkspaceId, item.ActorUserId, item.RequestId });
+            entity.Property(item => item.WorkspaceId).HasColumnName("workspace_id");
+            entity.Property(item => item.ActorUserId).HasColumnName("actor_user_id");
+            entity.Property(item => item.RequestId).HasColumnName("request_id");
+            entity.Property(item => item.Fingerprint).HasColumnName("fingerprint").HasMaxLength(64);
+            entity.Property(item => item.Response).HasColumnName("response").HasColumnType("jsonb");
+            entity.HasOne<Workspace>().WithMany().HasForeignKey(item => item.WorkspaceId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
     }
 

@@ -15,6 +15,7 @@ import { TaskBoardToolbar } from '../../tasks/components/TaskBoardToolbar'
 import { TaskTypeIcon } from '../../tasks/components/TaskIdentity'
 import { TaskAssigneeAvatars } from '../../tasks/components/TaskPerson'
 import { TaskPriorityLabel } from '../../tasks/components/TaskPriority'
+import { TaskStatusBadge } from '../../tasks/components/TaskStatusBadge'
 import {
   useProjectTaskRoute,
   type ProjectTaskRouteContext,
@@ -25,6 +26,11 @@ import { formatTaskDate } from '../../tasks/task-display'
 import { EMPTY_BOARD_VIEW, matchesBoardView } from '../../tasks/task-board-view'
 import { canManageTasks } from '../../tasks/task-permissions'
 import { canManageProjects } from '../project-permissions'
+import { BacklogTaskActionDialog } from '../components/BacklogTaskActionDialog'
+import {
+  BacklogTaskActions,
+  type BacklogTaskAction,
+} from '../components/BacklogTaskActions'
 import { Completion, History, SprintForm } from '../components/SprintDialogs'
 import { sprintRequestError } from '../sprint-errors'
 import '../../tasks/pages/TaskPages.scss'
@@ -48,6 +54,7 @@ export function ProjectBacklogPage() {
 function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
   const notify = useAppToast()
   const { client } = useApiRuntime()
+  const taskApi = useMemo(() => createTaskApi(client), [client])
   const api = useMemo(
     () => projectSprintApi(client, workspace.id, project.id),
     [client, workspace.id, project.id],
@@ -65,6 +72,11 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
   }>()
   const [busy, setBusy] = useState(false)
   const [panel, setPanel] = useState<Panel>()
+  const [taskAction, setTaskAction] = useState<{
+    kind: BacklogTaskAction
+    taskId: string
+    trigger: HTMLElement
+  }>()
   const [view, setView] = useState(EMPTY_BOARD_VIEW)
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set())
   const refresh = () => setRevision((value) => value + 1)
@@ -72,7 +84,7 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
   useEffect(() => {
     const controller = new AbortController()
     void Promise.all([
-      createTaskApi(client).listTasks(workspace.id, project.id),
+      taskApi.listTasks(workspace.id, project.id, controller.signal),
       api.list(controller.signal),
       projectTaskStatusApi(client, workspace.id, project.id).list(),
     ])
@@ -92,7 +104,7 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
         }
       })
     return () => controller.abort()
-  }, [api, client, project.id, revision, workspace.id])
+  }, [api, client, project.id, revision, taskApi, workspace.id])
 
   const currentError =
     loadError?.revision === revision ? loadError.message : undefined
@@ -105,13 +117,18 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
     setPanel(next)
   }
 
-  async function save(action: () => Promise<unknown>, success: string) {
+  async function save(
+    action: () => Promise<unknown>,
+    success: string,
+    onSuccess?: () => void,
+  ) {
     if (disabled) return
     setBusy(true)
     try {
       await action()
       notify(success, 'success')
       setPanel(undefined)
+      onSuccess?.()
       refresh()
     } catch (reason: unknown) {
       notify(
@@ -129,6 +146,18 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
     }
   }
 
+  async function copy(value: string, kind: 'link' | 'key') {
+    try {
+      await navigator.clipboard.writeText(value)
+      notify(kind === 'link' ? 'Link copied.' : 'Key copied.', 'success')
+    } catch {
+      notify(
+        kind === 'link' ? 'Could not copy link.' : 'Could not copy key.',
+        'error',
+      )
+    }
+  }
+
   const loadNotice = currentError ? (
     <Alert variant="error" role="alert">
       <p>{currentError}</p>
@@ -142,6 +171,8 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
   if (!loaded) return loadNotice
 
   const { tasks, sprints, statuses } = loaded
+  const actionTask =
+    taskAction && tasks.find(({ id }) => id === taskAction.taskId)
   function savePreviewTask(task: WorkTask) {
     if (task.workspaceId !== workspace.id || task.projectId !== project.id)
       return false
@@ -214,6 +245,12 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
         const group = sprint?.id ?? 'backlog'
         const expanded = !collapsed.has(group)
         const name = sprint?.name ?? 'Backlog'
+        const destinations = [
+          ...(sprint ? [{ id: null, label: 'Backlog' }] : []),
+          ...openSprints
+            .filter(({ id }) => id !== sprint?.id)
+            .map(({ id, name }) => ({ id, label: name })),
+        ]
         return (
           <section
             key={group}
@@ -345,51 +382,34 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
                         </span>
                       </TaskPreviewLink>
                       <div className="td-backlog__row-meta">
-                        <span
-                          className="td-task-toolbar__status-badge"
-                          data-color={task.status.color}
-                        >
-                          {task.status.name}
-                        </span>
+                        <TaskStatusBadge status={task.status} />
                         <TaskPriorityLabel priority={task.priority} iconOnly />
                         <span className="td-backlog__assignees">
                           <TaskAssigneeAvatars assignees={task.assignees} />
                         </span>
-                        {canAllocate &&
-                          !task.parentTaskId &&
-                          (sprint || openSprints.length > 0) && (
-                            <select
-                              aria-label={`Move ${task.title}`}
-                              value=""
-                              disabled={disabled}
-                              onChange={(event) => {
-                                const target = event.currentTarget.value
-                                if (target)
-                                  void save(
-                                    () =>
-                                      api.move(
-                                        task,
-                                        target === 'backlog' ? null : target,
-                                      ),
-                                    'Work item moved.',
-                                  )
-                              }}
-                            >
-                              <option value="" disabled>
-                                Move to…
-                              </option>
-                              {sprint && (
-                                <option value="backlog">Backlog</option>
-                              )}
-                              {openSprints
-                                .filter(({ id }) => id !== sprint?.id)
-                                .map(({ id, name }) => (
-                                  <option key={id} value={id}>
-                                    {name}
-                                  </option>
-                                ))}
-                            </select>
-                          )}
+                        <BacklogTaskActions
+                          task={task}
+                          statuses={statuses}
+                          canEdit={canAllocate}
+                          pending={disabled}
+                          destinations={task.parentTaskId ? [] : destinations}
+                          onMove={(id) =>
+                            void save(
+                              () => api.move(task, id),
+                              'Work item moved.',
+                            )
+                          }
+                          onCopy={(value, kind) => void copy(value, kind)}
+                          onUpdate={(patch) =>
+                            void save(
+                              () => taskApi.updateTask(task, patch),
+                              'Work item updated.',
+                            )
+                          }
+                          onDialog={(kind, trigger) =>
+                            setTaskAction({ taskId: task.id, kind, trigger })
+                          }
+                        />
                       </div>
                     </li>
                   ))}
@@ -438,6 +458,37 @@ function ProjectBacklog({ workspace, project }: ProjectTaskRouteContext) {
           </ul>
         )}
       </section>
+      {canAllocate && actionTask && taskAction && (
+        <BacklogTaskActionDialog
+          key={`${taskAction.kind}:${actionTask.id}`}
+          kind={taskAction.kind}
+          task={actionTask}
+          trigger={taskAction.trigger}
+          saving={busy}
+          pending={disabled}
+          onClose={() => setTaskAction(undefined)}
+          onAssignees={(ids) =>
+            save(
+              () => taskApi.replaceAssignees(actionTask, ids),
+              'Assignees updated.',
+            )
+          }
+          onEstimate={(estimatedMinutes) =>
+            void save(
+              () => taskApi.updateTask(actionTask, { estimatedMinutes }),
+              'Estimate updated.',
+              () => setTaskAction(undefined),
+            )
+          }
+          onDelete={() =>
+            void save(
+              () => taskApi.deleteTask(actionTask),
+              'Work item deleted.',
+              () => setTaskAction(undefined),
+            )
+          }
+        />
+      )}
       {panel && (
         <Dialog.Root
           open

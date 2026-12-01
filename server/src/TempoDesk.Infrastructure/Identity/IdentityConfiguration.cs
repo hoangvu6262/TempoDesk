@@ -111,12 +111,15 @@ public static class IdentityConfiguration
         services.AddScoped<IWorkspaceService, WorkspaceService>();
         services.AddScoped<IProjectService, ProjectService>();
         services.AddScoped<IProjectTemplateReader, ProjectTemplateReader>();
+        services.AddScoped<IProjectTemplateWriter, ProjectTemplateWriter>();
+        services.AddScoped<IProjectTemplateCloner, ProjectTemplateCloner>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IProjectSprintService, ProjectSprintService>();
         services.AddScoped<IProjectTaskStatusService, ProjectTaskStatusService>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IWorkspaceMembershipService,
             WorkspaceMembershipService>();
+        services.AddScoped<IWorkspaceInvitationOnboarding, WorkspaceInvitationOnboarding>();
         services.AddScoped<IAccountRegistrationService,
             AccountRegistrationService>();
         services.AddScoped<IAccountLoginService, AccountLoginService>();

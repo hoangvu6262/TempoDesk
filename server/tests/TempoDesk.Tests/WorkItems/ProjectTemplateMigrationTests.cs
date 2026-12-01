@@ -3,9 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TempoDesk.Application.WorkItems;
 using TempoDesk.Infrastructure.Identity;
-using TempoDesk.Infrastructure.WorkItems;
 using TempoDesk.Infrastructure.WorkItems.Persistence;
-using TempoDesk.Infrastructure.Workspaces;
 using TempoDesk.Tests.Database;
 
 namespace TempoDesk.Tests.WorkItems;
@@ -26,20 +24,27 @@ public sealed class ProjectTemplateMigrationTests
         await using var before = legacy.CreateContext();
         var actor = scenario.OwnerUserId;
         var workspace = scenario.TeamWorkspaceId;
-        var authorization = new WorkspaceAuthorizationService(before);
-        var projects = new ProjectService(before, authorization, TimeProvider.System);
-        var sprints = new ProjectSprintService(before, authorization, TimeProvider.System);
-        var tasks = new TaskService(before, authorization, TimeProvider.System);
-        var project = Assert.IsType<ProjectSummary>((await projects.CreateAsync(actor, workspace, "Legacy", null)).Value);
-        var sprint = Assert.IsType<SprintSummary>((await sprints.CreateAsync(actor, workspace, project.Id,
-            new("Draft", null, null, null))).Value);
-        var task = Assert.IsType<TaskSummary>((await tasks.CreateAsync(actor, workspace, project.Id,
-            new("Existing task", "Keep me", "high", null, null, null, 45, null))).Value);
-        Assert.Equal(WorkItemResultStatus.Success,
-            (await sprints.MoveTaskAsync(actor, workspace, project.Id, task.Id, task.RowVersion, sprint.Id)).Status);
+        var project = Guid.NewGuid();
+        var sprint = Guid.NewGuid();
+        var status = Guid.NewGuid();
+        await before.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public.projects (id, workspace_id, name, project_key, last_task_number)
+            VALUES ({project}, {workspace}, 'Legacy', 'OLD', 1);
+            INSERT INTO public.project_task_statuses
+                (id, workspace_id, project_id, name, normalized_name, color, category, sort_key, is_default)
+            VALUES ({status}, {workspace}, {project}, 'To do', 'TO DO', 'gray', 'todo', 0, true);
+            INSERT INTO public.project_sprints (id, workspace_id, project_id, name, created_by_user_id)
+            VALUES ({sprint}, {workspace}, {project}, 'Draft', {actor});
+            INSERT INTO public.tasks
+                (id, workspace_id, project_id, created_by_user_id, task_number, work_item_type,
+                 title, description, priority, estimated_minutes, status_id, sprint_id)
+            VALUES ({Guid.NewGuid()}, {workspace}, {project}, {actor}, 1, 'task',
+                'Existing task', 'Keep me', 'high', 45, {status}, {sprint});
+            """);
         var originalRows = await WorkRowsAsync(before);
 
-        await legacy.ApplyMigrationsAsync(afterMigration: PreviousMigration);
+        await legacy.ApplyMigrationsAsync(afterMigration: PreviousMigration,
+            throughMigration: "202611301200_create_project_templates.sql");
 
         await using var after = legacy.CreateContext();
         Assert.Equal(originalRows, await WorkRowsAsync(after));

@@ -9,6 +9,7 @@ public sealed class Project
     public string Name { get; set; } = "";
     public string Key { get; set; } = "";
     public long LastTaskNumber { get; set; }
+    public bool BacklogSprintEnabled { get; set; } = true;
     public string? Description { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
     public DateTimeOffset UpdatedAt { get; set; }

@@ -8,7 +8,8 @@ public sealed record ProjectResponseDto(
     string? Description,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string Key);
+    string Key,
+    bool BacklogSprintEnabled = true);
 
 public sealed record AssigneeResponseDto(Guid UserId, string Email);
 
