@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import type { ProjectDraft } from '../../../api/project-api'
 import { Button, FormField, Input } from '../../../ui'
 
@@ -23,6 +23,7 @@ function suggestProjectKey(name: string) {
 }
 
 export type ProjectFormProps = {
+  children?: ReactNode
   initialValue?: ProjectDraft
   nameError?: string
   keyError?: string
@@ -36,6 +37,7 @@ export type ProjectFormProps = {
 }
 
 export function ProjectForm({
+  children,
   initialValue = { name: '', description: '' },
   nameError,
   keyError,
@@ -82,62 +84,68 @@ export function ProjectForm({
 
   return (
     <form className="td-project-form" onSubmit={submit}>
-      <FormField
-        label="Project name"
-        error={clientNameError ?? nameError}
-        required
-      >
-        {(props) => (
-          <Input
-            {...props}
-            autoFocus
-            disabled={submitting || disabled}
-            maxLength={PROJECT_NAME_MAX_LENGTH + 1}
-            value={draft.name}
-            onChange={(event) => {
-              setDraft((current) => ({ ...current, name: event.target.value }))
-              setClientNameError(undefined)
-            }}
-          />
-        )}
-      </FormField>
-      <FormField
-        label="Project key"
-        error={clientKeyError ?? keyError}
-        required={!projectKey}
-      >
-        {(props) => (
-          <Input
-            {...props}
-            disabled={submitting || disabled}
-            maxLength={8}
-            readOnly={!!projectKey}
-            value={displayedKey}
-            onChange={(event) => {
-              setCustomKey(event.target.value.toUpperCase())
-              setClientKeyError(undefined)
-            }}
-          />
-        )}
-      </FormField>
-      <FormField label="Description" error={descriptionError}>
-        {(props) => (
-          <textarea
-            {...props}
-            className="td-project-form__textarea"
-            disabled={submitting || disabled}
-            rows={5}
-            value={draft.description}
-            onChange={(event) =>
-              setDraft((current) => ({
-                ...current,
-                description: event.target.value,
-              }))
-            }
-          />
-        )}
-      </FormField>
-      <div className="td-project-form__actions">
+      <div className="td-project-form__fields">
+        {children}
+        <FormField
+          label="Project name"
+          error={clientNameError ?? nameError}
+          required
+        >
+          {(props) => (
+            <Input
+              {...props}
+              autoFocus
+              disabled={submitting || disabled}
+              maxLength={PROJECT_NAME_MAX_LENGTH + 1}
+              value={draft.name}
+              onChange={(event) => {
+                setDraft((current) => ({
+                  ...current,
+                  name: event.target.value,
+                }))
+                setClientNameError(undefined)
+              }}
+            />
+          )}
+        </FormField>
+        <FormField
+          label="Project key"
+          error={clientKeyError ?? keyError}
+          required={!projectKey}
+        >
+          {(props) => (
+            <Input
+              {...props}
+              disabled={submitting || disabled}
+              maxLength={8}
+              readOnly={!!projectKey}
+              value={displayedKey}
+              onChange={(event) => {
+                setCustomKey(event.target.value.toUpperCase())
+                setClientKeyError(undefined)
+              }}
+            />
+          )}
+        </FormField>
+        <FormField label="Description" error={descriptionError}>
+          {(props) => (
+            <textarea
+              {...props}
+              className="td-project-form__textarea"
+              disabled={submitting || disabled}
+              rows={5}
+              value={draft.description}
+              onChange={(event) =>
+                setDraft((current) => ({
+                  ...current,
+                  description: event.target.value,
+                }))
+              }
+            />
+          )}
+        </FormField>
+      </div>
+      <footer className="td-project-form__actions">
         <Button type="submit" loading={submitting} disabled={disabled}>
           {submitLabel}
         </Button>
@@ -149,7 +157,7 @@ export function ProjectForm({
         >
           Cancel
         </Button>
-      </div>
+      </footer>
     </form>
   )
 }

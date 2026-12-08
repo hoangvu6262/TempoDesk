@@ -14,6 +14,7 @@ import { useAuth } from '../features/auth/state/AuthContext'
 import { resolveWorkspaceReference } from '../features/workspaces/routes/workspace-reference'
 import { IconButton } from '../ui'
 import { AppearancePopover } from './AppearancePopover'
+import { BrandMark } from './BrandMark'
 import { WorkspaceSidebar } from './WorkspaceSidebar'
 import './AuthenticatedAppShell.scss'
 
@@ -72,9 +73,7 @@ export function AuthenticatedAppShell() {
             aria-label="TempoDesk app home"
             onClick={closeMobileNav}
           >
-            <span className="td-brand__mark" aria-hidden="true">
-              T
-            </span>
+            <BrandMark />
             TempoDesk
           </Link>
         </div>
