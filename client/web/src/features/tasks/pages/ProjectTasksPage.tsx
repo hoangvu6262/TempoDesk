@@ -58,8 +58,9 @@ function ProjectTasksBoard() {
   const navigate = useNavigate()
   const notify = useAppToast()
   const [params, setParams] = useSearchParams()
-  const requestedScope = params.get('boardScope')
   const { workspace, project } = useProjectTaskRoute()
+  const sprintEnabled = project.backlogSprintEnabled !== false
+  const requestedScope = sprintEnabled ? params.get('boardScope') : null
   const taskCreateMatch = useMatch(
     `${projectPath(workspace.id, project.key)}/tasks/new`,
   )
@@ -127,9 +128,11 @@ function ProjectTasksBoard() {
       Promise.all([
         api.listTasks(workspace.id, project.id, signal),
         statusApi.list(),
-        sprintApi.list(signal),
+        sprintEnabled
+          ? sprintApi.list(signal)
+          : Promise.resolve([] as Sprint[]),
       ]),
-    [api, project.id, sprintApi, statusApi, workspace.id],
+    [api, project.id, sprintApi, sprintEnabled, statusApi, workspace.id],
   )
 
   const applyBoard = useCallback(
@@ -442,20 +445,22 @@ function ProjectTasksBoard() {
           <div className="td-board-options">
             {boardSearch}
             <div className="td-board-options__actions">
-              <BoardSprintPicker
-                scope={scope}
-                sprint={sprint}
-                sprints={sprints}
-                activeSprint={activeSprint}
-                disabled={moving}
-                onChange={(value) => {
-                  const next = new URLSearchParams(params)
-                  next.set('boardScope', value)
-                  next.delete('historyTask')
-                  setSettingsEntry(undefined)
-                  setParams(next, { preventScrollReset: true })
-                }}
-              />
+              {sprintEnabled && (
+                <BoardSprintPicker
+                  scope={scope}
+                  sprint={sprint}
+                  sprints={sprints}
+                  activeSprint={activeSprint}
+                  disabled={moving}
+                  onChange={(value) => {
+                    const next = new URLSearchParams(params)
+                    next.set('boardScope', value)
+                    next.delete('historyTask')
+                    setSettingsEntry(undefined)
+                    setParams(next, { preventScrollReset: true })
+                  }}
+                />
+              )}
               {boardActions}
             </div>
           </div>

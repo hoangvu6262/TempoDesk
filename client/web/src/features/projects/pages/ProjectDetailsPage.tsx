@@ -23,11 +23,18 @@ import {
   type Project,
   type ProjectDraft,
 } from '../../../api/project-api'
+import {
+  PROJECT_REQUEST_MESSAGE,
+  PROJECT_TEMPLATE_REQUEST_MESSAGE,
+} from '../../../constants/project-request-messages'
 import { ApiError, useApiRuntime } from '../../../lib/api'
 import { Alert, Button, Skeleton } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { ProjectForm } from '../components/ProjectForm'
+import { TemplateMutationDialog } from '../components/TemplateMutationDialog'
+import type { ProjectTemplateMetadata } from '../../../api/project-template-api'
+import { useProjectTemplateApi } from '../project-templates'
 import { projectFieldError, projectRequestError } from '../project-errors'
 import { canManageProjects } from '../project-permissions'
 import { projectPath } from '../project-path'
@@ -59,6 +66,7 @@ function ProjectDetailsContent() {
   const { client } = useApiRuntime()
   const { refreshWorkspaces } = useWorkspaces()
   const api = useMemo(() => createProjectApi(client), [client])
+  const templateApi = useProjectTemplateApi(workspace.id)
   const routeState = location.state as ProjectRouteState | null
   const stateProject = routeState?.project
   const cachedProject =
@@ -73,6 +81,7 @@ function ProjectDetailsContent() {
   const [notFound, setNotFound] = useState(false)
   const [loadVersion, setLoadVersion] = useState(0)
   const [editing, setEditing] = useState(false)
+  const [savingTemplate, setSavingTemplate] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [accessRevoked, setAccessRevoked] = useState(false)
   const [nameError, setNameError] = useState<string>()
@@ -111,8 +120,8 @@ function ProjectDetailsContent() {
         }
         setError(
           reason instanceof ApiError && reason.status === 403
-            ? 'You do not have permission to view this project.'
-            : 'Unable to load this project. Please try again.',
+            ? PROJECT_REQUEST_MESSAGE.viewForbidden
+            : PROJECT_REQUEST_MESSAGE.loadFailed,
         )
       })
     return () => {
@@ -160,7 +169,7 @@ function ProjectDetailsContent() {
       )
       setProject(updatedProject)
       setEditing(false)
-      notify('Project updated.', 'success')
+      notify(PROJECT_REQUEST_MESSAGE.updated, 'success')
       navigate('.', {
         replace: true,
         state: { project: updatedProject } satisfies ProjectRouteState,
@@ -171,7 +180,7 @@ function ProjectDetailsContent() {
       setDescriptionError(projectFieldError(reason, 'description'))
       if (reason instanceof ApiError && reason.status === 403) {
         setAccessRevoked(true)
-        notify('You no longer have permission to edit this project.', 'error')
+        notify(PROJECT_REQUEST_MESSAGE.updateForbidden, 'error')
       } else if (reason instanceof ApiError && reason.status === 404) {
         const workspaces = await refreshWorkspaces().catch(() => undefined)
         if (
@@ -184,10 +193,7 @@ function ProjectDetailsContent() {
         }
       } else {
         notify(
-          projectRequestError(
-            reason,
-            'Unable to update the project. Please try again.',
-          ),
+          projectRequestError(reason, PROJECT_REQUEST_MESSAGE.updateFailed),
           'error',
         )
       }
@@ -197,11 +203,18 @@ function ProjectDetailsContent() {
     }
   }
 
+  async function saveTemplate(metadata: ProjectTemplateMetadata) {
+    if (!projectId) return
+    await templateApi.save(projectId, metadata)
+    setSavingTemplate(false)
+    notify(PROJECT_TEMPLATE_REQUEST_MESSAGE.saved, 'success')
+  }
+
   if (!projectReference || notFound) {
     return (
       <section className="td-project-page__empty">
-        <h1>Project not found</h1>
-        <p>This project is unavailable in the current workspace.</p>
+        <h1>{PROJECT_REQUEST_MESSAGE.notFoundTitle}</h1>
+        <p>{PROJECT_REQUEST_MESSAGE.notFound}</p>
         <Link to="../">Back to projects</Link>
       </section>
     )
@@ -209,21 +222,32 @@ function ProjectDetailsContent() {
 
   if (error) {
     return (
-      <Alert variant="error" role="alert" title="Project unavailable">
+      <Alert
+        variant="error"
+        role="alert"
+        title={PROJECT_REQUEST_MESSAGE.unavailableTitle}
+      >
         <p>{error}</p>
         <Button size="small" variant="secondary" onClick={retry}>
-          Try again
+          {PROJECT_REQUEST_MESSAGE.retry}
         </Button>
       </Alert>
     )
   }
 
   if (!project) {
-    return <Skeleton label="Loading project" layout="cards" />
+    return (
+      <Skeleton label={PROJECT_REQUEST_MESSAGE.loadingProject} layout="cards" />
+    )
   }
 
   const currentPath = location.pathname.replace(/\/+$/, '')
-  const suffix = currentPath.split('/').slice(6).join('/')
+  const backlogEnabled = project.backlogSprintEnabled !== false
+  const requestedPage = currentPath.split('/').slice(6).join('/')
+  const suffix =
+    requestedPage.toLowerCase() === 'backlog' && !backlogEnabled
+      ? ''
+      : requestedPage
   const canonicalPath =
     projectPath(workspace.id, project.key) + (suffix ? `/${suffix}` : '')
   if (canonicalPath !== currentPath) {
@@ -253,11 +277,23 @@ function ProjectDetailsContent() {
           <h1 id="project-heading">{project.name}</h1>
         </div>
         {canManageProjects(workspace.role) && !accessRevoked && !editing && (
-          <Button variant="secondary" onClick={startEdit}>
-            Edit project
-          </Button>
+          <div className="td-project-page__actions">
+            <Button variant="secondary" onClick={() => setSavingTemplate(true)}>
+              Save as template
+            </Button>
+            <Button variant="secondary" onClick={startEdit}>
+              Edit project
+            </Button>
+          </div>
         )}
       </header>
+      {savingTemplate && canManageProjects(workspace.role) && (
+        <TemplateMutationDialog
+          action={{ kind: 'save', name: project.name }}
+          onClose={() => setSavingTemplate(false)}
+          onSubmit={saveTemplate}
+        />
+      )}
       {editing ? (
         <ProjectForm
           projectKey={project.key}
@@ -276,7 +312,9 @@ function ProjectDetailsContent() {
       ) : (
         <>
           <nav className="td-project-page__tabs" aria-label="Project">
-            {PROJECT_TABS.map(({ label, icon: Icon, ...tab }) =>
+            {PROJECT_TABS.filter(
+              (tab) => backlogEnabled || tab.label !== 'Backlog',
+            ).map(({ label, icon: Icon, ...tab }) =>
               'to' in tab ? (
                 <NavLink
                   key={label}

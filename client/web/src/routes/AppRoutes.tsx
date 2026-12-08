@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
 import { AuthenticatedAppShell } from '../app/AuthenticatedAppShell'
+import { BrandMark } from '../app/BrandMark'
 import { HealthStatus } from '../app/HealthStatus'
 import { UiKitPage } from '../app/UiKitPage'
 import { readClientConfig } from '../config/env'
@@ -12,6 +13,7 @@ import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
 import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPage'
 import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
+import { ProjectTemplatesPage } from '../features/projects/pages/ProjectTemplatesPage'
 import { ProjectWorkPage } from '../features/projects/pages/ProjectWorkPage'
 import { ProjectBacklogPage } from '../features/projects/pages/ProjectBacklogPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
@@ -98,9 +100,7 @@ function AppShell({ children }: { children: ReactNode }) {
       </a>
       <header className="td-app-shell__header">
         <Link className="td-brand" to="/" aria-label="TempoDesk home">
-          <span className="td-brand__mark" aria-hidden="true">
-            T
-          </span>
+          <BrandMark />
           TempoDesk
         </Link>
         <span className="td-app-shell__header-note">Developer workspace</span>
@@ -154,6 +154,10 @@ export function AppRoutes() {
           <Route path="workspaces/:workspaceId" element={<WorkspaceRoute />}>
             <Route index element={<Navigate to="projects" replace />} />
             <Route path="members" element={<WorkspaceMembersPage />} />
+            <Route
+              path="project-templates"
+              element={<ProjectTemplatesPage />}
+            />
             <Route path="projects">
               <Route index element={<ProjectListPage />} />
               <Route path=":projectId" element={<ProjectDetailsPage />}>
