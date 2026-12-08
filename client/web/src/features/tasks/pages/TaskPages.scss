@@ -946,10 +946,10 @@
   }
 
   @media (hover: hover) {
-    &__main-content > section:not(.td-task-details__activity):hover {
+    &__main-content > :is(&__description-section, &__subtasks):hover {
       background: color-mix(
         in srgb,
-        var(--color-primary) 8%,
+        var(--color-primary) 3%,
         var(--color-surface)
       );
     }
@@ -1003,7 +1003,7 @@
       background: var(--color-surface-subtle);
       color: var(--color-text-muted);
       font-size: var(--font-size-caption);
-      font-weight: var(--font-weight-semibold);
+      font-weight: var(--font-weight-regular);
       white-space: nowrap;
     }
 
@@ -1022,16 +1022,27 @@
     tr:hover td {
       background: color-mix(
         in srgb,
-        var(--color-surface-subtle) 40%,
+        var(--color-surface-subtle) 24%,
         var(--color-surface)
       );
     }
   }
 
+  &__subtask-table &__subtask-priority {
+    text-align: center;
+  }
+
   &__subtask-people {
-    display: flex;
-    align-items: center;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-1);
+    width: 6rem;
+
+    .td-task-person > :last-child {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
   }
 
   &__subtask-link,
@@ -1053,6 +1064,7 @@
     align-items: center;
     gap: var(--space-2);
     min-height: var(--space-6);
+    font-weight: var(--font-weight-regular);
 
     .td-task-identity {
       color: var(--color-primary);
@@ -1081,7 +1093,7 @@
     background: var(--color-surface-subtle);
     color: var(--color-text-muted);
     font-size: var(--font-size-caption);
-    font-weight: var(--font-weight-medium);
+    font-weight: var(--font-weight-regular);
   }
 
   &__subtask-table [data-status='in_progress'] > &__subtask-status {
@@ -1094,29 +1106,8 @@
     color: var(--color-success);
   }
 
-  &__subtask-edit {
-    display: grid;
-    flex: none;
-    width: var(--control-height-small);
-    height: var(--control-height-small);
-    place-items: center;
-    border-radius: var(--radius-medium);
-    color: var(--color-text-muted);
-
-    &:hover {
-      background: var(--color-surface-subtle);
-      color: var(--color-text);
-    }
-
-    svg {
-      width: var(--icon-size-small);
-      height: var(--icon-size-small);
-    }
-  }
-
   &__subtask-link:focus-visible,
-  &__parent-link:focus-visible,
-  &__subtask-edit:focus-visible {
+  &__parent-link:focus-visible {
     outline: 2px solid var(--color-focus);
   }
 
@@ -1622,13 +1613,66 @@
     margin-inline-start: var(--space-8);
   }
 
+  &__entries > [data-entry='comment']:has(> &__replies) {
+    --reply-line-offset: 0.875rem;
+    --reply-line-indent: var(--space-4);
+    --reply-line-color: color-mix(
+      in srgb,
+      var(--color-text-muted) 28%,
+      var(--color-surface)
+    );
+
+    > :is(.td-task-details__comment-body, .td-task-details__reply-editor) {
+      position: relative;
+
+      &::before {
+        position: absolute;
+        inset-block: 0 calc(-1 * var(--space-3));
+        inset-inline-start: var(--reply-line-offset);
+        border-inline-start: 1px solid var(--reply-line-color);
+        content: '';
+        pointer-events: none;
+      }
+    }
+
+    > .td-task-details__reply-editor::before {
+      inset-inline-start: calc(var(--reply-line-offset) - var(--space-8));
+    }
+  }
+
   &__replies {
     display: grid;
     gap: var(--space-3);
-    margin: var(--space-3) 0 0 0.8125rem;
-    border-inline-start: 1px solid var(--color-border-strong);
-    padding: 0 0 0 var(--space-4);
+    margin: var(--space-3) 0 0 var(--reply-line-offset);
+    padding: 0;
+    padding-inline-start: var(--reply-line-indent);
     list-style: none;
+
+    > li {
+      position: relative;
+    }
+
+    > li::before,
+    > li:not(:last-child)::after {
+      position: absolute;
+      inset-block-start: 0;
+      inset-inline-start: calc(-1 * var(--reply-line-indent));
+      border-inline-start: 1px solid var(--reply-line-color);
+      content: '';
+      pointer-events: none;
+    }
+
+    > li::before {
+      box-sizing: border-box;
+      block-size: var(--reply-line-offset);
+      inline-size: calc(var(--reply-line-indent) - var(--space-1));
+      border-block-end: 1px solid var(--reply-line-color);
+      border-end-start-radius: var(--radius-large);
+    }
+
+    > li:not(:last-child)::after {
+      inset-block-end: calc(-1 * var(--space-3));
+    }
   }
 
   &__row {

@@ -45,4 +45,6 @@ public sealed record ReplaceTaskLabelsRequestDto(
 
 public sealed record AddTaskCommentRequestDto(string? Body, Guid? ParentCommentId = null);
 
+public sealed record EditTaskCommentRequestDto(string? Body, string? PreviousBody);
+
 public sealed record SetTaskCommentReactionRequestDto(bool Reacted);

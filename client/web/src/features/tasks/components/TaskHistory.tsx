@@ -1,7 +1,7 @@
 import { IconUser } from '@tabler/icons-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { projectSprintApi } from '../../../api/project-sprint-api'
-import { useApiRuntime } from '../../../lib/api'
+import { ApiError, useApiRuntime } from '../../../lib/api'
 import type {
   TaskActivity,
   TaskApi,
@@ -51,6 +51,12 @@ export function TaskHistory({
   const [filter, setFilter] = useState<TaskTimelineFilter>('comments')
   const [isComposing, setComposing] = useState(false)
   const [replyTo, setReplyTo] = useState<TaskComment>()
+  const [editing, setEditing] = useState<{
+    original: TaskComment
+    body: string
+  }>()
+  const [savingEdit, setSavingEdit] = useState(false)
+  const [editError, setEditError] = useState<string>()
   const [mentionOptions, setMentionOptions] = useState<string[]>()
   const [reactionPending, setReactionPending] = useState(false)
   const [reactionError, setReactionError] = useState<string>()
@@ -69,8 +75,9 @@ export function TaskHistory({
     replies.set(item.parentCommentId, thread)
   }
 
+  const needsMembers = isComposing || !!editing
   useEffect(() => {
-    if (!isComposing || mentionOptions) return
+    if (!needsMembers || mentionOptions) return
     let current = true
     void workspaceApi.listMembers(task.workspaceId).then(
       (members) => {
@@ -83,7 +90,7 @@ export function TaskHistory({
     return () => {
       current = false
     }
-  }, [isComposing, mentionOptions, task.workspaceId, workspaceApi])
+  }, [needsMembers, mentionOptions, task.workspaceId, workspaceApi])
 
   useEffect(() => {
     let isCurrent = true
@@ -144,6 +151,46 @@ export function TaskHistory({
     setComposing(true)
   }
 
+  function startEdit(item: TaskComment) {
+    setEditError(undefined)
+    setEditing({ original: item, body: item.body })
+  }
+
+  async function saveEdit(event: FormEvent) {
+    event.preventDefault()
+    if (!editing || !onAddComment || disabled || savingEdit) return
+    const body = editing.body.trim()
+    if (!body || body === editing.original.body) return
+
+    setSavingEdit(true)
+    setEditError(undefined)
+    try {
+      const saved = await api.editComment(task, editing.original, body)
+      setHistory(
+        (current) =>
+          current && {
+            ...current,
+            comments: current.comments.map((item) =>
+              item.id === saved.id ? saved : item,
+            ),
+          },
+      )
+      setEditing(undefined)
+      setAttempt((value) => value + 1)
+    } catch (reason) {
+      if (reason instanceof ApiError && reason.status === 409) {
+        setEditError(
+          'This comment changed. Copy your draft, then reopen the latest comment to edit it.',
+        )
+        setAttempt((value) => value + 1)
+      } else {
+        setEditError(taskActionError(reason, 'Unable to save comment.'))
+      }
+    } finally {
+      setSavingEdit(false)
+    }
+  }
+
   async function react(item: TaskComment, emoji: string) {
     if (!onAddComment || reactionPending || disabled) return
     setReactionPending(true)
@@ -174,6 +221,50 @@ export function TaskHistory({
       setReactionPending(false)
     }
   }
+
+  const editEditor = editing && (
+    <form
+      className="td-task-details__composer"
+      onSubmit={(event) => void saveEdit(event)}
+    >
+      <FormField label="Edit comment">
+        {(props) => (
+          <TaskRichTextEditor
+            {...props}
+            label="Edit comment"
+            value={editing.body}
+            autoFocus
+            disabled={disabled || savingEdit}
+            mentionOptions={mentionOptions}
+            onChange={(body) => setEditing({ ...editing, body })}
+          />
+        )}
+      </FormField>
+      {editError && <Alert variant="error" role="alert" title={editError} />}
+      <div className="td-task-form__actions">
+        <Button
+          size="small"
+          type="submit"
+          disabled={
+            disabled ||
+            savingEdit ||
+            !editing.body.trim() ||
+            editing.body.trim() === editing.original.body
+          }
+        >
+          Save comment
+        </Button>
+        <Button
+          size="small"
+          variant="ghost"
+          disabled={savingEdit}
+          onClick={() => setEditing(undefined)}
+        >
+          Cancel
+        </Button>
+      </div>
+    </form>
+  )
 
   const composer = (
     <div className="td-task-details__compose-row">
@@ -276,7 +367,11 @@ export function TaskHistory({
             ))}
           </div>
         </div>
-        {onAddComment && filter !== 'history' && !replyTo && composer}
+        {onAddComment &&
+          filter !== 'history' &&
+          !replyTo &&
+          !editing &&
+          composer}
         {reactionError && (
           <Alert variant="error" role="alert" title={reactionError} />
         )}
@@ -294,15 +389,21 @@ export function TaskHistory({
                     key={entry.item.id}
                     comment={entry.item}
                     replies={replies.get(entry.item.id)}
-                    disabled={disabled || reactionPending}
+                    disabled={disabled || reactionPending || !!editing}
                     onReply={onAddComment ? startReply : undefined}
+                    onEdit={onAddComment ? startEdit : undefined}
+                    editing={
+                      editing
+                        ? { id: editing.original.id, editor: editEditor }
+                        : undefined
+                    }
                     onReact={
                       onAddComment
                         ? (item, emoji) => void react(item, emoji)
                         : undefined
                     }
                     replyToId={replyTo?.id}
-                    replyEditor={replyTo ? composer : undefined}
+                    replyEditor={replyTo && !editing ? composer : undefined}
                   />
                 )
               ) : (

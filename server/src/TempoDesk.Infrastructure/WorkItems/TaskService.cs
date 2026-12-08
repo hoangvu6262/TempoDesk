@@ -705,6 +705,55 @@ internal sealed class TaskService(
                 comment.Id, actorUserId, email, comment.Body, now, threadId));
     }
 
+    public async Task<WorkItemResult<TaskCommentSummary>> EditCommentAsync(
+        Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
+        string? body, string? previousBody, CancellationToken cancellationToken = default)
+    {
+        var validation = WorkItemValidation.Comment(body);
+        if (validation.Errors.Count > 0)
+            return Invalid<TaskCommentSummary>(validation.Errors);
+        if (previousBody is null)
+            return Invalid<TaskCommentSummary>("previousBody", "The original comment is required.");
+
+        await using var transaction = await WorkItemMutationLock.BeginAsync(
+            context, workspaceId, cancellationToken);
+        var access = await AuthorizeAsync(
+            actorUserId, workspaceId, WorkspaceAction.ManageTasks, cancellationToken);
+        if (access is not null)
+            return ConvertFailure<TaskCommentSummary>(access);
+
+        var comment = await ActiveTaskComments(workspaceId, taskId)
+            .Include(item => item.Task)
+            .Include(item => item.AuthorUser)
+            .SingleOrDefaultAsync(item => item.Id == commentId, cancellationToken);
+        if (comment is null)
+            return new(WorkItemResultStatus.NotFound);
+        if (comment.AuthorUserId != actorUserId)
+            return new(WorkItemResultStatus.Forbidden);
+
+        if (comment.Body != validation.Value)
+        {
+            if (comment.Body != previousBody)
+                return new(WorkItemResultStatus.Conflict);
+            comment.Body = validation.Value!;
+            context.TaskActivityLogs.Add(Activity(
+                comment.Task, actorUserId, TaskActivityTypes.CommentEdited,
+                new { commentId }, timeProvider.GetUtcNow()));
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return new(WorkItemResultStatus.Success, new TaskCommentSummary(
+            comment.Id, comment.AuthorUserId, comment.AuthorUser.Email!,
+            comment.Body, comment.CreatedAt, comment.ParentCommentId,
+            SummarizeReactions(ReadReactions(comment.Reactions), actorUserId)));
+    }
+
+    private IQueryable<TaskComment> ActiveTaskComments(Guid workspaceId, Guid taskId) =>
+        context.TaskComments.Where(comment => comment.WorkspaceId == workspaceId &&
+            comment.TaskId == taskId && ActiveTasks(workspaceId)
+                .Any(task => task.Id == comment.TaskId));
+
     public async Task<WorkItemResult<IReadOnlyList<CommentReaction>>> SetCommentReactionAsync(
         Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
         string emoji, bool reacted, CancellationToken cancellationToken = default)
@@ -718,10 +767,8 @@ internal sealed class TaskService(
         if (emoji is not ("like" or "heart" or "celebrate"))
             return new(WorkItemResultStatus.NotFound);
 
-        var comment = await context.TaskComments.SingleOrDefaultAsync(
-            item => item.Id == commentId && item.WorkspaceId == workspaceId &&
-                item.TaskId == taskId && ActiveTasks(workspaceId)
-                    .Any(task => task.Id == item.TaskId), cancellationToken);
+        var comment = await ActiveTaskComments(workspaceId, taskId)
+            .SingleOrDefaultAsync(item => item.Id == commentId, cancellationToken);
         if (comment is null)
             return new(WorkItemResultStatus.NotFound);
 

@@ -9,6 +9,7 @@ export type TaskAssignee = { userId: string; email: string }
 export type TaskLabel = { id: string; name: string }
 export type CommentReaction = { emoji: string; count: number; reacted: boolean }
 export type TaskComment = {
+  isAuthor?: boolean
   parentCommentId?: string | null
   reactions?: CommentReaction[]
   id: string
@@ -97,6 +98,11 @@ export type TaskApi = {
     body: string,
     parentCommentId?: string,
   ): Promise<TaskComment>
+  editComment(
+    task: WorkTask,
+    comment: TaskComment,
+    body: string,
+  ): Promise<TaskComment>
   setCommentReaction(
     task: WorkTask,
     commentId: string,
@@ -176,6 +182,13 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
         await client.post<TaskComment>(
           `${taskPath(task.workspaceId, task.id)}/comments`,
           { body, parentCommentId },
+        )
+      ).data,
+    editComment: async (task, comment, body) =>
+      (
+        await client.put<TaskComment>(
+          `${taskPath(task.workspaceId, task.id)}/comments/${comment.id}`,
+          { body, previousBody: comment.body },
         )
       ).data,
     setCommentReaction: async (task, commentId, emoji, reacted) =>

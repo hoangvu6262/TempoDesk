@@ -1,4 +1,4 @@
-import { IconChevronRight, IconPencil, IconPlus } from '@tabler/icons-react'
+import { IconChevronRight, IconPlus } from '@tabler/icons-react'
 import { useState } from 'react'
 import { Link, useLocation, useNavigate, type To } from 'react-router'
 import type { ProjectTaskStatus } from '../../../api/project-task-status-api'
@@ -6,7 +6,7 @@ import type { WorkTask } from '../../../api/task-api'
 import { Select } from '../../../ui'
 import { TaskIconAction } from './TaskIconAction'
 import { TaskIdentity } from './TaskIdentity'
-import { TaskAssigneeAvatars } from './TaskPerson'
+import { TaskPerson, TaskUnassignedLabel } from './TaskPerson'
 import { TaskPriorityLabel } from './TaskPriority'
 
 type TaskSubtasksProps = {
@@ -98,21 +98,20 @@ export function TaskSubtasks({
                 <thead>
                   <tr>
                     <th scope="col">Work</th>
-                    <th scope="col">Priority</th>
+                    <th
+                      scope="col"
+                      className="td-task-details__subtask-priority"
+                    >
+                      Priority
+                    </th>
                     <th scope="col">Assignees</th>
                     <th scope="col">Status</th>
-                    {canManage && !disabled && (
-                      <th scope="col">
-                        <span className="td-visually-hidden">Actions</span>
-                      </th>
-                    )}
                   </tr>
                 </thead>
                 <tbody>
                   {children.map((child) => {
                     const childPath = `${boardPath}/${encodeURIComponent(child.key)}`
                     const destination = previewDestination?.(child)
-                    const editLabel = `Edit ${child.title}`
                     return (
                       <tr key={child.id} className="td-task-details__subtask">
                         <td>
@@ -127,7 +126,7 @@ export function TaskSubtasks({
                             <span>{child.title}</span>
                           </Link>
                         </td>
-                        <td>
+                        <td className="td-task-details__subtask-priority">
                           <TaskPriorityLabel
                             priority={child.priority}
                             iconOnly
@@ -135,7 +134,13 @@ export function TaskSubtasks({
                         </td>
                         <td>
                           <div className="td-task-details__subtask-people">
-                            <TaskAssigneeAvatars assignees={child.assignees} />
+                            {child.assignees.length ? (
+                              child.assignees.map(({ userId, email }) => (
+                                <TaskPerson key={userId} email={email} />
+                              ))
+                            ) : (
+                              <TaskUnassignedLabel />
+                            )}
                           </div>
                         </td>
                         <td data-status={child.status.category}>
@@ -165,28 +170,6 @@ export function TaskSubtasks({
                             </span>
                           )}
                         </td>
-                        {canManage && !disabled && (
-                          <td>
-                            <Link
-                              className="td-task-details__subtask-edit"
-                              to={
-                                destination && typeof destination !== 'string'
-                                  ? {
-                                      ...destination,
-                                      search: `${destination.search}&previewEdit=1`,
-                                    }
-                                  : `${childPath}/edit${scopeQuery}`
-                              }
-                              replace={!!destination}
-                              state={destination ? location.state : undefined}
-                              preventScrollReset
-                              aria-label={editLabel}
-                              title={editLabel}
-                            >
-                              <IconPencil aria-hidden="true" />
-                            </Link>
-                          </td>
-                        )}
                       </tr>
                     )
                   })}

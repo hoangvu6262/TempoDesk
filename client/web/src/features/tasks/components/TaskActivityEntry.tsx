@@ -14,6 +14,7 @@ const eventLabels: Record<string, string> = {
   assignees_changed: 'Changed assignees',
   labels_changed: 'Changed labels',
   comment_added: 'Added a comment',
+  comment_edited: 'Edited a comment',
   task_deleted: 'Deleted this task',
   task_restored: 'Restored this task',
   sprint_changed: 'Changed the sprint',

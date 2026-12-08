@@ -1500,11 +1500,26 @@ for (const scope of ['personal', 'team'] as const) {
       'border-top-width',
       '0px',
     )
+    await activity.getByRole('button', { name: 'Edit comment' }).click()
+    const commentEditor = activity.getByRole('textbox', {
+      name: 'Edit comment',
+    })
+    await expect(commentEditor).toHaveText(comment)
+    await commentEditor.fill(comment + ' updated')
+    await activity.getByRole('button', { name: 'Save comment' }).click()
+    await expect(
+      activity.getByText(comment + ' updated', { exact: true }),
+    ).toBeVisible()
     await activity.getByRole('button', { name: 'History' }).click()
-    await expect(activity.getByText(comment, { exact: true })).toHaveCount(0)
+    await expect(
+      activity.getByText(comment + ' updated', { exact: true }),
+    ).toHaveCount(0)
+    await expect(activity.getByText('Edited a comment')).toBeVisible()
     await expect(activity.getByText('Created this task')).toBeVisible()
     await activity.getByRole('button', { name: 'All', exact: true }).click()
-    await expect(activity.getByText(comment, { exact: true })).toBeVisible()
+    await expect(
+      activity.getByText(comment + ' updated', { exact: true }),
+    ).toBeVisible()
     await comments.click()
     await page.getByRole('combobox', { name: 'Task status' }).click()
     await page.getByRole('option', { name: 'Done', exact: true }).click()

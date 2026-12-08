@@ -150,7 +150,29 @@ public sealed class WorkItemApiTests
             CancellationToken.None);
 
         Assert.Equal(ActorUserId, service.ActorUserId);
-        Assert.IsType<CreatedAtActionResult>(action);
+        var created = Assert.IsType<CreatedAtActionResult>(action);
+        Assert.True(Assert.IsType<TaskCommentResponseDto>(created.Value).IsAuthor);
+    }
+
+    [Fact]
+    public async Task EditCommentUsesAuthenticatedActor()
+    {
+        var comment = new TaskCommentSummary(
+            Guid.NewGuid(), ActorUserId, "member@example.com", "Updated", DateTimeOffset.UtcNow);
+        var service = new FakeTaskService
+        {
+            CommentResult = new(WorkItemResultStatus.Success, comment)
+        };
+        var controller = Authenticate(new TaskDetailsController(service));
+
+        var action = await controller.EditComment(
+            WorkspaceId, Guid.NewGuid(), comment.Id,
+            new EditTaskCommentRequestDto("Updated", "Original"), CancellationToken.None);
+
+        Assert.Equal(ActorUserId, service.ActorUserId);
+        var response = Assert.IsType<TaskCommentResponseDto>(Assert.IsType<OkObjectResult>(action).Value);
+        Assert.True(response.IsAuthor);
+        Assert.Equal("Updated", response.Body);
     }
 
     [Fact]
@@ -331,6 +353,14 @@ public sealed class WorkItemApiTests
         public Task<WorkItemResult<TaskCommentSummary>> AddCommentAsync(
             Guid actorUserId, Guid workspaceId, Guid taskId, string? body,
             Guid? parentCommentId = null, CancellationToken cancellationToken = default)
+        {
+            ActorUserId = actorUserId;
+            return Task.FromResult(CommentResult);
+        }
+
+        public Task<WorkItemResult<TaskCommentSummary>> EditCommentAsync(
+            Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
+            string? body, string? previousBody, CancellationToken cancellationToken = default)
         {
             ActorUserId = actorUserId;
             return Task.FromResult(CommentResult);
