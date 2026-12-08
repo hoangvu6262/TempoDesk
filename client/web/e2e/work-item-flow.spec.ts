@@ -742,7 +742,10 @@ test('Backlog row actions apply to a task and its subtasks', async ({
     name: `Assignees · ${childKey}`,
     exact: true,
   })
-  await dialog.getByRole('checkbox', { name: owner.split('@')[0] }).click()
+  await dialog
+    .locator('label', { has: page.getByTitle(owner, { exact: true }) })
+    .getByRole('checkbox')
+    .click()
   await expect
     .poll(async () =>
       (await taskData(childId)).assignees.map(
@@ -1035,7 +1038,11 @@ test('Custom Board status and replacement survive reload', async ({
   await page.getByRole('button', { name: 'Create status' }).click()
   await page.getByRole('button', { name: 'Board settings' }).click()
   await page.getByRole('button', { name: 'Set Ready as default' }).click()
-  await expect(page.getByText('Ready · To do · Default')).toBeVisible()
+  const readyStatus = settings.getByRole('listitem').filter({
+    has: page.getByText('Ready', { exact: true }),
+  })
+  await expect(readyStatus.getByText('To do', { exact: true })).toBeVisible()
+  await expect(readyStatus.getByText('Default', { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('button', { name: 'New task' }).click()
   await page.getByLabel('Title').fill('Default status task')
@@ -1316,7 +1323,7 @@ for (const scope of ['personal', 'team'] as const) {
       emptyAssignees.locator('.td-task-person__avatar--unassigned'),
     ).toBeVisible()
     await expect(emptyAssignees).toHaveCSS('font-size', '13px')
-    await expect(emptyAssignees).toHaveCSS('font-weight', '600')
+    await expect(emptyAssignees).toHaveCSS('font-weight', '400')
     if (scope === 'personal') {
       await page.getByRole('combobox', { name: 'Task status' }).click()
       await page
@@ -1327,12 +1334,20 @@ for (const scope of ['personal', 'team'] as const) {
       ).toHaveText('In progress')
     }
     await page.locator('.td-task-details__parent-link').click()
-    const subtaskRow = page.locator('.td-task-details__subtask').filter({
-      has: page.getByRole('link', { name: child, exact: true }),
-    })
+    const subtaskRow = page
+      .getByRole('table', { name: 'Subtasks', exact: true })
+      .getByRole('row')
+      .filter({
+        has: page.getByRole('link', { name: new RegExp(child + '$') }),
+      })
     await expect(subtaskRow).toBeVisible()
     await expect(subtaskRow.getByRole('checkbox')).toHaveCount(0)
-    const unassignedAvatar = subtaskRow.getByRole('img', { name: 'Unassigned' })
+    await expect(
+      subtaskRow.getByText('Unassigned', { exact: true }),
+    ).toBeVisible()
+    const unassignedAvatar = subtaskRow.locator(
+      '.td-task-person__avatar--unassigned',
+    )
     await expect(unassignedAvatar).toBeVisible()
     await expect(subtaskRow.getByTitle('No priority')).toBeVisible()
     const rowBox = (await subtaskRow.boundingBox())!
@@ -1456,14 +1471,12 @@ for (const scope of ['personal', 'team'] as const) {
         filters.getByRole('checkbox', { name: 'Urgent' }),
       ).toBeVisible()
       await filters.getByRole('button', { name: 'Assignees' }).click()
-      const name = assignee.split('@')[0]
-      const filterOption = filters.getByRole('checkbox', { name, exact: true })
+      const assigneeFilter = filters.locator('label', {
+        has: page.getByTitle(assignee, { exact: true }),
+      })
+      const filterOption = assigneeFilter.getByRole('checkbox')
       await expect(
-        filters
-          .locator('label', {
-            has: page.getByRole('checkbox', { name, exact: true }),
-          })
-          .locator('.td-task-person__avatar'),
+        assigneeFilter.locator('.td-task-person__avatar'),
       ).toBeVisible()
       expect((await filterOption.boundingBox())?.width).toBe(16)
       await filterOption.click()
