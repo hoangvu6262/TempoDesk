@@ -115,6 +115,7 @@ public static class IdentityConfiguration
         services.AddScoped<IProjectTemplateCloner, ProjectTemplateCloner>();
         services.AddScoped<ITaskService, TaskService>();
         services.AddScoped<IProjectSprintService, ProjectSprintService>();
+        services.AddScoped<IWorkSessionService, WorkSessionService>();
         services.AddScoped<IProjectTaskStatusService, ProjectTaskStatusService>();
         services.AddScoped<IMyWorkService, MyWorkService>();
         services.AddScoped<IWorkspaceMembershipService,
