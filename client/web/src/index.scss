@@ -85,10 +85,33 @@ a:focus-visible {
     display: grid;
     width: 2.375rem;
     height: 2.375rem;
+    flex: none;
     place-items: center;
     border-radius: var(--radius-large);
+    padding: 0.1875rem;
     background: var(--color-primary);
-    color: var(--color-primary-contrast);
+  }
+
+  &__cards {
+    display: grid;
+    width: 88%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.04rem;
+  }
+
+  &__card {
+    // Each card shows a 48 × 35 crop of the 160 × 160 illustration.
+    aspect-ratio: 48 / 35;
+    background: url('/brand-mark.png') 8.04% 26.4% / 333.33% 457.14% no-repeat;
+    border-radius: 16%;
+
+    &--stem {
+      grid-column: 2;
+    }
+
+    &--done {
+      background-position: 50% 81.6%;
+    }
   }
 }
 

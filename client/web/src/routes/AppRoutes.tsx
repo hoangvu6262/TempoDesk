@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link, Navigate, Route, Routes } from 'react-router'
 import { AuthenticatedAppShell } from '../app/AuthenticatedAppShell'
+import { BrandMark } from '../app/BrandMark'
 import { HealthStatus } from '../app/HealthStatus'
 import { UiKitPage } from '../app/UiKitPage'
 import { readClientConfig } from '../config/env'
@@ -99,9 +100,7 @@ function AppShell({ children }: { children: ReactNode }) {
       </a>
       <header className="td-app-shell__header">
         <Link className="td-brand" to="/" aria-label="TempoDesk home">
-          <span className="td-brand__mark" aria-hidden="true">
-            T
-          </span>
+          <BrandMark />
           TempoDesk
         </Link>
         <span className="td-app-shell__header-note">Developer workspace</span>
