@@ -1,0 +1,340 @@
+.td-calendar,
+.td-calendar-picker {
+  --calendar-paper: #fdfdfd;
+  --calendar-panel: #f1f2f4;
+  --calendar-line: #d6d8de;
+  --calendar-ink: #282933;
+  --calendar-muted: #5d6475;
+  --calendar-accent: var(--color-primary);
+  --calendar-on-accent: var(--color-primary-contrast);
+  --calendar-range: color-mix(
+    in srgb,
+    var(--calendar-accent) 15%,
+    var(--calendar-paper)
+  );
+  --calendar-today: color-mix(
+    in srgb,
+    var(--calendar-accent) 9%,
+    var(--calendar-paper)
+  );
+  --calendar-horizon: #faf6e9;
+}
+
+[data-theme='dark'] :is(.td-calendar, .td-calendar-picker) {
+  --calendar-paper: var(--color-surface);
+  --calendar-panel: var(--color-navigation);
+  --calendar-line: var(--color-border);
+  --calendar-ink: var(--color-text);
+  --calendar-muted: var(--color-text-muted);
+  --calendar-horizon: #343027;
+}
+
+.td-workspace-shell:has(.td-calendar) {
+  min-height: 100dvh;
+}
+
+.td-workspace-shell__body:has(.td-calendar) {
+  display: flex;
+  height: 100dvh;
+  min-height: 0;
+
+  .td-workspace-shell__main,
+  .td-project-page:has(> .td-calendar) {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
+  }
+}
+
+.td-calendar {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-height: 0;
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--calendar-line);
+  border-radius: var(--radius-large);
+  background: var(--calendar-panel);
+  color: var(--calendar-ink);
+
+  &.td-project-work {
+    inline-size: 100%;
+    margin-inline: 0;
+  }
+
+  &__toolbar,
+  &__controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1);
+  }
+
+  &__toolbar {
+    justify-content: space-between;
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--calendar-line);
+  }
+
+  &__toolbar .td-button--secondary,
+  &__toolbar .td-icon-button--secondary,
+  &__toolbar .td-select__trigger {
+    background: var(--calendar-paper);
+    border-color: var(--calendar-line);
+    color: var(--calendar-ink);
+  }
+
+  &__toolbar .td-button--primary {
+    background: var(--calendar-accent);
+    border-color: var(--calendar-accent);
+    color: var(--calendar-on-accent);
+  }
+
+  &__navigation {
+    gap: 0;
+
+    > :is(.td-button, .td-icon-button) {
+      border-radius: 0;
+    }
+    > :is(.td-button, .td-icon-button) + :is(.td-button, .td-icon-button) {
+      margin-inline-start: -1px;
+    }
+    > :first-child {
+      border-radius: var(--radius-small) 0 0 var(--radius-small);
+    }
+    > :last-child {
+      border-radius: 0 var(--radius-small) var(--radius-small) 0;
+    }
+    > :focus-visible {
+      z-index: 1;
+    }
+    > [aria-label='Choose calendar date'] {
+      min-inline-size: 9rem;
+    }
+  }
+  &__controls > .td-select__trigger {
+    width: auto;
+    min-width: 5rem;
+  }
+  &__period {
+    color: var(--calendar-muted);
+    font-size: var(--font-size-label);
+  }
+
+  &__layout {
+    display: grid;
+    flex: 1;
+    min-height: 0;
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 17rem);
+    gap: var(--space-3);
+  }
+
+  &__grid,
+  &__sidebar {
+    min-height: 0;
+    min-width: 0;
+    border: 1px solid var(--calendar-line);
+    border-radius: var(--radius-medium);
+    overflow: hidden;
+    background: var(--calendar-paper);
+  }
+
+  &__grid .fc-scroller,
+  &__sidebar {
+    overscroll-behavior: contain;
+  }
+
+  &__sidebar {
+    align-self: start;
+    max-height: 100%;
+    overflow-y: auto;
+  }
+
+  .fc {
+    --fc-border-color: var(--calendar-line);
+    --fc-page-bg-color: var(--calendar-paper);
+    --fc-neutral-bg-color: var(--calendar-panel);
+    --fc-today-bg-color: var(--calendar-today);
+    --fc-event-bg-color: var(--calendar-accent);
+    --fc-event-border-color: var(--calendar-accent);
+    --fc-event-text-color: var(--calendar-on-accent);
+    --fc-highlight-color: var(--calendar-range);
+    --fc-now-indicator-color: var(--calendar-accent);
+    font-size: var(--font-size-label);
+
+    .fc-col-header-cell {
+      background: var(--calendar-panel);
+      border-block-end: 3px solid
+        color-mix(in srgb, var(--calendar-accent) 46%, var(--calendar-line));
+    }
+
+    .fc-col-header-cell.fc-day-today {
+      background: var(--calendar-today);
+    }
+
+    .fc-timegrid .fc-col-header-cell {
+      border-block-end-width: 1px;
+    }
+    .fc-timegrid .fc-col-header-cell-cushion {
+      display: block;
+      padding: 0;
+    }
+    .fc-timegrid-divider {
+      background: var(--calendar-horizon);
+    }
+    .fc-timegrid-slot-minor {
+      border-top-style: dotted;
+    }
+    .fc-timegrid-slot-label-cushion {
+      color: var(--calendar-muted);
+      font-size: var(--font-size-caption);
+    }
+  }
+
+  &__day-heading {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-1) var(--space-2);
+    border-block-end: 3px solid var(--calendar-accent);
+    font-weight: 400;
+  }
+
+  &__day-assignee {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--calendar-muted);
+    font-size: var(--font-size-caption);
+  }
+
+  &__event {
+    display: grid;
+    min-width: 0;
+    padding-inline: var(--space-1);
+    overflow: hidden;
+
+    > * {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 900px) {
+    &__layout {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    &__sidebar {
+      display: none;
+    }
+  }
+}
+
+.td-calendar-picker-positioner {
+  z-index: 30;
+}
+
+.td-calendar-picker {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: min(38rem, calc(100vw - 1.5rem));
+  max-height: 75vh;
+  overflow: auto;
+  border: 1px solid var(--calendar-line);
+  border-radius: var(--radius-medium);
+  background: var(--calendar-paper);
+  color: var(--calendar-ink);
+  box-shadow: var(--shadow-raised);
+
+  > .td-calendar-mini + .td-calendar-mini {
+    border-inline-start: 1px solid var(--calendar-line);
+  }
+
+  @media (max-width: 620px) {
+    grid-template-columns: minmax(0, 1fr);
+    > .td-calendar-mini + .td-calendar-mini {
+      border-inline-start: 0;
+      border-block-start: 1px solid var(--calendar-line);
+    }
+  }
+}
+
+.td-calendar-mini {
+  min-width: 0;
+  padding: var(--space-2);
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-1);
+    margin-bottom: var(--space-2);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--calendar-line);
+  }
+
+  &__header > .td-select__trigger {
+    width: auto;
+    min-width: 0;
+  }
+
+  &__days {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    text-align: center;
+    font-size: var(--font-size-label);
+
+    > span {
+      padding-bottom: var(--space-1);
+      color: var(--calendar-muted);
+    }
+    .td-button {
+      min-width: 0;
+      padding-inline: 0;
+      color: var(--calendar-ink);
+    }
+    .td-button[data-other-month] {
+      color: var(--calendar-muted);
+    }
+    .td-button:hover:not(:disabled) {
+      background: var(--calendar-today);
+      color: var(--calendar-ink);
+    }
+    .td-button[aria-pressed='true'] {
+      background: var(--calendar-range);
+      border-radius: 0;
+    }
+    .td-button[aria-pressed='true']:hover:not(:disabled) {
+      background: color-mix(
+        in srgb,
+        var(--calendar-accent) 24%,
+        var(--calendar-paper)
+      );
+    }
+    .td-button[aria-current='date'] {
+      color: var(--calendar-accent);
+      font-weight: 700;
+    }
+    .td-button:is([data-range-start], [data-range-end]) {
+      background: var(--calendar-accent);
+      color: var(--calendar-on-accent);
+    }
+    .td-button[data-range-start] {
+      border-start-start-radius: var(--radius-small);
+      border-end-start-radius: var(--radius-small);
+    }
+    .td-button[data-range-end] {
+      border-start-end-radius: var(--radius-small);
+      border-end-end-radius: var(--radius-small);
+    }
+    .td-button:is([data-range-start], [data-range-end]):hover:not(:disabled) {
+      background: var(--color-primary-hover);
+      color: var(--calendar-on-accent);
+    }
+  }
+}

@@ -7,6 +7,7 @@ export type AuthStatus =
 export type AuthContextValue = {
   status: AuthStatus
   accountInitial: string | null
+  userId: string | null
   api: AuthenticationApi
   login(email: string, password: string): Promise<void>
   retrySession(): Promise<void>

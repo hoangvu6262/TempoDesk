@@ -21,6 +21,19 @@ const REFRESH_RETRY_MAX_MS = 60_000
 
 type AuthProviderProps = PropsWithChildren<{ api?: AuthenticationApi }>
 
+function tokenSubject(token: string) {
+  const payload = token.split('.')[1]
+  if (!payload) return null
+  try {
+    const claims = JSON.parse(
+      atob(payload.replaceAll('-', '+').replaceAll('_', '/')),
+    ) as { sub?: unknown } | null
+    return typeof claims?.sub === 'string' && claims.sub ? claims.sub : null
+  } catch {
+    return null
+  }
+}
+
 export function AuthProvider({ api, children }: AuthProviderProps) {
   const { client, setAccessToken, setUnauthorizedHandler } = useApiRuntime()
   const timerRef = useRef<number | undefined>(undefined)
@@ -33,6 +46,7 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
   const sessionGenerationRef = useRef(0)
   const [status, setStatus] = useState<AuthStatus>('initializing')
   const [accountInitial, setAccountInitial] = useState<string | null>(null)
+  const [userId, setUserId] = useState<string | null>(null)
   const [authApi] = useState(() => api ?? createAuthenticationApi(client))
 
   const clearSession = useCallback(() => {
@@ -44,6 +58,7 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
     timerRef.current = undefined
     if (activeRef.current) {
       setAccountInitial(null)
+      setUserId(null)
       setStatus('anonymous')
     }
   }, [setAccessToken])
@@ -55,6 +70,7 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
       setAccessToken(result.accessToken)
       if (activeRef.current) {
         setAccountInitial(result.accountInitial ?? null)
+        setUserId(tokenSubject(result.accessToken))
         setStatus('authenticated')
       }
       window.clearTimeout(timerRef.current)
@@ -151,12 +167,21 @@ export function AuthProvider({ api, children }: AuthProviderProps) {
     () => ({
       status,
       accountInitial,
+      userId,
       api: authApi,
       login,
       retrySession,
       logoutLocal: clearSession,
     }),
-    [accountInitial, authApi, clearSession, login, retrySession, status],
+    [
+      accountInitial,
+      userId,
+      authApi,
+      clearSession,
+      login,
+      retrySession,
+      status,
+    ],
   )
 
   return <AuthContext value={value}>{children}</AuthContext>

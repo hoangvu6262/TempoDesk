@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import type { Project } from '../../../api/project-api'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
@@ -13,16 +13,18 @@ import './ProjectWorkPage.scss'
 import { TaskPreview } from '../../tasks/components/TaskPreview'
 import { TaskPreviewLink } from '../../tasks/components/TaskPreviewLink'
 
-const WORK_VIEWS = {
-  calendar: { label: 'Calendar', empty: 'No work items with a due date.' },
-  timeline: {
-    label: 'Timeline',
-    empty: 'No work items with a start or due date.',
-  },
-} as const
+const ProjectCalendar = lazy(() =>
+  import('../components/ProjectCalendar').then(({ ProjectCalendar }) => ({
+    default: ProjectCalendar,
+  })),
+)
 
-type WorkView = keyof typeof WORK_VIEWS
-type ProjectWorkPageProps = { view: 'summary' | WorkView }
+const workViewLabels = {
+  summary: 'Summary',
+  calendar: 'Calendar',
+  timeline: 'Timeline',
+}
+type ProjectWorkPageProps = { view: keyof typeof workViewLabels }
 type ProjectWorkContentProps = ProjectWorkPageProps & {
   project: Project
   workspace: ProjectTaskRouteContext['workspace']
@@ -121,11 +123,19 @@ function ProjectWorkContent({
     <>
       {view === 'summary' ? (
         <ProjectSummary tasks={state.tasks} description={project.description} />
+      ) : view === 'calendar' ? (
+        <Suspense fallback={<Skeleton label="Loading calendar" />}>
+          <ProjectCalendar
+            workspace={workspace}
+            project={project}
+            tasks={state.tasks}
+          />
+        </Suspense>
       ) : (
-        <ProjectWorkList view={view} tasks={state.tasks} />
+        <ProjectTimeline tasks={state.tasks} />
       )}
       <TaskPreview
-        source={view === 'summary' ? 'Summary' : WORK_VIEWS[view].label}
+        source={workViewLabels[view]}
         projectContext={{ workspace, project }}
         tasks={state.tasks}
         onSave={saveTask}
@@ -134,35 +144,24 @@ function ProjectWorkContent({
   )
 }
 
-function ProjectWorkList({
-  view,
-  tasks,
-}: {
-  view: WorkView
-  tasks: WorkTask[]
-}) {
-  const { label, empty } = WORK_VIEWS[view]
-  const workItems = tasks.filter((task) => {
-    if (view === 'calendar') return task.dueDate !== null
-    return task.startDate !== null || task.dueDate !== null
-  })
-  const dateKey = (task: WorkTask) =>
-    view === 'calendar'
-      ? (task.dueDate ?? '')
-      : (task.startDate ?? task.dueDate ?? '')
+function ProjectTimeline({ tasks }: { tasks: WorkTask[] }) {
+  const workItems = tasks.filter(
+    (task) => task.startDate !== null || task.dueDate !== null,
+  )
+  const dateKey = (task: WorkTask) => task.startDate ?? task.dueDate ?? ''
   workItems.sort((left, right) => dateKey(left).localeCompare(dateKey(right)))
   return (
-    <section className="td-project-work" aria-label={label}>
+    <section className="td-project-work" aria-label="Timeline">
       {workItems.length === 0 ? (
-        <p>{empty}</p>
+        <p>No work items with a start or due date.</p>
       ) : (
         <div className="td-project-table">
-          <table aria-label={label}>
+          <table aria-label="Timeline">
             <thead>
               <tr>
                 <th scope="col">Work item</th>
                 <th scope="col">Status</th>
-                {view === 'timeline' && <th scope="col">Start date</th>}
+                <th scope="col">Start date</th>
                 <th scope="col">Due date</th>
               </tr>
             </thead>
@@ -173,9 +172,7 @@ function ProjectWorkList({
                     <TaskPreviewLink task={task}>{task.title}</TaskPreviewLink>
                   </td>
                   <td>{task.status.name}</td>
-                  {view === 'timeline' && (
-                    <td>{formatTaskDate(task.startDate)}</td>
-                  )}
+                  <td>{formatTaskDate(task.startDate)}</td>
                   <td>{formatTaskDate(task.dueDate)}</td>
                 </tr>
               ))}
