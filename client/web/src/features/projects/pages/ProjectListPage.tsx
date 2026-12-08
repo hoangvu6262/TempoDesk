@@ -8,6 +8,7 @@ import { Alert, Button, Input, Skeleton } from '../../../ui'
 import { useSelectedWorkspace } from '../../workspaces/routes/useSelectedWorkspace'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { NewProjectDialog } from '../components/NewProjectDialog'
+import { ProjectTemplateSuggestions } from '../components/ProjectTemplateSuggestions'
 import { projectPath } from '../project-path'
 import { canManageProjects } from '../project-permissions'
 import './ProjectPages.scss'
@@ -156,70 +157,82 @@ export function ProjectListPage() {
         />
       )}
 
-      {projects.length === 0 ? (
-        <div className="td-project-page__empty">
-          <h2>No projects yet</h2>
-          <p>
-            {canManage
-              ? 'Create the first project to organize this workspace.'
-              : 'An Owner or Admin can create projects for this workspace.'}
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="td-project-page__search">
-            <IconSearch
-              className="td-project-page__search-icon"
-              aria-hidden="true"
-            />
-            <Input
-              className="td-project-page__search-input"
-              type="search"
-              aria-label="Search projects"
-              placeholder="Search projects"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-          {visibleProjects.length === 0 ? (
-            <p className="td-project-page__no-matches" role="status">
-              No projects match your search.
-            </p>
-          ) : (
-            <div className="td-project-table">
-              <table aria-label={`Projects in ${workspace.name}`}>
-                <thead>
-                  <tr>
-                    <th scope="col">Name</th>
-                    <th scope="col">Description</th>
-                    <th scope="col">Updated</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleProjects.map((project) => (
-                    <tr key={project.id}>
-                      <td>
-                        <Link
-                          to={projectPath(workspace.id, project.key)}
-                          state={{ project } satisfies ProjectRouteState}
-                        >
-                          <IconFolder aria-hidden="true" /> {project.name}
-                        </Link>
-                      </td>
-                      <td>{project.description || '—'}</td>
-                      <td>
-                        <time dateTime={project.updatedAt}>
-                          {projectDate.format(new Date(project.updatedAt))}
-                        </time>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+      <div className="td-project-page__layout">
+        <div className="td-project-page__main">
+          {projects.length === 0 ? (
+            <div className="td-project-page__empty">
+              <h2>No projects yet</h2>
+              <p>
+                {canManage
+                  ? 'Create the first project to organize this workspace.'
+                  : 'An Owner or Admin can create projects for this workspace.'}
+              </p>
             </div>
+          ) : (
+            <>
+              <div className="td-project-page__search">
+                <IconSearch
+                  className="td-project-page__search-icon"
+                  aria-hidden="true"
+                />
+                <Input
+                  className="td-project-page__search-input"
+                  type="search"
+                  aria-label="Search projects"
+                  placeholder="Search projects"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+              {visibleProjects.length === 0 ? (
+                <p className="td-project-page__no-matches" role="status">
+                  No projects match your search.
+                </p>
+              ) : (
+                <div className="td-project-table">
+                  <table aria-label={`Projects in ${workspace.name}`}>
+                    <thead>
+                      <tr>
+                        <th scope="col">Name</th>
+                        <th scope="col">Description</th>
+                        <th scope="col">Updated</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {visibleProjects.map((project) => (
+                        <tr key={project.id}>
+                          <td>
+                            <Link
+                              to={projectPath(workspace.id, project.key)}
+                              state={{ project } satisfies ProjectRouteState}
+                            >
+                              <IconFolder aria-hidden="true" /> {project.name}
+                            </Link>
+                          </td>
+                          <td>{project.description || '—'}</td>
+                          <td>
+                            <time dateTime={project.updatedAt}>
+                              {projectDate.format(new Date(project.updatedAt))}
+                            </time>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+        <ProjectTemplateSuggestions
+          workspaceId={workspace.id}
+          onUseTemplate={
+            canCreate
+              ? (templateId, trigger) => openNewProject(trigger, templateId)
+              : undefined
+          }
+        />
+      </div>
     </section>
   )
 }
