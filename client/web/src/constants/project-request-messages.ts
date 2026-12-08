@@ -1,0 +1,38 @@
+export const PROJECT_REQUEST_MESSAGE = {
+  retry: 'Try again',
+  loadingList: 'Loading projects',
+  listUnavailableTitle: 'Projects unavailable',
+  listUnavailable: 'Projects are unavailable for this workspace.',
+  listForbidden:
+    'You do not have permission to view projects in this workspace.',
+  listFailed: 'Unable to load projects. Please try again.',
+  loadingProject: 'Loading project',
+  unavailableTitle: 'Project unavailable',
+  notFoundTitle: 'Project not found',
+  notFound: 'This project is unavailable in the current workspace.',
+  viewForbidden: 'You do not have permission to view this project.',
+  loadFailed: 'Unable to load this project. Please try again.',
+  created: 'Project created.',
+  createForbidden: 'You no longer have permission to create projects.',
+  createFailed: 'Unable to create the project. Please try again.',
+  updated: 'Project updated.',
+  updateForbidden: 'You no longer have permission to edit this project.',
+  updateFailed: 'Unable to update the project. Please try again.',
+} as const
+
+export const PROJECT_TEMPLATE_REQUEST_MESSAGE = {
+  loadingList: 'Loading project templates',
+  listFailed: 'Unable to load project templates',
+  loadingPreview: 'Loading template preview',
+  previewFailed: 'Unable to load template preview',
+  retryPrompt: 'Please try again.',
+  reload: 'Reload templates',
+  forbidden: 'You do not have permission to perform this action.',
+  unavailable: 'This project or template is unavailable in this workspace.',
+  conflict: 'The template changed. Reload and try again.',
+  saved: 'Project saved as a template.',
+  updated: 'Template updated.',
+  deleted: 'Template deleted.',
+  saveFailed: 'Unable to save the template',
+  mutationFailed: 'Unable to complete the template action. Please try again.',
+} as const

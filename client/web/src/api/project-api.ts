@@ -5,6 +5,7 @@ export type Project = {
   key: string
   name: string
   description: string | null
+  backlogSprintEnabled: boolean
   createdAt: string
   updatedAt: string
 }
