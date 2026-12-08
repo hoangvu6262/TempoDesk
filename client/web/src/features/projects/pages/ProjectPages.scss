@@ -626,9 +626,30 @@
   }
 }
 
+.td-template-library {
+  max-width: 74rem;
+  margin-inline: auto;
+
+  > .td-project-page__back {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1);
+    color: var(--color-text-muted);
+
+    &:hover {
+      color: var(--color-primary);
+    }
+
+    svg {
+      width: var(--icon-size-small);
+      height: var(--icon-size-small);
+    }
+  }
+}
+
 .td-template-catalog {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-8);
 
   h2,
   h3,
@@ -647,19 +668,44 @@
 
   &__list {
     display: grid;
-    gap: var(--space-2);
+    gap: var(--space-3);
     margin: 0;
     padding: 0;
     list-style: none;
   }
 
+  &__list--system {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  }
+
   &__item {
     display: grid;
-    gap: var(--space-3);
+    align-content: start;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius-medium);
-    padding: var(--space-3);
+    border-radius: var(--radius-large);
     background: var(--color-surface);
+    overflow: hidden;
+
+    &[data-selected='true'] {
+      border-color: var(--color-primary);
+    }
+  }
+
+  &__art {
+    display: grid;
+    height: clamp(7.5rem, 13vw, 11rem);
+    grid-template-rows: minmax(0, 1fr);
+    place-items: center;
+    overflow: hidden;
+    background: var(--color-surface-subtle);
+    color: var(--color-primary);
+
+    img {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      object-fit: contain;
+    }
   }
 
   &__row {
@@ -668,7 +714,41 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--space-3);
+    padding: var(--space-4);
     overflow-wrap: anywhere;
+
+    p {
+      margin-top: var(--space-1);
+      color: var(--color-text-muted);
+    }
+  }
+
+  &__list--system &__row {
+    min-height: 8.5rem;
+    align-items: start;
+    flex-direction: column;
+  }
+
+  &__preview {
+    display: grid;
+    gap: var(--space-2);
+    margin-top: var(--space-4);
+    scroll-margin-top: 4rem;
+  }
+
+  &__empty {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    border: 1px dashed var(--color-border);
+    border-radius: var(--radius-large);
+    padding: var(--space-4);
+    color: var(--color-text-muted);
+
+    svg {
+      flex: none;
+      color: var(--color-primary);
+    }
   }
 }
 
