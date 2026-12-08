@@ -43,4 +43,8 @@ public sealed record ReplaceTaskAssigneesRequestDto(
 public sealed record ReplaceTaskLabelsRequestDto(
     IReadOnlyList<string?>? Names);
 
-public sealed record AddTaskCommentRequestDto(string? Body);
+public sealed record AddTaskCommentRequestDto(string? Body, Guid? ParentCommentId = null);
+
+public sealed record EditTaskCommentRequestDto(string? Body, string? PreviousBody);
+
+public sealed record SetTaskCommentReactionRequestDto(bool Reacted);

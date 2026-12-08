@@ -95,6 +95,61 @@ public sealed class TaskCollaborationTests(
     }
 
     [Fact]
+    public async Task RepliesAndReactionsAreScopedToTheCommentThread()
+    {
+        var (scenario, taskId) = await CreateTaskAsync();
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var actor = scenario.MemberUserId;
+        var workspace = scenario.TeamWorkspaceId;
+        var root = (await service.AddCommentAsync(actor, workspace, taskId, "Root")).Value!;
+        var reply = (await service.AddCommentAsync(actor, workspace, taskId, "Reply",
+            parentCommentId: root.Id)).Value!;
+        Assert.Equal(root.Id, reply.ParentCommentId);
+        Assert.Equal(WorkItemResultStatus.NotFound,
+            (await service.AddCommentAsync(actor, workspace, taskId, "Missing parent",
+                parentCommentId: Guid.NewGuid())).Status);
+        await service.SetCommentReactionAsync(actor, workspace, taskId, reply.Id, "like", true);
+        await service.SetCommentReactionAsync(actor, workspace, taskId, reply.Id, "like", true);
+        var comments = (await service.ListCommentsAsync(scenario.ViewerUserId, workspace, taskId)).Value!;
+        Assert.Equal(new CommentReaction("like", 1, false),
+            Assert.Single(comments.Single(comment => comment.Id == reply.Id).Reactions!));
+        Assert.Empty((await service.SetCommentReactionAsync(
+            actor, workspace, taskId, reply.Id, "like", false)).Value!);
+    }
+
+    [Fact]
+    public async Task CommentEditsAreAuthorOnlyAndRejectStaleChanges()
+    {
+        var (scenario, taskId) = await CreateTaskAsync();
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var workspace = scenario.TeamWorkspaceId;
+        var actor = scenario.MemberUserId;
+        var original = (await service.AddCommentAsync(actor, workspace, taskId, "Original")).Value!;
+        await service.SetCommentReactionAsync(scenario.AdminUserId, workspace, taskId, original.Id, "like", true);
+
+        var forbidden = await service.EditCommentAsync(
+            scenario.AdminUserId, workspace, taskId, original.Id, "Unauthorized", original.Body);
+        Assert.Equal(WorkItemResultStatus.Forbidden, forbidden.Status);
+        var invalid = await service.EditCommentAsync(actor, workspace, taskId, original.Id, " ", original.Body);
+        Assert.Equal(WorkItemResultStatus.Invalid, invalid.Status);
+
+        var edited = await service.EditCommentAsync(actor, workspace, taskId, original.Id, "Updated", original.Body);
+        Assert.Equal(WorkItemResultStatus.Success, edited.Status);
+        Assert.Equal(original.CreatedAt, edited.Value!.CreatedAt);
+        var stale = await service.EditCommentAsync(actor, workspace, taskId, original.Id, "Stale", original.Body);
+        Assert.Equal(WorkItemResultStatus.Conflict, stale.Status);
+
+        var saved = Assert.Single((await service.ListCommentsAsync(actor, workspace, taskId)).Value!);
+        Assert.Equal(original.Id, saved.Id);
+        Assert.Equal("Updated", saved.Body);
+        Assert.Equal(new CommentReaction("like", 1, false), Assert.Single(saved.Reactions!));
+        var activity = await service.ListActivityAsync(actor, workspace, taskId);
+        Assert.Single(activity.Value!, item => item.EventType == "comment_edited");
+    }
+
+    [Fact]
     public async Task ViewerCanListButCannotMutateDetails()
     {
         var (scenario, taskId) = await CreateTaskAsync();

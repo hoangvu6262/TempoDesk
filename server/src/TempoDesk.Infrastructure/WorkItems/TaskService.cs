@@ -239,14 +239,14 @@ internal sealed class TaskService(
         {
             if (task.Sprint?.Status == SprintStatuses.Completed)
                 return new(WorkItemResultStatus.Conflict, CurrentRowVersion: task.RowVersion);
-            if (task.ParentTaskId is not null || next.ParentTaskId is not null)
+            if (task.ParentTaskId != next.ParentTaskId)
                 return Invalid<TaskSummary>("boardPosition",
-                    "Only top-level tasks can be moved on the board.");
+                    "Board moves must keep the same parent.");
             boardSortKey = await GetBoardSortKeyAsync(
                 task, status.Id, position.BeforeTaskId, cancellationToken);
             if (boardSortKey is null)
                 return Invalid<TaskSummary>("boardPosition",
-                    "The target must be another task in the destination column.");
+                    "The target must be another task in the destination column under the same parent.");
         }
 
         var changes = Apply(task, next);
@@ -284,7 +284,7 @@ internal sealed class TaskService(
         var column = await ActiveTasks(task.WorkspaceId)
             .Where(item => item.ProjectId == task.ProjectId &&
                 item.SprintId == task.SprintId &&
-                item.ParentTaskId == null && item.StatusId == statusId)
+                item.ParentTaskId == task.ParentTaskId && item.StatusId == statusId)
             .OrderBy(item => item.SortKey).ThenBy(item => item.Id)
             .ToListAsync(cancellationToken);
         var currentIndex = column.FindIndex(item => item.Id == task.Id);
@@ -454,8 +454,8 @@ internal sealed class TaskService(
 
     public Task<WorkItemResult<TaskCommentSummary>> AddCommentAsync(
         Guid actorUserId, Guid workspaceId, Guid taskId, string? body,
-        CancellationToken cancellationToken = default) => AddComment(
-        actorUserId, workspaceId, taskId, body, cancellationToken);
+        Guid? parentCommentId = null, CancellationToken cancellationToken = default) => AddComment(
+        actorUserId, workspaceId, taskId, body, parentCommentId, cancellationToken);
 
     public Task<WorkItemResult<IReadOnlyList<TaskActivitySummary>>>
         ListActivityAsync(
@@ -620,18 +620,25 @@ internal sealed class TaskService(
         }
 
         var comments = await context.TaskComments
+            .AsNoTracking()
             .Where(comment => comment.WorkspaceId == workspaceId &&
                 comment.TaskId == taskId)
             .OrderBy(comment => comment.CreatedAt)
             .ThenBy(comment => comment.Id)
-            .Select(comment => new TaskCommentSummary(
-                comment.Id,
-                comment.AuthorUserId,
-                comment.AuthorUser.Email!,
-                comment.Body,
-                comment.CreatedAt))
+            .Select(comment => new
+            {
+                comment.Id, comment.AuthorUserId, comment.AuthorUser.Email,
+                comment.Body, comment.CreatedAt, comment.ParentCommentId,
+                comment.Reactions
+            })
             .ToListAsync(cancellationToken);
-        return new(WorkItemResultStatus.Success, comments);
+        return new(WorkItemResultStatus.Success, comments.Select(comment =>
+            new TaskCommentSummary(comment.Id, comment.AuthorUserId, comment.Email!,
+                comment.Body, comment.CreatedAt, comment.ParentCommentId,
+                ReadReactions(comment.Reactions) is { Count: > 0 } reactions
+                    ? SummarizeReactions(reactions, actorUserId)
+                    : null))
+            .ToArray());
     }
 
     private async Task<WorkItemResult<TaskCommentSummary>> AddComment(
@@ -639,7 +646,7 @@ internal sealed class TaskService(
         Guid workspaceId,
         Guid taskId,
         string? body,
-        CancellationToken cancellationToken)
+        Guid? parentCommentId, CancellationToken cancellationToken)
     {
         var validation = WorkItemValidation.Comment(body);
         if (validation.Errors.Count > 0)
@@ -658,6 +665,19 @@ internal sealed class TaskService(
             return new(WorkItemResultStatus.NotFound);
 
         var now = timeProvider.GetUtcNow();
+        Guid? threadId = null;
+        if (parentCommentId is { } parentId)
+        {
+            var parent = await context.TaskComments
+                .AsNoTracking()
+                .SingleOrDefaultAsync(item => item.Id == parentId &&
+                    item.WorkspaceId == workspaceId && item.TaskId == taskId,
+                    cancellationToken);
+            if (parent is null)
+                return new(WorkItemResultStatus.NotFound);
+            threadId = parent.ParentCommentId ?? parent.Id;
+        }
+
         var comment = new TaskComment
         {
             Id = Guid.NewGuid(),
@@ -665,6 +685,7 @@ internal sealed class TaskService(
             TaskId = task.Id,
             AuthorUserId = actorUserId,
             Body = validation.Value!,
+            ParentCommentId = threadId,
             CreatedAt = now
         };
         context.TaskComments.Add(comment);
@@ -681,8 +702,103 @@ internal sealed class TaskService(
         return new(
             WorkItemResultStatus.Success,
             new TaskCommentSummary(
-                comment.Id, actorUserId, email, comment.Body, now));
+                comment.Id, actorUserId, email, comment.Body, now, threadId));
     }
+
+    public async Task<WorkItemResult<TaskCommentSummary>> EditCommentAsync(
+        Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
+        string? body, string? previousBody, CancellationToken cancellationToken = default)
+    {
+        var validation = WorkItemValidation.Comment(body);
+        if (validation.Errors.Count > 0)
+            return Invalid<TaskCommentSummary>(validation.Errors);
+        if (previousBody is null)
+            return Invalid<TaskCommentSummary>("previousBody", "The original comment is required.");
+
+        await using var transaction = await WorkItemMutationLock.BeginAsync(
+            context, workspaceId, cancellationToken);
+        var access = await AuthorizeAsync(
+            actorUserId, workspaceId, WorkspaceAction.ManageTasks, cancellationToken);
+        if (access is not null)
+            return ConvertFailure<TaskCommentSummary>(access);
+
+        var comment = await ActiveTaskComments(workspaceId, taskId)
+            .Include(item => item.Task)
+            .Include(item => item.AuthorUser)
+            .SingleOrDefaultAsync(item => item.Id == commentId, cancellationToken);
+        if (comment is null)
+            return new(WorkItemResultStatus.NotFound);
+        if (comment.AuthorUserId != actorUserId)
+            return new(WorkItemResultStatus.Forbidden);
+
+        if (comment.Body != validation.Value)
+        {
+            if (comment.Body != previousBody)
+                return new(WorkItemResultStatus.Conflict);
+            comment.Body = validation.Value!;
+            context.TaskActivityLogs.Add(Activity(
+                comment.Task, actorUserId, TaskActivityTypes.CommentEdited,
+                new { commentId }, timeProvider.GetUtcNow()));
+            await context.SaveChangesAsync(cancellationToken);
+        }
+
+        await transaction.CommitAsync(cancellationToken);
+        return new(WorkItemResultStatus.Success, new TaskCommentSummary(
+            comment.Id, comment.AuthorUserId, comment.AuthorUser.Email!,
+            comment.Body, comment.CreatedAt, comment.ParentCommentId,
+            SummarizeReactions(ReadReactions(comment.Reactions), actorUserId)));
+    }
+
+    private IQueryable<TaskComment> ActiveTaskComments(Guid workspaceId, Guid taskId) =>
+        context.TaskComments.Where(comment => comment.WorkspaceId == workspaceId &&
+            comment.TaskId == taskId && ActiveTasks(workspaceId)
+                .Any(task => task.Id == comment.TaskId));
+
+    public async Task<WorkItemResult<IReadOnlyList<CommentReaction>>> SetCommentReactionAsync(
+        Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
+        string emoji, bool reacted, CancellationToken cancellationToken = default)
+    {
+        await using var transaction = await WorkItemMutationLock.BeginAsync(
+            context, workspaceId, cancellationToken);
+        var access = await AuthorizeAsync(actorUserId, workspaceId,
+            WorkspaceAction.ManageTasks, cancellationToken);
+        if (access is not null)
+            return ConvertFailure<IReadOnlyList<CommentReaction>>(access);
+        if (emoji is not ("like" or "heart" or "celebrate"))
+            return new(WorkItemResultStatus.NotFound);
+
+        var comment = await ActiveTaskComments(workspaceId, taskId)
+            .SingleOrDefaultAsync(item => item.Id == commentId, cancellationToken);
+        if (comment is null)
+            return new(WorkItemResultStatus.NotFound);
+
+        var reactions = ReadReactions(comment.Reactions);
+        if (reacted)
+        {
+            if (!reactions.TryGetValue(emoji, out var users))
+                reactions[emoji] = users = [];
+            users.Add(actorUserId);
+        }
+        else if (reactions.TryGetValue(emoji, out var users))
+        {
+            users.Remove(actorUserId);
+            if (users.Count == 0)
+                reactions.Remove(emoji);
+        }
+
+        comment.Reactions = JsonSerializer.Serialize(reactions);
+        await context.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(WorkItemResultStatus.Success, SummarizeReactions(reactions, actorUserId));
+    }
+
+    private static Dictionary<string, HashSet<Guid>> ReadReactions(string value) =>
+        JsonSerializer.Deserialize<Dictionary<string, HashSet<Guid>>>(value) ?? [];
+
+    private static CommentReaction[] SummarizeReactions(
+        Dictionary<string, HashSet<Guid>> reactions, Guid actorUserId) =>
+        reactions.Select(entry => new CommentReaction(
+            entry.Key, entry.Value.Count, entry.Value.Contains(actorUserId))).ToArray();
 
     private async Task<WorkItemResult<IReadOnlyList<TaskActivitySummary>>>
         ListActivity(

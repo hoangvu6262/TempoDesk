@@ -92,7 +92,11 @@ public sealed record TaskCommentSummary(
     Guid AuthorUserId,
     string AuthorEmail,
     string Body,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? ParentCommentId = null,
+    IReadOnlyList<CommentReaction>? Reactions = null);
+
+public sealed record CommentReaction(string Emoji, int Count, bool Reacted);
 
 public sealed record TaskActivitySummary(
     Guid Id,

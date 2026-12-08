@@ -445,6 +445,10 @@ public static class WorkItemPersistenceConfiguration
                 .HasColumnName("task_id");
             entity.Property(comment => comment.AuthorUserId)
                 .HasColumnName("author_user_id");
+            entity.Property(comment => comment.ParentCommentId)
+                .HasColumnName("parent_comment_id");
+            entity.Property(comment => comment.Reactions)
+                .HasColumnName("reactions").HasColumnType("jsonb").IsRequired();
             entity.Property(comment => comment.Body)
                 .HasColumnName("body").IsRequired();
             entity.Property(comment => comment.CreatedAt)

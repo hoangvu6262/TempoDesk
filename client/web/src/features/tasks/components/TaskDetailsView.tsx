@@ -1,6 +1,7 @@
 import {
   IconCalendar,
   IconCalendarDue,
+  IconChevronRight,
   IconClock,
   IconFlag,
   IconListDetails,
@@ -98,11 +99,14 @@ export function TaskDetailsView({
             </span>
           )}
         </div>
-        <section
+        <details
           className="td-task-details__metadata"
           aria-labelledby="task-metadata-heading"
+          open
         >
-          <h3 id="task-metadata-heading">Details</h3>
+          <summary id="task-metadata-heading">
+            <IconChevronRight aria-hidden="true" /> Details
+          </summary>
           <dl className="td-task-details__fields">
             <div>
               <dt>
@@ -260,7 +264,7 @@ export function TaskDetailsView({
               </dd>
             </div>
           </dl>
-        </section>
+        </details>
       </div>
     </div>
   )

@@ -52,13 +52,15 @@ public sealed class TaskDetailsController(
         Guid taskId,
         CancellationToken cancellationToken)
     {
+        var actorUserId = WorkItemControllerSupport.UserId(this);
         var result = await tasks.ListCommentsAsync(
-            WorkItemControllerSupport.UserId(this),
+            actorUserId,
             workspaceId,
             taskId,
             cancellationToken);
         return result.Status == WorkItemResultStatus.Success
-            ? Ok(result.Value!.Select(WorkItemControllerSupport.ToDto))
+            ? Ok(result.Value!.Select(comment =>
+                WorkItemControllerSupport.ToDto(comment, actorUserId)))
             : WorkItemControllerSupport.Failure(this, result);
     }
 
@@ -69,20 +71,56 @@ public sealed class TaskDetailsController(
         AddTaskCommentRequestDto request,
         CancellationToken cancellationToken)
     {
+        var actorUserId = WorkItemControllerSupport.UserId(this);
         var result = await tasks.AddCommentAsync(
-            WorkItemControllerSupport.UserId(this),
+            actorUserId,
             workspaceId,
             taskId,
             request.Body,
+            request.ParentCommentId,
             cancellationToken);
         if (result.Status != WorkItemResultStatus.Success)
             return WorkItemControllerSupport.Failure(this, result);
 
-        var response = WorkItemControllerSupport.ToDto(result.Value!);
+        var response = WorkItemControllerSupport.ToDto(result.Value!, actorUserId);
         return CreatedAtAction(
             nameof(ListComments),
             new { workspaceId, taskId },
             response);
+    }
+
+    [HttpPut("comments/{commentId:guid}")]
+    public async Task<IActionResult> EditComment(
+        Guid workspaceId,
+        Guid taskId,
+        Guid commentId,
+        EditTaskCommentRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var actorUserId = WorkItemControllerSupport.UserId(this);
+        var result = await tasks.EditCommentAsync(
+            actorUserId, workspaceId, taskId, commentId,
+            request.Body, request.PreviousBody, cancellationToken);
+        return result.Status == WorkItemResultStatus.Success
+            ? Ok(WorkItemControllerSupport.ToDto(result.Value!, actorUserId))
+            : WorkItemControllerSupport.Failure(this, result);
+    }
+
+    [HttpPut("comments/{commentId:guid}/reactions/{emoji}")]
+    public async Task<IActionResult> SetCommentReaction(
+        Guid workspaceId,
+        Guid taskId,
+        Guid commentId,
+        string emoji,
+        SetTaskCommentReactionRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await tasks.SetCommentReactionAsync(
+            WorkItemControllerSupport.UserId(this), workspaceId, taskId,
+            commentId, emoji, request.Reacted, cancellationToken);
+        return result.Status == WorkItemResultStatus.Success
+            ? Ok(result.Value)
+            : WorkItemControllerSupport.Failure(this, result);
     }
 
     [HttpGet("activity")]

@@ -8,17 +8,20 @@ export function TaskPerson({
   email: string
   avatarOnly?: boolean
 }) {
-  const name = email.split('@')[0] || email
-  const words = name.split(/[._-]+/).filter(Boolean)
-  const initials =
+  const username = email.split('@')[0] || email
+  const words = username.split(/[._-]+/).filter(Boolean)
+  const name =
     words.length > 1
-      ? `${Array.from(words[0])[0]}${Array.from(words[1])[0]}`
-      : Array.from(name).slice(0, 2).join('')
+      ? words
+          .map((word) => word.charAt(0).toLocaleUpperCase() + word.slice(1))
+          .join(' ')
+      : username
+  const initial = Array.from(name)[0]?.toLocaleUpperCase()
 
   return (
     <span className="td-task-person" title={email}>
       <span className="td-task-person__avatar" aria-hidden="true">
-        {initials.toLocaleUpperCase()}
+        {initial}
       </span>
       <span
         className={avatarOnly ? 'td-visually-hidden' : 'td-task-person__name'}

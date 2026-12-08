@@ -46,13 +46,16 @@ internal static class WorkItemControllerSupport
         task.Type,
         task.SprintId);
 
-    public static TaskCommentResponseDto ToDto(TaskCommentSummary comment) =>
+    public static TaskCommentResponseDto ToDto(TaskCommentSummary comment, Guid actorUserId) =>
         new(
             comment.Id,
             comment.AuthorUserId,
             comment.AuthorEmail,
             comment.Body,
-            comment.CreatedAt);
+            comment.CreatedAt,
+            comment.ParentCommentId,
+            comment.Reactions ?? [],
+            comment.AuthorUserId == actorUserId);
 
     public static TaskActivityResponseDto ToDto(
         TaskActivitySummary activity) => new(

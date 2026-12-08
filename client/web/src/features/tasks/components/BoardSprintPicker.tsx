@@ -13,7 +13,7 @@ import { formatTaskDate } from '../task-display'
 import './BoardSprintPicker.scss'
 
 const sprintGroups = [
-  { status: 'active', title: 'In progress' },
+  { status: 'active', title: 'Active sprints' },
   { status: 'draft', title: 'Upcoming' },
   { status: 'completed', title: 'Completed' },
 ] as const
@@ -24,6 +24,7 @@ type Props = {
   sprints: Sprint[]
   activeSprint?: Sprint
   disabled: boolean
+  onComplete?: (sprint: Sprint) => void
   onChange(scope: string): void
 }
 
@@ -33,6 +34,7 @@ export function BoardSprintPicker({
   sprints,
   activeSprint,
   disabled,
+  onComplete,
   onChange,
 }: Props) {
   const [open, setOpen] = useState(false)
@@ -110,53 +112,70 @@ export function BoardSprintPicker({
                   >
                     <h3>{title}</h3>
                     {entries.map((item) => (
-                      <button
-                        type="button"
+                      <div
                         key={item.id}
-                        className="td-board-sprint-picker__item"
-                        aria-labelledby={`sprint-name-${item.id}`}
-                        aria-describedby={
-                          [
-                            (item.startDate || item.endDate) &&
-                              `sprint-dates-${item.id}`,
-                            item.goal && `sprint-goal-${item.id}`,
-                          ]
-                            .filter(Boolean)
-                            .join(' ') || undefined
-                        }
-                        aria-pressed={scope === item.id}
-                        onClick={() => pick(item.id)}
+                        className="td-board-sprint-picker__row"
                       >
-                        <span
-                          className="td-board-sprint-picker__indicator"
-                          data-status={status}
-                          aria-hidden="true"
-                        />
-                        <span className="td-board-sprint-picker__details">
-                          <strong id={`sprint-name-${item.id}`}>
-                            {item.name}
-                          </strong>
-                          {(item.startDate || item.endDate) && (
-                            <span id={`sprint-dates-${item.id}`}>
-                              {[item.startDate, item.endDate]
-                                .filter(Boolean)
-                                .map(formatTaskDate)
-                                .join(' – ')}
-                            </span>
-                          )}
-                          {item.goal && (
-                            <span id={`sprint-goal-${item.id}`}>
-                              {item.goal}
-                            </span>
-                          )}
-                        </span>
-                        {scope === item.id && (
-                          <IconCheck
-                            className="td-board-sprint-picker__check"
+                        <button
+                          type="button"
+                          className="td-board-sprint-picker__item"
+                          aria-labelledby={`sprint-name-${item.id}`}
+                          aria-describedby={
+                            [
+                              (item.startDate || item.endDate) &&
+                                `sprint-dates-${item.id}`,
+                              item.goal && `sprint-goal-${item.id}`,
+                            ]
+                              .filter(Boolean)
+                              .join(' ') || undefined
+                          }
+                          aria-pressed={scope === item.id}
+                          onClick={() => pick(item.id)}
+                        >
+                          <span
+                            className="td-board-sprint-picker__indicator"
+                            data-status={status}
                             aria-hidden="true"
                           />
+                          <span className="td-board-sprint-picker__details">
+                            <strong id={`sprint-name-${item.id}`}>
+                              {item.name}
+                            </strong>
+                            {(item.startDate || item.endDate) && (
+                              <span id={`sprint-dates-${item.id}`}>
+                                {[item.startDate, item.endDate]
+                                  .filter(Boolean)
+                                  .map(formatTaskDate)
+                                  .join(' – ')}
+                              </span>
+                            )}
+                            {item.goal && (
+                              <span id={`sprint-goal-${item.id}`}>
+                                {item.goal}
+                              </span>
+                            )}
+                          </span>
+                          {scope === item.id && (
+                            <IconCheck
+                              className="td-board-sprint-picker__check"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                        {status === 'active' && onComplete && (
+                          <Button
+                            size="small"
+                            startIcon={<IconCheck />}
+                            aria-label={`Complete sprint: ${item.name}`}
+                            onClick={() => {
+                              setOpen(false)
+                              onComplete(item)
+                            }}
+                          >
+                            Complete
+                          </Button>
                         )}
-                      </button>
+                      </div>
                     ))}
                   </section>
                 )

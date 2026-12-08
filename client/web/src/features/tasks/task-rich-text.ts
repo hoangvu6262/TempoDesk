@@ -17,8 +17,9 @@ export const RICH_TEXT_MARKS = {
 } as const
 
 type RichTextNode = {
-  type: 'doc' | 'text' | keyof typeof RICH_TEXT_NODES
+  type: 'doc' | 'text' | 'mention' | keyof typeof RICH_TEXT_NODES
   text?: string
+  attrs?: { email: string }
   content?: RichTextNode[]
   marks?: { type: keyof typeof RICH_TEXT_MARKS }[]
 }
@@ -40,6 +41,18 @@ function readNode(value: unknown, depth: number): RichTextNode | null {
   )
     return null
   const { type } = value
+  if (type === 'mention') {
+    const attrs = 'attrs' in value ? value.attrs : null
+    if (
+      !attrs ||
+      typeof attrs !== 'object' ||
+      !('email' in attrs) ||
+      typeof attrs.email !== 'string' ||
+      !/^[^\s@]+@[^\s@]+$/.test(attrs.email)
+    )
+      return null
+    return { type, attrs: { email: attrs.email } }
+  }
   if (type === 'text') {
     if (!('text' in value) || typeof value.text !== 'string' || !value.text)
       return null
@@ -81,6 +94,7 @@ export function readTaskRichText(value: string): RichTextNode | null {
 
 export function getTaskRichTextPlainValue(node: RichTextNode): string {
   if (node.type === 'text') return node.text ?? ''
+  if (node.type === 'mention') return node.attrs ? `@${node.attrs.email}` : ''
   if (node.type === 'hardBreak') return '\n'
   return (node.content ?? [])
     .map(getTaskRichTextPlainValue)
