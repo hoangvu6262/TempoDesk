@@ -74,6 +74,7 @@ public sealed class TaskDetailsController(
             workspaceId,
             taskId,
             request.Body,
+            request.ParentCommentId,
             cancellationToken);
         if (result.Status != WorkItemResultStatus.Success)
             return WorkItemControllerSupport.Failure(this, result);
@@ -83,6 +84,23 @@ public sealed class TaskDetailsController(
             nameof(ListComments),
             new { workspaceId, taskId },
             response);
+    }
+
+    [HttpPut("comments/{commentId:guid}/reactions/{emoji}")]
+    public async Task<IActionResult> SetCommentReaction(
+        Guid workspaceId,
+        Guid taskId,
+        Guid commentId,
+        string emoji,
+        SetTaskCommentReactionRequestDto request,
+        CancellationToken cancellationToken)
+    {
+        var result = await tasks.SetCommentReactionAsync(
+            WorkItemControllerSupport.UserId(this), workspaceId, taskId,
+            commentId, emoji, request.Reacted, cancellationToken);
+        return result.Status == WorkItemResultStatus.Success
+            ? Ok(result.Value)
+            : WorkItemControllerSupport.Failure(this, result);
     }
 
     [HttpGet("activity")]

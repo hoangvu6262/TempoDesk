@@ -318,6 +318,42 @@ public sealed class TaskServiceTests(
     }
 
     [Fact]
+    public async Task BoardMoveOrdersSubtasksWithinTheirParent()
+    {
+        var scenario = await WorkItemScenario.CreateAsync(database, Now);
+        var workspace = scenario.TeamWorkspaceId;
+        var project = await SeedProjectAsync(workspace, "Grouped board");
+        var actor = scenario.MemberUserId;
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var parent = (await service.CreateAsync(actor, workspace, project, Mutation("Parent"))).Value!;
+        var other = (await service.CreateAsync(actor, workspace, project, Mutation("Other parent"))).Value!;
+        var done = await context.ProjectTaskStatuses.SingleAsync(status =>
+            status.ProjectId == project && status.Category == WorkItemStatusValues.Done);
+        var child = (await service.CreateAsync(actor, workspace, project,
+            Mutation("Child") with { ParentTaskId = parent.Id, Type = WorkItemTypeValues.Subtask })).Value!;
+        var sibling = (await service.CreateAsync(actor, workspace, project,
+            Mutation("Sibling") with { ParentTaskId = parent.Id, Type = WorkItemTypeValues.Subtask, StatusId = done.Id })).Value!;
+        var unrelated = (await service.CreateAsync(actor, workspace, project,
+            Mutation("Unrelated") with { ParentTaskId = other.Id, Type = WorkItemTypeValues.Subtask, StatusId = done.Id })).Value!;
+
+        TaskPatch MoveBefore(Guid id) => new(default, default, default,
+            new(true, done.Id), default, default, default, default, new TaskBoardPosition(id));
+
+        var invalid = await service.UpdateAsync(actor, workspace, child.Id,
+            MoveBefore(unrelated.Id), child.RowVersion);
+        Assert.Equal(WorkItemResultStatus.Invalid, invalid.Status);
+        var moved = await service.UpdateAsync(actor, workspace, child.Id,
+            MoveBefore(sibling.Id), child.RowVersion);
+        Assert.Equal(WorkItemResultStatus.Success, moved.Status);
+        Assert.Equal(parent.Id, moved.Value!.ParentTaskId);
+        Assert.Equal(done.Id, moved.Value.Status.Id);
+        var saved = await service.ListAsync(actor, workspace, project);
+        Assert.Equal(new[] { child.Id, sibling.Id },
+            saved.Value!.Where(task => task.ParentTaskId == parent.Id).Select(task => task.Id));
+    }
+
+    [Fact]
     public async Task StaleUpdateReturnsConflictWithoutOverwriting()
     {
         var scenario = await WorkItemScenario.CreateAsync(database, Now);

@@ -1,5 +1,10 @@
+import { Dialog } from '@base-ui/react/dialog'
 import { useAppToast } from '../../../app/useAppToast'
-import { IconAdjustmentsHorizontal, IconSquarePlus } from '@tabler/icons-react'
+import {
+  IconAdjustmentsHorizontal,
+  IconSquarePlus,
+  IconX,
+} from '@tabler/icons-react'
 import {
   useCallback,
   useEffect,
@@ -10,14 +15,18 @@ import {
   type ReactNode,
 } from 'react'
 import { Outlet, useMatch, useNavigate, useSearchParams } from 'react-router'
-import { projectSprintApi, type Sprint } from '../../../api/project-sprint-api'
+import {
+  projectSprintApi,
+  type CompletionPreview,
+  type Sprint,
+} from '../../../api/project-sprint-api'
 import { createTaskApi, type WorkTask } from '../../../api/task-api'
 import {
   projectTaskStatusApi,
   type ProjectTaskStatus,
 } from '../../../api/project-task-status-api'
 import { ApiError, useApiRuntime } from '../../../lib/api'
-import { Alert, Button, Skeleton } from '../../../ui'
+import { Alert, Button, IconButton, Skeleton } from '../../../ui'
 import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
 import { canManageProjects } from '../../projects/project-permissions'
 import { projectPath } from '../../projects/project-path'
@@ -34,7 +43,8 @@ import {
 } from '../routes/task-route-context'
 import { EMPTY_BOARD_VIEW, matchesBoardView } from '../task-board-view'
 import { canManageTasks } from '../task-permissions'
-import { formatTaskDate } from '../task-display'
+import { Completion } from '../../projects/components/SprintDialogs'
+import { sprintRequestError } from '../../projects/sprint-errors'
 import './TaskPages.scss'
 
 function resolveBoardScope(
@@ -95,6 +105,9 @@ function ProjectTasksBoard() {
     }
   })
   const [settingsEntry, setSettingsEntry] = useState<'add' | 'list'>()
+  const [completionSprint, setCompletionSprint] = useState<Sprint>()
+  const [completing, setCompleting] = useState(false)
+  const [completionRevision, setCompletionRevision] = useState(0)
   const settingsTrigger = useRef<HTMLButtonElement>(null)
   const {
     scope,
@@ -185,6 +198,36 @@ function ProjectTasksBoard() {
     }
   }
 
+  async function completeSprint(
+    preview: CompletionPreview,
+    destination: string | null,
+  ) {
+    if (!completionSprint || completing) return
+    setCompleting(true)
+    try {
+      await sprintApi.complete(completionSprint.id, preview, destination)
+      setCompletionSprint(undefined)
+      notify('Sprint completed.', 'success')
+      try {
+        await refreshBoard()
+      } catch {
+        retry()
+      }
+    } catch (reason) {
+      const conflict = reason instanceof ApiError && reason.status === 409
+      notify(
+        sprintRequestError(reason, 'Unable to complete sprint.'),
+        conflict ? 'warning' : 'error',
+      )
+      if (conflict) {
+        await refreshBoard().catch(() => undefined)
+        setCompletionRevision((value) => value + 1)
+      }
+    } finally {
+      setCompleting(false)
+    }
+  }
+
   useEffect(() => {
     const controller = new AbortController()
     activeRequest.current = { scope: requestedScope, signal: controller.signal }
@@ -238,10 +281,15 @@ function ProjectTasksBoard() {
     setLoadVersion((value) => value + 1)
   }
 
-  function openCreate(status?: string) {
+  function openCreate(status?: string, parentId?: string) {
     const path = `${projectPath(workspace.id, project.key)}/tasks/new`
     const next = new URLSearchParams(params)
     if (status) next.set('statusId', status)
+    else next.delete('statusId')
+    if (parentId) next.set('parent', parentId)
+    else next.delete('parent')
+    next.delete('preview')
+    next.delete('previewEdit')
     navigate({ pathname: path, search: next.toString() })
   }
 
@@ -447,7 +495,10 @@ function ProjectTasksBoard() {
                 sprint={sprint}
                 sprints={sprints}
                 activeSprint={activeSprint}
-                disabled={moving}
+                disabled={moving || completing}
+                onComplete={
+                  canConfigure && tasks ? setCompletionSprint : undefined
+                }
                 onChange={(value) => {
                   const next = new URLSearchParams(params)
                   next.set('boardScope', value)
@@ -460,33 +511,61 @@ function ProjectTasksBoard() {
             </div>
           </div>
         )}
-        {sprint && (
-          <section
-            className="td-board-sprint-summary"
-            aria-label="Sprint details"
-          >
-            <h2>{sprint.name}</h2>
-            <p>
-              {sprint.status === 'completed'
-                ? 'Completed · Read only'
-                : sprint.status === 'active'
-                  ? 'Active'
-                  : 'Draft'}
-            </p>
-            {sprint.goal && <p>{sprint.goal}</p>}
-            {(sprint.startDate || sprint.endDate) && (
-              <p>
-                {[sprint.startDate, sprint.endDate]
-                  .filter(Boolean)
-                  .map(formatTaskDate)
-                  .join(' – ')}
-              </p>
-            )}
-          </section>
-        )}
         {moving && <p role="status">Saving task position…</p>}
         {content}
       </div>
+      {completionSprint && sprints && tasks && (
+        <Dialog.Root
+          open
+          onOpenChange={(open) => {
+            if (!open && !completing) setCompletionSprint(undefined)
+          }}
+        >
+          <Dialog.Portal>
+            <Dialog.Backdrop className="td-board-settings__backdrop" />
+            <Dialog.Viewport className="td-board-settings__viewport">
+              <Dialog.Popup className="td-board-settings__panel">
+                <header className="td-board-settings__header">
+                  <Dialog.Title>Complete sprint</Dialog.Title>
+                  <Dialog.Close
+                    render={
+                      <IconButton
+                        size="small"
+                        aria-label="Close"
+                        disabled={completing}
+                      />
+                    }
+                  >
+                    <IconX />
+                  </Dialog.Close>
+                </header>
+                <div className="td-board-settings__body">
+                  {sprints.some(
+                    ({ id, status }) =>
+                      id === completionSprint.id && status === 'active',
+                  ) ? (
+                    <Completion
+                      api={sprintApi}
+                      sprint={completionSprint}
+                      drafts={sprints.filter(
+                        ({ status }) => status === 'draft',
+                      )}
+                      tasks={tasks}
+                      disabled={completing}
+                      revision={completionRevision}
+                      onComplete={completeSprint}
+                    />
+                  ) : (
+                    <Alert variant="warning">
+                      This sprint is no longer active.
+                    </Alert>
+                  )}
+                </div>
+              </Dialog.Popup>
+            </Dialog.Viewport>
+          </Dialog.Portal>
+        </Dialog.Root>
+      )}
       {!historical && (
         <TaskPreview
           source="Board"

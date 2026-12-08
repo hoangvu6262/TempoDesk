@@ -7,7 +7,10 @@ export type TaskType = 'task' | 'subtask' | 'story' | 'bug'
 
 export type TaskAssignee = { userId: string; email: string }
 export type TaskLabel = { id: string; name: string }
+export type CommentReaction = { emoji: string; count: number; reacted: boolean }
 export type TaskComment = {
+  parentCommentId?: string | null
+  reactions?: CommentReaction[]
   id: string
   authorEmail: string
   body: string
@@ -17,6 +20,7 @@ export type TaskActivity = {
   id: string
   actorEmail: string
   eventType: string
+  details?: Record<string, unknown>
   createdAt: string
 }
 
@@ -88,7 +92,17 @@ export type TaskApi = {
   replaceAssignees(task: WorkTask, userIds: string[]): Promise<WorkTask>
   replaceLabels(task: WorkTask, names: string[]): Promise<WorkTask>
   listComments(task: WorkTask): Promise<TaskComment[]>
-  addComment(task: WorkTask, body: string): Promise<TaskComment>
+  addComment(
+    task: WorkTask,
+    body: string,
+    parentCommentId?: string,
+  ): Promise<TaskComment>
+  setCommentReaction(
+    task: WorkTask,
+    commentId: string,
+    emoji: string,
+    reacted: boolean,
+  ): Promise<CommentReaction[]>
   listActivity(task: WorkTask): Promise<TaskActivity[]>
   getMyWork(timeZone: string): Promise<MyWork>
 }
@@ -157,11 +171,18 @@ export function createTaskApi(client: AxiosInstance): TaskApi {
           `${taskPath(task.workspaceId, task.id)}/comments`,
         )
       ).data,
-    addComment: async (task, body) =>
+    addComment: async (task, body, parentCommentId) =>
       (
         await client.post<TaskComment>(
           `${taskPath(task.workspaceId, task.id)}/comments`,
-          { body },
+          { body, parentCommentId },
+        )
+      ).data,
+    setCommentReaction: async (task, commentId, emoji, reacted) =>
+      (
+        await client.put<CommentReaction[]>(
+          `${taskPath(task.workspaceId, task.id)}/comments/${commentId}/reactions/${encodeURIComponent(emoji)}`,
+          { reacted },
         )
       ).data,
     listActivity: async (task) =>

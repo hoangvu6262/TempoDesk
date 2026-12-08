@@ -44,7 +44,11 @@ public interface ITaskService
 
     Task<WorkItemResult<TaskCommentSummary>> AddCommentAsync(
         Guid actorUserId, Guid workspaceId, Guid taskId, string? body,
-        CancellationToken cancellationToken = default);
+        Guid? parentCommentId = null, CancellationToken cancellationToken = default);
+
+    Task<WorkItemResult<IReadOnlyList<CommentReaction>>> SetCommentReactionAsync(
+        Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
+        string emoji, bool reacted, CancellationToken cancellationToken = default);
 
     Task<WorkItemResult<IReadOnlyList<TaskActivitySummary>>> ListActivityAsync(
         Guid actorUserId, Guid workspaceId, Guid taskId,

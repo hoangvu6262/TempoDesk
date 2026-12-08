@@ -7,10 +7,16 @@ import {
   IconStrikethrough,
   IconUnderline,
 } from '@tabler/icons-react'
-import { EditorContent, useEditor, type ChainedCommands } from '@tiptap/react'
+import {
+  EditorContent,
+  Node,
+  useEditor,
+  type ChainedCommands,
+} from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { useEffect, useRef } from 'react'
 import { getEditorDocument, saveTaskRichText } from '../task-rich-text'
+import { TaskPerson } from './TaskPerson'
 import type { TaskRichTextEditorProps } from './TaskRichTextEditor'
 
 const extensions = [
@@ -20,6 +26,19 @@ const extensions = [
     heading: false,
     horizontalRule: false,
     link: false,
+  }),
+  Node.create({
+    name: 'mention',
+    inline: true,
+    group: 'inline',
+    atom: true,
+    addAttributes: () => ({ email: { default: '' } }),
+    renderHTML: ({ node }) => [
+      'span',
+      { class: 'td-task-comment-mention', title: node.attrs.email },
+      `@${String(node.attrs.email).split('@')[0]}`,
+    ],
+    renderText: ({ node }) => `@${node.attrs.email}`,
   }),
 ]
 
@@ -73,6 +92,7 @@ export default function TaskRichTextEditorBody({
   onChange,
   disabled = false,
   autoFocus = false,
+  mentionOptions,
 }: TaskRichTextEditorProps) {
   const editorValue = useRef(value)
   const editor = useEditor({
@@ -112,6 +132,27 @@ export default function TaskRichTextEditorBody({
     editor.commands.setContent(getEditorDocument(value), { emitUpdate: false })
   }, [editor, value])
 
+  const cursor = editor?.state.selection
+  const mentionQuery =
+    cursor?.empty && mentionOptions
+      ? /(?:^|\s)@([\w.@+-]*)$/.exec(
+          cursor.$from.parent.textBetween(
+            0,
+            cursor.$from.parentOffset,
+            ' ',
+            ' ',
+          ),
+        )?.[1]
+      : undefined
+  const suggestions =
+    mentionQuery === undefined
+      ? []
+      : (mentionOptions ?? [])
+          .filter((email) =>
+            email.toLowerCase().includes(mentionQuery.toLowerCase()),
+          )
+          .slice(0, 6)
+
   return (
     <div className="td-task-rich-editor">
       <div
@@ -141,6 +182,40 @@ export default function TaskRichTextEditorBody({
           </span>
         )}
         <EditorContent editor={editor} className="td-task-rich-text" />
+        {suggestions.length > 0 && editor && cursor && (
+          <div
+            className="td-task-rich-editor__mentions"
+            role="group"
+            aria-label="Mention a workspace member"
+          >
+            {suggestions.map((email) => (
+              <button
+                key={email}
+                type="button"
+                disabled={disabled}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() =>
+                  editor
+                    .chain()
+                    .focus()
+                    .insertContentAt(
+                      {
+                        from: cursor.from - (mentionQuery?.length ?? 0) - 1,
+                        to: cursor.from,
+                      },
+                      [
+                        { type: 'mention', attrs: { email } },
+                        { type: 'text', text: ' ' },
+                      ],
+                    )
+                    .run()
+                }
+              >
+                <TaskPerson email={email} />
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

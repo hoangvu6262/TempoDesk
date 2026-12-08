@@ -330,11 +330,16 @@ public sealed class WorkItemApiTests
 
         public Task<WorkItemResult<TaskCommentSummary>> AddCommentAsync(
             Guid actorUserId, Guid workspaceId, Guid taskId, string? body,
-            CancellationToken cancellationToken = default)
+            Guid? parentCommentId = null, CancellationToken cancellationToken = default)
         {
             ActorUserId = actorUserId;
             return Task.FromResult(CommentResult);
         }
+
+        public Task<WorkItemResult<IReadOnlyList<CommentReaction>>> SetCommentReactionAsync(
+            Guid actorUserId, Guid workspaceId, Guid taskId, Guid commentId,
+            string emoji, bool reacted, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
 
         public Task<WorkItemResult<IReadOnlyList<TaskActivitySummary>>>
             ListActivityAsync(

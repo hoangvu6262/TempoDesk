@@ -1,4 +1,5 @@
 .td-board-sprint-trigger {
+  block-size: var(--control-height-small);
   max-inline-size: min(17rem, 52vw);
 
   &[data-popup-open] {
@@ -112,7 +113,20 @@
     }
   }
 
+  &__row {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-1);
+
+    > .td-button {
+      flex: none;
+      padding-inline: var(--space-2);
+    }
+  }
+
   &__item {
+    flex: 1;
+    min-inline-size: 0;
     align-items: flex-start;
     inline-size: 100%;
   }

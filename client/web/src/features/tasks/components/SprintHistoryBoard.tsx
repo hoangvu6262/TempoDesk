@@ -140,8 +140,12 @@ export function SprintHistoryBoard({
                           className="td-task-list__item td-sprint-history-card"
                           onClick={() => openTask(item)}
                         >
-                          <strong>{item.title}</strong>
-                          <span>{item.key}</span>
+                          <span className="td-task-list__title">
+                            <strong>{item.title}</strong>
+                          </span>
+                          <span className="td-task-list__metadata">
+                            {item.key}
+                          </span>
                         </button>
                       </li>
                     ))}

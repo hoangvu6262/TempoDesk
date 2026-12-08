@@ -44,7 +44,9 @@ public sealed record TaskCommentResponseDto(
     Guid AuthorUserId,
     string AuthorEmail,
     string Body,
-    DateTimeOffset CreatedAt);
+    DateTimeOffset CreatedAt,
+    Guid? ParentCommentId,
+    IReadOnlyList<CommentReaction> Reactions);
 
 public sealed record TaskActivityResponseDto(
     Guid Id,

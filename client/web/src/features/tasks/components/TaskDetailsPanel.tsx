@@ -377,6 +377,14 @@ export function TaskDetailsPanelContent({
                       isSaving || isEditBusy || creatingSubtask || !!staleTask
                     }
                     previewDestination={preview?.destination}
+                    statuses={statuses}
+                    onStatusChange={(child, statusId) => {
+                      void updateTask(
+                        child,
+                        { statusId },
+                        'Subtask status updated.',
+                      )
+                    }}
                     onCreate={
                       preview ? () => setCreatingSubtask(true) : undefined
                     }
@@ -406,9 +414,9 @@ export function TaskDetailsPanelContent({
                     disabled={isSaving}
                     onAddComment={
                       canManage
-                        ? (body) =>
+                        ? (body, parentCommentId) =>
                             runAction(async () => {
-                              await api.addComment(task, body)
+                              await api.addComment(task, body, parentCommentId)
                             }, 'Comment posted.')
                         : undefined
                     }

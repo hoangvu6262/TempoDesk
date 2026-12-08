@@ -95,6 +95,30 @@ public sealed class TaskCollaborationTests(
     }
 
     [Fact]
+    public async Task RepliesAndReactionsAreScopedToTheCommentThread()
+    {
+        var (scenario, taskId) = await CreateTaskAsync();
+        await using var context = database.CreateContext();
+        var service = Service(context);
+        var actor = scenario.MemberUserId;
+        var workspace = scenario.TeamWorkspaceId;
+        var root = (await service.AddCommentAsync(actor, workspace, taskId, "Root")).Value!;
+        var reply = (await service.AddCommentAsync(actor, workspace, taskId, "Reply",
+            parentCommentId: root.Id)).Value!;
+        Assert.Equal(root.Id, reply.ParentCommentId);
+        Assert.Equal(WorkItemResultStatus.NotFound,
+            (await service.AddCommentAsync(actor, workspace, taskId, "Missing parent",
+                parentCommentId: Guid.NewGuid())).Status);
+        await service.SetCommentReactionAsync(actor, workspace, taskId, reply.Id, "like", true);
+        await service.SetCommentReactionAsync(actor, workspace, taskId, reply.Id, "like", true);
+        var comments = (await service.ListCommentsAsync(scenario.ViewerUserId, workspace, taskId)).Value!;
+        Assert.Equal(new CommentReaction("like", 1, false),
+            Assert.Single(comments.Single(comment => comment.Id == reply.Id).Reactions!));
+        Assert.Empty((await service.SetCommentReactionAsync(
+            actor, workspace, taskId, reply.Id, "like", false)).Value!);
+    }
+
+    [Fact]
     public async Task ViewerCanListButCannotMutateDetails()
     {
         var (scenario, taskId) = await CreateTaskAsync();

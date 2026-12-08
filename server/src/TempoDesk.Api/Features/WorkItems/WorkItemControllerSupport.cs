@@ -52,7 +52,9 @@ internal static class WorkItemControllerSupport
             comment.AuthorUserId,
             comment.AuthorEmail,
             comment.Body,
-            comment.CreatedAt);
+            comment.CreatedAt,
+            comment.ParentCommentId,
+            comment.Reactions ?? []);
 
     public static TaskActivityResponseDto ToDto(
         TaskActivitySummary activity) => new(

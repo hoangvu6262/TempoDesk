@@ -430,7 +430,14 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   await expect(
     page.getByRole('dialog', { name: 'Carry this task' }),
   ).toHaveCount(0)
-  await first.getByRole('button', { name: 'Complete sprint' }).click()
+  await page.getByRole('link', { name: 'Board', exact: true }).click()
+  await expect(
+    page.getByRole('region', { name: 'Sprint details' }),
+  ).toHaveCount(0)
+  await page.getByRole('button', { name: /^Board scope:/ }).click()
+  await page
+    .getByRole('button', { name: 'Complete sprint: First sprint' })
+    .click()
   const completion = page.getByRole('dialog', { name: 'Complete sprint' })
   await expect(
     completion.getByText('1 done · 1 unfinished · 1 to carry over'),
@@ -458,6 +465,8 @@ test('Backlog carries unfinished work to a draft sprint', async ({
     completion.getByLabel('Carry unfinished work to').locator('option:checked'),
   ).toHaveText('Next sprint')
   await completion.getByRole('button', { name: 'Complete sprint' }).click()
+  await expect(completion).toBeHidden()
+  await page.getByRole('link', { name: 'Backlog', exact: true }).click()
   await expect(
     page
       .getByRole('region', { name: 'Next sprint' })
@@ -474,7 +483,9 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   await page.getByRole('button', { name: 'Close', exact: true }).click()
   await page.getByRole('link', { name: 'Board', exact: true }).click()
   await selectBoardScope(page, 'First sprint')
-  await expect(page.getByText('Completed · Read only')).toBeVisible()
+  await expect(
+    page.getByRole('searchbox', { name: 'Search sprint history' }),
+  ).toBeVisible()
   const historyCard = sprintColumn.getByRole('button', {
     name: /^Carry this task/,
   })
@@ -1346,6 +1357,44 @@ for (const scope of ['personal', 'team'] as const) {
       await expect(
         group.getByRole('link', { name: new RegExp(task) }),
       ).toBeVisible()
+      await expect(
+        group
+          .getByRole('list', { name: 'In progress' })
+          .getByRole('link', { name: new RegExp(child) }),
+      ).toBeVisible()
+      const createInDone = group.getByRole('button', {
+        name: 'Create subtask in Done',
+      })
+      await createInDone.click()
+      const form = page.getByRole('dialog', { name: 'New subtask' })
+      await expect(form.getByRole('combobox', { name: 'Status' })).toHaveText(
+        'Done',
+      )
+      await form.getByRole('button', { name: 'Cancel' }).click()
+      await page.getByRole('button', { name: 'Close task details' }).click()
+      const childCard = group.getByRole('link', { name: new RegExp(child) })
+      const doneColumn = createInDone.locator('../..')
+      await dragCard(page, childCard, doneColumn)
+      await expect(
+        group
+          .getByRole('list', { name: 'Done' })
+          .getByRole('link', { name: new RegExp(child) }),
+      ).toBeVisible()
+      await page.reload()
+      await expect(
+        group
+          .getByRole('list', { name: 'Done' })
+          .getByRole('link', { name: new RegExp(child) }),
+      ).toBeVisible()
+      await dragCard(
+        page,
+        childCard,
+        group
+          .getByRole('button', {
+            name: 'Create subtask in In progress',
+          })
+          .locator('../..'),
+      )
       await expect(
         group
           .getByRole('list', { name: 'In progress' })

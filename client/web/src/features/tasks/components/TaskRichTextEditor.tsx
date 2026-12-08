@@ -13,6 +13,7 @@ export type TaskRichTextEditorProps = {
   onChange: (value: string) => void
   disabled?: boolean
   autoFocus?: boolean
+  mentionOptions?: string[]
 }
 
 export function TaskRichTextEditor(props: TaskRichTextEditorProps) {

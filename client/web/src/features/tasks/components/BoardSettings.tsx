@@ -1,6 +1,13 @@
 import { useAppToast } from '../../../app/useAppToast'
 import { Dialog } from '@base-ui/react/dialog'
-import { IconX } from '@tabler/icons-react'
+import {
+  IconArrowLeft,
+  IconArrowRight,
+  IconPencil,
+  IconStar,
+  IconTrash,
+  IconX,
+} from '@tabler/icons-react'
 import { useState, type FormEvent, type RefObject } from 'react'
 import {
   statusColors,
@@ -257,43 +264,54 @@ export function BoardSettings({
                           className="td-board-settings__status"
                           data-color={status.color}
                         >
-                          {status.name} · {taskStatusLabel(status.category)}
-                          {status.isDefault && ' · Default'}
+                          <strong>{status.name}</strong>
+                          <span className="td-board-settings__category">
+                            {taskStatusLabel(status.category)}
+                          </span>
+                          {status.isDefault && (
+                            <span className="td-board-settings__default">
+                              Default
+                            </span>
+                          )}
                         </span>
                         <div className="td-board-settings__actions">
-                          <Button
+                          <IconButton
                             size="small"
-                            variant="secondary"
+                            data-action="edit"
+                            title="Edit"
                             disabled={busy}
                             onClick={() => open('edit', status)}
                             aria-label={`Edit ${status.name}`}
                           >
-                            Edit
-                          </Button>
-                          <Button
+                            <IconPencil />
+                          </IconButton>
+                          <IconButton
                             size="small"
-                            variant="secondary"
+                            data-action="move"
+                            title="Move left"
                             disabled={busy || index === 0}
                             aria-label={`Move ${status.name} left`}
                             onClick={() => reorder(index, index - 1)}
                           >
-                            ←
-                          </Button>
-                          <Button
+                            <IconArrowLeft />
+                          </IconButton>
+                          <IconButton
                             size="small"
-                            variant="secondary"
+                            data-action="move"
+                            title="Move right"
                             disabled={busy || index === statuses.length - 1}
                             aria-label={`Move ${status.name} right`}
                             onClick={() => reorder(index, index + 1)}
                           >
-                            →
-                          </Button>
+                            <IconArrowRight />
+                          </IconButton>
                           {status.category === 'todo' &&
                             !status.isDefault &&
                             currentDefault && (
-                              <Button
+                              <IconButton
                                 size="small"
-                                variant="secondary"
+                                data-action="default"
+                                title="Set default"
                                 disabled={busy}
                                 aria-label={`Set ${status.name} as default`}
                                 onClick={() =>
@@ -308,18 +326,19 @@ export function BoardSettings({
                                   )
                                 }
                               >
-                                Set default
-                              </Button>
+                                <IconStar />
+                              </IconButton>
                             )}
-                          <Button
+                          <IconButton
                             size="small"
-                            variant="secondary"
+                            data-action="delete"
+                            title="Delete"
                             disabled={busy}
                             aria-label={`Delete ${status.name}`}
                             onClick={() => void loadImpact(status)}
                           >
-                            Delete
-                          </Button>
+                            <IconTrash />
+                          </IconButton>
                         </div>
                       </li>
                     ))}
