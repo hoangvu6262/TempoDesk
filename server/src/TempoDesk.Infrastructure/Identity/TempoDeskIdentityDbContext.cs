@@ -34,6 +34,7 @@ public sealed class TempoDeskIdentityDbContext(
     public DbSet<ProjectSprint> ProjectSprints => Set<ProjectSprint>();
     public DbSet<ProjectTaskStatus> ProjectTaskStatuses => Set<ProjectTaskStatus>();
     public DbSet<WorkTask> Tasks => Set<WorkTask>();
+    public DbSet<WorkSession> WorkSessions => Set<WorkSession>();
     public DbSet<TaskAssignee> TaskAssignees => Set<TaskAssignee>();
     public DbSet<Label> Labels => Set<Label>();
     public DbSet<TaskLabel> TaskLabels => Set<TaskLabel>();
@@ -54,6 +55,7 @@ public sealed class TempoDeskIdentityDbContext(
         ConfigureSecurityAuditLogs(builder);
         WorkspacePersistenceConfiguration.Configure(builder);
         WorkItemPersistenceConfiguration.Configure(builder);
+        WorkSession.Configure(builder);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
