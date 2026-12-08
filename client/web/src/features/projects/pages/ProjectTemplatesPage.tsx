@@ -202,7 +202,7 @@ export function ProjectTemplatesPage() {
                 {selectedTemplate?.kind === kind && (
                   <div
                     id="catalog-template-preview"
-                      ref={previewRef}
+                    ref={previewRef}
                     className="td-template-catalog__preview"
                   >
                     <h3>{selectedTemplate.name} preview</h3>
