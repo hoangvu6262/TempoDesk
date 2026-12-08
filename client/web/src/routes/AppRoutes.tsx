@@ -12,6 +12,7 @@ import { ResetPasswordPage } from '../features/auth/pages/ResetPasswordPage'
 import { VerifyEmailPage } from '../features/auth/pages/VerifyEmailPage'
 import { ProjectDetailsPage } from '../features/projects/pages/ProjectDetailsPage'
 import { ProjectListPage } from '../features/projects/pages/ProjectListPage'
+import { ProjectTemplatesPage } from '../features/projects/pages/ProjectTemplatesPage'
 import { ProjectWorkPage } from '../features/projects/pages/ProjectWorkPage'
 import { ProjectBacklogPage } from '../features/projects/pages/ProjectBacklogPage'
 import { SessionManagementPage } from '../features/sessions/SessionManagementPage'
@@ -154,6 +155,10 @@ export function AppRoutes() {
           <Route path="workspaces/:workspaceId" element={<WorkspaceRoute />}>
             <Route index element={<Navigate to="projects" replace />} />
             <Route path="members" element={<WorkspaceMembersPage />} />
+            <Route
+              path="project-templates"
+              element={<ProjectTemplatesPage />}
+            />
             <Route path="projects">
               <Route index element={<ProjectListPage />} />
               <Route path=":projectId" element={<ProjectDetailsPage />}>
