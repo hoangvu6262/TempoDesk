@@ -308,9 +308,27 @@ test('Backlog carries unfinished work to a draft sprint', async ({
   await first.getByRole('button', { name: 'Start sprint' }).click()
   for (const tab of ['Summary', 'Calendar', 'Timeline']) {
     await page.getByRole('link', { name: tab, exact: true }).click()
-    await page
-      .getByRole('link', { name: 'Carry this task', exact: true })
-      .click()
+    if (tab === 'Calendar') {
+      await page.getByRole('button', { name: 'New work session' }).click()
+      const session = page.getByRole('dialog', { name: 'Work session' })
+      await session
+        .getByRole('combobox', { name: /Task/ })
+        .fill('Carry this task')
+      await page.getByRole('option', { name: /Carry this task/ }).click()
+      await session.getByRole('combobox', { name: /Assignee/ }).click()
+      await page.getByRole('option', { name: owner, exact: true }).click()
+      await session.getByRole('button', { name: 'Save session' }).click()
+      await expect(session).toBeHidden()
+      await page
+        .getByRole('region', { name: 'Calendar' })
+        .getByRole('link', { name: /Carry this task/ })
+        .click()
+      await session.getByRole('link', { name: 'Open task' }).click()
+    } else {
+      await page
+        .getByRole('link', { name: 'Carry this task', exact: true })
+        .click()
+    }
     await expect(
       page.getByRole('dialog', { name: 'Carry this task' }),
     ).toContainText(`/ ${tab}`)
