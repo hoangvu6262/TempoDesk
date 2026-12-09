@@ -179,6 +179,23 @@
     .fc-timegrid .fc-col-header-cell {
       border-block-end-width: 1px;
     }
+
+    $weekday-colors: (
+      mon: #5f83b4,
+      tue: #508e87,
+      wed: #9574ad,
+      thu: #af8e45,
+      fri: #7d9354,
+      sat: #ac6d8b,
+      sun: #b97760,
+    );
+
+    @each $day, $color in $weekday-colors {
+      .fc-timegrid .fc-col-header-cell.fc-day-#{$day} {
+        --calendar-weekday-line: #{$color};
+      }
+    }
+
     .fc-timegrid .fc-col-header-cell-cushion {
       display: block;
       padding: 0;
@@ -200,7 +217,9 @@
     gap: var(--space-1);
     min-width: 0;
     padding: var(--space-1) var(--space-2);
-    border-block-end: 3px solid var(--calendar-accent);
+    border-block-end: 3px solid
+      var(--calendar-weekday-line, var(--calendar-line));
+    color: var(--calendar-muted);
     font-weight: 400;
   }
 
@@ -242,37 +261,64 @@
     flex: none;
   }
 
-  .fc-timegrid-event {
+  .fc-timegrid-event,
+  .fc-daygrid-block-event,
+  .fc-daygrid-dot-event {
     container: calendar-event / inline-size;
+    border-radius: var(--radius-medium);
+  }
 
+  .fc-timegrid-event,
+  .fc-daygrid-block-event {
+    border-inline-start-width: 3px;
+  }
+
+  .fc-timegrid-event {
     .fc-event-main {
       height: 100%;
     }
+
+    .td-calendar__event-compact,
     .td-calendar__event {
       min-height: 100%;
-      align-content: start;
     }
   }
 
-  @container calendar-event (max-width: 8rem) {
-    &__event {
-      gap: 3px;
-      padding-inline: var(--space-1);
-    }
-    &__event-time {
-      order: -1;
-    }
-    &__event-header {
-      order: -2;
-    }
-    &__event-people > :not(:first-child) {
+  &__event-compact {
+    display: flex;
+    flex: 1;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-1);
+    min-width: 0;
+    padding: var(--space-1);
+    overflow: hidden;
+    font-size: var(--font-size-caption);
+    line-height: var(--line-height-tight);
+  }
+
+  &__event-code {
+    min-width: 0;
+    padding-block: 0.125rem;
+    overflow: hidden;
+    font-weight: var(--font-weight-semibold);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__event-compact &__event-people {
+    flex: none;
+    gap: 0.125rem;
+  }
+
+  @container calendar-event (max-width: 6.75rem) {
+    &__event-compact &__event-people > :not(:first-child) {
       display: none;
     }
   }
 
-  @container calendar-event (max-width: 5.5rem) {
-    &__event-key > svg,
-    &__event-time > svg {
+  @container calendar-event (max-width: 3.75rem) {
+    &__event-compact &__event-people {
       display: none;
     }
   }
@@ -315,6 +361,18 @@
     width: 1.125rem;
     height: 1.125rem;
     font-size: 0.625rem;
+  }
+
+  .fc-timegrid-event-short {
+    .td-calendar__event-compact,
+    .td-calendar__event-code {
+      padding-block: 0;
+    }
+
+    .td-calendar__event-people .td-task-person__avatar {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
   }
 
   @media (max-width: 900px) {

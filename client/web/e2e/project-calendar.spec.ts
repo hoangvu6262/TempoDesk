@@ -133,6 +133,11 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
   await expect(
     calendar.getByRole('link', { name: /Plan the work/ }),
   ).toHaveCount(3)
+  const teamEntry = calendar.getByRole('link', { name: /Plan the work/ }).last()
+  await expect(teamEntry.getByText(task.key, { exact: true })).toBeVisible()
+  await expect(teamEntry.locator('.td-task-person__avatar')).toBeVisible()
+  await expect(teamEntry.locator('.td-calendar__event-title')).toHaveCount(0)
+  await expect(teamEntry.locator('.td-calendar__event-time')).toHaveCount(0)
   await expect(calendar.getByText(/23:30.*01:30/)).toHaveCount(1)
   await calendar.getByRole('combobox', { name: 'Show sessions' }).click()
   await page.getByRole('option', { name: 'Mine' }).click()

@@ -163,7 +163,7 @@ export function ProjectCalendar({
       )
       return {
         id: session.id,
-        backgroundColor: `color-mix(in srgb, ${color} 26%, transparent)`,
+        backgroundColor: `color-mix(in srgb, ${color} 16%, var(--calendar-paper))`,
         borderColor: color,
         textColor: 'var(--calendar-ink)',
         title: task ? `${task.key} ${task.title}` : 'Work item unavailable',
@@ -436,6 +436,22 @@ export function ProjectCalendar({
                   </div>
                 )
               }
+              if (view.type !== 'listWeek') {
+                return (
+                  <div className="td-calendar__event-compact" title={tooltip}>
+                    <span className="td-calendar__event-code">
+                      {task?.key ?? event.title}
+                    </span>
+                    <span className="td-calendar__event-people">
+                      <TaskAssigneeAvatars assignees={assignees} />
+                    </span>
+                    {task && (
+                      <span className="td-visually-hidden">{task.title}</span>
+                    )}
+                    <span className="td-visually-hidden">{time}</span>
+                  </div>
+                )
+              }
               return (
                 <div className="td-calendar__event" title={tooltip}>
                   <span className="td-calendar__event-header">
@@ -449,7 +465,7 @@ export function ProjectCalendar({
                       <TaskAssigneeAvatars assignees={assignees} />
                     </span>
                   </span>
-                  {view.type === 'listWeek' && event.url ? (
+                  {event.url ? (
                     <a className="td-calendar__event-title" href={event.url}>
                       {task?.title ?? event.title}
                     </a>
