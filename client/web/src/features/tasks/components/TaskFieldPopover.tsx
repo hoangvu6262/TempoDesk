@@ -27,7 +27,7 @@ export function TaskFieldPopover({
         aria-label={`${label}: ${value}`}
         title={value}
         disabled={disabled && !isOpen}
-        className="td-task-details__field-trigger"
+        className="td-task-details__field-trigger td-task-details__field-trigger--popover"
       >
         <span className="td-task-details__field-value">
           {valueContent ?? value}

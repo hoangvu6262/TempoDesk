@@ -19,6 +19,7 @@ const eventLabels: Record<string, string> = {
   task_restored: 'Restored this task',
   sprint_changed: 'Changed the sprint',
   sprint_completed: 'Recorded this task in the sprint completion',
+  work_session_copied: 'Duplicated a work session',
 }
 
 const fieldLabels: Record<string, string> = {

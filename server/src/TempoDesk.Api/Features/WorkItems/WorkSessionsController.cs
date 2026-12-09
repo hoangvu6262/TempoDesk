@@ -11,9 +11,10 @@ public sealed class WorkSessionsController(IWorkSessionService sessions) : Contr
 {
     [HttpGet("work-sessions")]
     public async Task<IActionResult> List(Guid workspaceId, Guid projectId,
-        [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, CancellationToken cancellationToken)
+        [FromQuery] DateTimeOffset? from, [FromQuery] DateTimeOffset? to, CancellationToken cancellationToken,
+        [FromQuery] Guid[]? memberIds = null)
     {
-        var result = await sessions.ListAsync(Actor, workspaceId, projectId, from, to, cancellationToken);
+        var result = await sessions.ListAsync(Actor, workspaceId, projectId, from, to, memberIds ?? [], cancellationToken);
         return result.Status == WorkItemResultStatus.Success ? Ok(result.Value) : WorkItemControllerSupport.Failure(this, result);
     }
 
@@ -29,10 +30,29 @@ public sealed class WorkSessionsController(IWorkSessionService sessions) : Contr
         WorkItemControllerSupport.TryParseIfMatch(this, out var version)
             ? Respond(await sessions.UpdateAsync(Actor, workspaceId, projectId, sessionId, version, draft, cancellationToken),
                 StatusCodes.Status200OK)
-            : WorkItemControllerSupport.Validation(this, new Dictionary<string, string[]>
-            {
-                ["ifMatch"] = ["If-Match must contain one quoted positive row version."]
-            });
+            : MissingVersion();
+
+    [HttpPost("work-sessions/{sessionId:guid}/copy")]
+    public async Task<IActionResult> Copy(Guid workspaceId, Guid projectId, Guid sessionId,
+        WorkSessionDraft draft, CancellationToken cancellationToken) =>
+        WorkItemControllerSupport.TryParseIfMatch(this, out var version)
+            ? Respond(await sessions.CopyAsync(Actor, workspaceId, projectId, sessionId, version, draft, cancellationToken),
+                StatusCodes.Status201Created)
+            : MissingVersion();
+
+    [HttpDelete("work-sessions/{sessionId:guid}")]
+    public async Task<IActionResult> Delete(Guid workspaceId, Guid projectId, Guid sessionId,
+        CancellationToken cancellationToken)
+    {
+        if (!WorkItemControllerSupport.TryParseIfMatch(this, out var version)) return MissingVersion();
+        var result = await sessions.DeleteAsync(Actor, workspaceId, projectId, sessionId, version, cancellationToken);
+        return result.Status == WorkItemResultStatus.Success ? NoContent() : WorkItemControllerSupport.Failure(this, result);
+    }
+
+    private IActionResult MissingVersion() => WorkItemControllerSupport.Validation(this, new Dictionary<string, string[]>
+    {
+        ["ifMatch"] = ["If-Match must contain one quoted positive row version."]
+    });
 
     private Guid Actor => WorkItemControllerSupport.UserId(this);
 

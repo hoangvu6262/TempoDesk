@@ -15,7 +15,7 @@ internal sealed class WorkSessionService(
 
     public async Task<WorkItemResult<IReadOnlyList<WorkSessionSummary>>> ListAsync(
         Guid actor, Guid workspace, Guid project, DateTimeOffset? rangeStart, DateTimeOffset? rangeEnd,
-        CancellationToken cancellationToken)
+        IReadOnlyList<Guid> memberIds, CancellationToken cancellationToken)
     {
         var access = await AuthorizeAsync(actor, workspace, WorkspaceAction.ViewWorkItems, cancellationToken);
         if (access != WorkItemResultStatus.Success) return new(access);
@@ -26,8 +26,11 @@ internal sealed class WorkSessionService(
 
         start = start.ToUniversalTime();
         end = end.ToUniversalTime();
-        var sessions = await ActiveTaskSessions(workspace, project).AsNoTracking()
-            .Where(session => session.PlannedStart < end && session.PlannedEnd > start)
+        var query = ActiveTaskSessions(workspace, project).AsNoTracking()
+            .Where(session => session.PlannedStart < end && session.PlannedEnd > start);
+        if (memberIds.Count > 0)
+            query = query.Where(session => session.Assignees.Any(link => memberIds.Contains(link.UserId)));
+        var sessions = await query.Include(session => session.Assignees)
             .OrderBy(session => session.PlannedStart).ThenBy(session => session.Id)
             .ToListAsync(cancellationToken);
         return new(WorkItemResultStatus.Success, sessions.Select(session => session.ToSummary()).ToList());
@@ -35,62 +38,102 @@ internal sealed class WorkSessionService(
 
     public Task<WorkItemResult<WorkSessionSummary>> CreateAsync(
         Guid actor, Guid workspace, Guid project, Guid taskId, WorkSessionDraft draft, CancellationToken cancellationToken) =>
-        SaveAsync(actor, workspace, project, taskId, null, draft, cancellationToken);
+        SaveAsync(actor, workspace, project, taskId, null, draft, false, cancellationToken);
 
     public Task<WorkItemResult<WorkSessionSummary>> UpdateAsync(
         Guid actor, Guid workspace, Guid project, Guid sessionId, long rowVersion, WorkSessionDraft draft,
         CancellationToken cancellationToken) =>
-        SaveAsync(actor, workspace, project, sessionId, rowVersion, draft, cancellationToken);
+        SaveAsync(actor, workspace, project, sessionId, rowVersion, draft, false, cancellationToken);
+
+    public Task<WorkItemResult<WorkSessionSummary>> CopyAsync(
+        Guid actor, Guid workspace, Guid project, Guid sessionId, long rowVersion, WorkSessionDraft draft,
+        CancellationToken cancellationToken) =>
+        SaveAsync(actor, workspace, project, sessionId, rowVersion, draft, true, cancellationToken);
+
+    public async Task<WorkItemResult<WorkSessionSummary>> DeleteAsync(
+        Guid actor, Guid workspace, Guid project, Guid sessionId, long rowVersion, CancellationToken cancellationToken)
+    {
+        await using var transaction = await WorkItemMutationLock.BeginAsync(context, workspace, cancellationToken);
+        var access = await WriteAccessAsync(actor, workspace, project, cancellationToken);
+        if (access != WorkItemResultStatus.Success) return new(access);
+        var session = await ActiveTaskSessions(workspace, project)
+            .SingleOrDefaultAsync(item => item.Id == sessionId, cancellationToken);
+        if (session is null) return new(WorkItemResultStatus.NotFound);
+        if (session.RowVersion != rowVersion)
+            return new(WorkItemResultStatus.Conflict, CurrentRowVersion: session.RowVersion);
+        context.WorkSessions.Remove(session);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
+            return new(WorkItemResultStatus.Success);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return new(WorkItemResultStatus.Conflict);
+        }
+    }
 
     private async Task<WorkItemResult<WorkSessionSummary>> SaveAsync(
         Guid actor, Guid workspace, Guid project, Guid targetId, long? rowVersion, WorkSessionDraft draft,
-        CancellationToken cancellationToken)
+        bool copy, CancellationToken cancellationToken)
     {
         await using var transaction = await WorkItemMutationLock.BeginAsync(context, workspace, cancellationToken);
-        var access = await AuthorizeAsync(actor, workspace, WorkspaceAction.ManageTasks, cancellationToken);
+        var access = await WriteAccessAsync(actor, workspace, project, cancellationToken);
         if (access != WorkItemResultStatus.Success) return new(access);
-        var ownerProject = await Projects(workspace, project).SingleOrDefaultAsync(cancellationToken);
-        if (ownerProject is null) return new(WorkItemResultStatus.NotFound);
-        if (ownerProject.ArchivedAt is not null) return new(WorkItemResultStatus.Conflict);
 
-        WorkSession session;
+        WorkSession? existing = null;
+        var taskId = targetId;
         var now = AtDatabasePrecision(clock.GetUtcNow());
         if (rowVersion is { } expected)
         {
-            var existing = await ActiveTaskSessions(workspace, project)
+            existing = await ActiveTaskSessions(workspace, project).Include(item => item.Assignees)
                 .SingleOrDefaultAsync(item => item.Id == targetId, cancellationToken);
             if (existing is null) return new(WorkItemResultStatus.NotFound);
             if (existing.RowVersion != expected)
                 return new(WorkItemResultStatus.Conflict, CurrentRowVersion: existing.RowVersion);
-            session = existing;
+            taskId = existing.TaskId;
         }
-        else
-        {
-            if (!await Tasks(workspace, project).AnyAsync(task => task.Id == targetId, cancellationToken))
-                return new(WorkItemResultStatus.NotFound);
-            session = new WorkSession
-            {
-                Id = Guid.NewGuid(), WorkspaceId = workspace, ProjectId = project, TaskId = targetId,
-                CreatedByUserId = actor, CreatedAt = now, UpdatedAt = now
-            };
-        }
+        else if (!await Tasks(workspace, project).AnyAsync(task => task.Id == taskId, cancellationToken))
+            return new(WorkItemResultStatus.NotFound);
 
         if (draft.PlannedStart is not { } start || draft.PlannedEnd is not { } end ||
             AtDatabasePrecision(end) <= AtDatabasePrecision(start))
             return Invalid<WorkSessionSummary>("plannedEnd", "Enter a start and an end after the start.");
-        if (!await context.WorkspaceMembers.AnyAsync(member => member.WorkspaceId == workspace &&
-            member.UserId == draft.AssignedUserId && member.RemovedAt == null, cancellationToken))
-            return Invalid<WorkSessionSummary>("assignedUserId", "Choose an active member of this workspace.");
+        var assignees = draft.AssignedUserIds?.Distinct().ToArray() ?? [];
+        if (assignees.Length == 0 || await context.WorkspaceMembers.CountAsync(member => member.WorkspaceId == workspace &&
+            assignees.Contains(member.UserId) && member.RemovedAt == null, cancellationToken) != assignees.Length)
+            return Invalid<WorkSessionSummary>("assignedUserIds", "Choose active members of this workspace.");
+        if (draft.EstimatedMinutes is <= 0)
+            return Invalid<WorkSessionSummary>("estimatedMinutes", "Enter a positive estimate in minutes.");
+        if (draft.Status is not ("planned" or "completed" or "cancelled"))
+            return Invalid<WorkSessionSummary>("status", "Choose a valid session status.");
 
-        session.AssignedUserId = draft.AssignedUserId;
+        var session = !copy && existing is not null ? existing : new WorkSession
+        {
+            Id = Guid.NewGuid(), WorkspaceId = workspace, ProjectId = project, TaskId = taskId,
+            CreatedByUserId = actor, CreatedAt = now, UpdatedAt = now
+        };
+        foreach (var link in session.Assignees.Where(item => !assignees.Contains(item.UserId)).ToArray())
+            session.Assignees.Remove(link);
+        foreach (var userId in assignees.Except(session.Assignees.Select(item => item.UserId)).ToArray())
+            session.Assignees.Add(new SessionAssignee { SessionId = session.Id, UserId = userId });
         session.PlannedStart = AtDatabasePrecision(start);
         session.PlannedEnd = AtDatabasePrecision(end);
-        if (rowVersion is null)
+        session.EstimatedMinutes = draft.EstimatedMinutes;
+        session.Status = draft.Status;
+        if (session != existing)
             context.WorkSessions.Add(session);
         else
         {
             session.RowVersion++;
             if (now > session.UpdatedAt) session.UpdatedAt = now;
+        }
+        if (copy)
+        {
+            var task = await Tasks(workspace, project).SingleAsync(item => item.Id == taskId, cancellationToken);
+            context.TaskActivityLogs.Add(TaskService.Activity(task, actor, "work_session_copied",
+                new { sourceSessionId = targetId, sessionId = session.Id }, now));
         }
 
         try
@@ -104,6 +147,16 @@ internal sealed class WorkSessionService(
             return new(WorkItemResultStatus.Conflict);
         }
         return new(WorkItemResultStatus.Success, session.ToSummary());
+    }
+
+    private async Task<WorkItemResultStatus> WriteAccessAsync(Guid actor, Guid workspace, Guid project,
+        CancellationToken cancellationToken)
+    {
+        var access = await AuthorizeAsync(actor, workspace, WorkspaceAction.ManageTasks, cancellationToken);
+        if (access != WorkItemResultStatus.Success) return access;
+        var ownerProject = await Projects(workspace, project).SingleOrDefaultAsync(cancellationToken);
+        return ownerProject is null ? WorkItemResultStatus.NotFound
+            : ownerProject.ArchivedAt is not null ? WorkItemResultStatus.Conflict : WorkItemResultStatus.Success;
     }
 
     private IQueryable<Project> Projects(Guid workspace, Guid project) => context.Projects.AsNoTracking()

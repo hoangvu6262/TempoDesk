@@ -315,14 +315,39 @@ test('Backlog carries unfinished work to a draft sprint', async ({
         .getByRole('combobox', { name: /Task/ })
         .fill('Carry this task')
       await page.getByRole('option', { name: /Carry this task/ }).click()
-      await session.getByRole('combobox', { name: /Assignee/ }).click()
-      await page.getByRole('option', { name: owner, exact: true }).click()
+      const assignees = session.getByRole('button', {
+        name: /^Edit assignees:/,
+      })
+      await assignees.click()
+      await page.getByRole('checkbox', { name: owner, exact: true }).check()
+      await assignees.click()
       await session.getByRole('button', { name: 'Save session' }).click()
       await expect(session).toBeHidden()
-      await page
-        .getByRole('region', { name: 'Calendar' })
-        .getByRole('link', { name: /Carry this task/ })
+      const calendar = page.getByRole('region', { name: 'Calendar' })
+      await calendar.getByRole('button', { name: 'List', exact: true }).click()
+      const entries = calendar.getByRole('link', { name: /Carry this task/ })
+      await entries.click()
+      await session
+        .getByRole('button', { name: 'Duplicate', exact: true })
         .click()
+      const duplicate = page.getByRole('dialog', {
+        name: 'Duplicate work session',
+      })
+      const day = (await duplicate.getByLabel(/Start time/).inputValue()).slice(
+        0,
+        10,
+      )
+      await duplicate.getByLabel(/Start time/).fill(`${day}T11:00`)
+      await duplicate.getByLabel(/End time/).fill(`${day}T12:00`)
+      await duplicate.getByRole('button', { name: 'Create copy' }).click()
+      await expect(entries).toHaveCount(2)
+      await entries.last().click()
+      await session
+        .getByRole('button', { name: 'Remove from calendar' })
+        .click()
+      await session.getByRole('button', { name: 'Confirm removal' }).click()
+      await expect(entries).toHaveCount(1)
+      await entries.click()
       await session.getByRole('link', { name: 'Open task' }).click()
     } else {
       await page
