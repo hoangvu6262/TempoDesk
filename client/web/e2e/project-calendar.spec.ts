@@ -111,7 +111,7 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
             {
               id: 'overnight',
               taskId: task.id,
-              assignedUserId: 'me',
+              assignedUserIds: ['teammate', 'me'],
               plannedStart: '2026-12-08T22:30:00Z',
               plannedEnd: '2026-12-09T00:30:00Z',
               rowVersion: 1,
@@ -119,7 +119,7 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
             {
               id: 'team',
               taskId: task.id,
-              assignedUserId: 'teammate',
+              assignedUserIds: ['teammate'],
               plannedStart: '2026-12-10T11:00:00Z',
               plannedEnd: '2026-12-10T12:00:00Z',
               rowVersion: 1,
@@ -133,6 +133,7 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
   await expect(
     calendar.getByRole('link', { name: /Plan the work/ }),
   ).toHaveCount(3)
+  await expect(calendar.getByText(/23:30.*01:30/)).toHaveCount(1)
   await calendar.getByRole('combobox', { name: 'Show sessions' }).click()
   await page.getByRole('option', { name: 'Mine' }).click()
   await expect(
@@ -171,7 +172,7 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
       return route.fulfill({
         status: 400,
         contentType: 'application/problem+json',
-        json: { errors: { assignedUserId: ['Choose an active member.'] } },
+        json: { errors: { assignedUserIds: ['Choose active members.'] } },
       })
     }
     const session = {
@@ -185,6 +186,10 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   })
   await page.route('**/work-sessions/session-0', (route) => {
     versions.push(route.request().headers()['if-match'])
+    if (route.request().method() === 'DELETE') {
+      sessions.splice(0, 1)
+      return route.fulfill({ status: 204 })
+    }
     if (rejectEdit) {
       rejectEdit = false
       sessions[0] = { ...sessions[0], rowVersion: 2 }
@@ -197,6 +202,17 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
     }
     return route.fulfill({ json: sessions[0] })
   })
+  await page.route('**/work-sessions/session-0/copy', (route) => {
+    versions.push(route.request().headers()['if-match'])
+    const copied = {
+      ...(route.request().postDataJSON() as WorkSessionDraft),
+      id: 'copied',
+      taskId: task.id,
+      rowVersion: 1,
+    }
+    sessions.push(copied)
+    return route.fulfill({ status: 201, json: copied })
+  })
   await page.goto(path)
   const calendar = page.getByRole('region', { name: 'Calendar' })
   const dialog = page.getByRole('dialog', { name: 'Work session' })
@@ -205,8 +221,11 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
     await calendar.getByRole('button', { name: 'New work session' }).click()
     await dialog.getByRole('combobox', { name: /Task/ }).fill('Plan the work')
     await page.getByRole('option', { name: /Plan the work/ }).click()
-    await dialog.getByRole('combobox', { name: /Assignee/ }).click()
-    await page.getByRole('option', { name: 'me@example.test' }).click()
+    const assignees = dialog.getByRole('button', { name: /^Edit assignees:/ })
+    await assignees.click()
+    await page.getByRole('checkbox', { name: 'me@example.test' }).check()
+    await page.getByRole('checkbox', { name: 'team@example.test' }).check()
+    await assignees.click()
     await dialog.getByLabel(/Start time/).fill(start)
     await dialog.getByLabel(/End time/).fill(end)
   }
@@ -224,7 +243,7 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   await dialog.getByLabel(/Start time/).fill('2026-12-08T09:00')
   await dialog.getByLabel(/End time/).fill('2026-12-08T11:00')
   await save.click()
-  await expect(dialog.getByText('Choose an active member.')).toBeVisible()
+  await expect(dialog.getByText('Choose active members.')).toBeVisible()
   await expect(dialog.getByLabel(/Start time/)).toHaveValue('2026-12-08T09:00')
   await save.click()
   await expect(dialog).toBeHidden()
@@ -256,6 +275,29 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   await expect(
     calendar.getByRole('link', { name: /Plan the work/ }),
   ).toHaveCount(2)
+  await calendar.getByRole('button', { name: 'List', exact: true }).click()
+  const entries = calendar.getByRole('link', { name: /Plan the work/ })
+  await entries.first().click()
+  await dialog.getByRole('button', { name: 'Duplicate', exact: true }).click()
+  const copy = page.getByRole('dialog', { name: 'Duplicate work session' })
+  const copyAssignees = copy.getByRole('button', { name: /^Edit assignees:/ })
+  await copyAssignees.click()
+  await expect(
+    page.getByRole('checkbox', { name: 'team@example.test' }),
+  ).toBeChecked()
+  await copyAssignees.click()
+  await copy.getByLabel('Estimate (minutes)').fill('45')
+  await copy.getByLabel(/Start time/).fill('2026-12-08T14:00')
+  await copy.getByLabel(/End time/).fill('2026-12-08T15:00')
+  await copy.getByRole('button', { name: 'Create copy' }).click()
+  await expect(entries).toHaveCount(3)
+  await entries.first().click()
+  await dialog.getByRole('button', { name: 'Remove from calendar' }).click()
+  expect(sessions).toHaveLength(3)
+  await dialog.getByRole('button', { name: 'Confirm removal' }).click()
+  await expect(entries).toHaveCount(2)
+  expect(versions).toEqual(['"1"', '"2"', '"3"', '"3"'])
+  expect(sessions.find(({ id }) => id === 'copied')?.estimatedMinutes).toBe(45)
 })
 
 test('viewer can see sessions without create or edit controls', async ({
@@ -268,7 +310,7 @@ test('viewer can see sessions without create or edit controls', async ({
         {
           id: 'viewer-session',
           taskId: task.id,
-          assignedUserId: 'me',
+          assignedUserIds: ['me'],
           plannedStart: '2026-12-08T08:00:00Z',
           plannedEnd: '2026-12-08T09:00:00Z',
           rowVersion: 1,

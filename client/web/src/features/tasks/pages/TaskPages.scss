@@ -1224,7 +1224,8 @@
     background: var(--color-surface-subtle);
   }
 
-  &__fields &__field-trigger {
+  &__fields &__field-trigger,
+  &__field-trigger--popover {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -1245,6 +1246,9 @@
 
   &__fields
     &__field-trigger:is(:hover, :focus-visible, [data-popup-open]):not(
+      :disabled
+    ),
+  &__field-trigger--popover:is(:hover, :focus-visible, [data-popup-open]):not(
       :disabled
     ) {
     border-color: var(--color-border-strong);

@@ -1,11 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useState, type FormEvent } from 'react'
 import type { WorkTask } from '../../../api/task-api'
-import type { WorkspaceMemberListItem } from '../../../api/workspace-api'
-import { Alert, Button, Checkbox, Input, Skeleton } from '../../../ui'
-import { useWorkspaces } from '../../workspaces/state/WorkspaceContext'
-import { taskActionError } from '../task-errors'
+import { Button, Input } from '../../../ui'
 import { TaskFieldPopover } from './TaskFieldPopover'
-import { TaskPerson, TaskUnassignedLabel } from './TaskPerson'
+import { AssigneeOptions, AssigneeSelect } from './AssigneeSelect'
 
 type TaskAssigneeEditorProps = {
   task: WorkTask
@@ -18,36 +15,13 @@ export function TaskAssigneeEditor({
   disabled,
   onSave,
 }: TaskAssigneeEditorProps) {
-  const [isOpen, setOpen] = useState(false)
-  const displayValue =
-    task.assignees.map(({ email }) => email).join(', ') || 'Unassigned'
-  const [firstAssignee, ...otherAssignees] = task.assignees
   return (
-    <TaskFieldPopover
-      label="Edit assignees"
-      value={displayValue}
-      valueContent={
-        firstAssignee ? (
-          <>
-            <TaskPerson email={firstAssignee.email} />
-            {otherAssignees.length > 0 && (
-              <span aria-hidden="true">+{otherAssignees.length}</span>
-            )}
-          </>
-        ) : (
-          <TaskUnassignedLabel />
-        )
-      }
+    <AssigneeSelect
+      workspaceId={task.workspaceId}
+      selected={task.assignees}
       disabled={disabled}
-      isOpen={isOpen}
-      onOpenChange={(nextOpen) => {
-        if (nextOpen || !disabled) setOpen(nextOpen)
-      }}
-    >
-      {isOpen && (
-        <TaskAssigneePicker task={task} disabled={disabled} onSave={onSave} />
-      )}
-    </TaskFieldPopover>
+      onChange={onSave}
+    />
   )
 }
 
@@ -56,98 +30,13 @@ export function TaskAssigneePicker({
   disabled,
   onSave,
 }: TaskAssigneeEditorProps) {
-  const [query, setQuery] = useState('')
-  const [members, setMembers] = useState<WorkspaceMemberListItem[]>()
-  const [error, setError] = useState<string>()
-  const [attempt, setAttempt] = useState(0)
-  const { api } = useWorkspaces()
-
-  useEffect(() => {
-    let isCurrent = true
-    void api.listMembers(task.workspaceId).then(
-      (items) => {
-        if (isCurrent) setMembers(items)
-      },
-      (reason: unknown) => {
-        if (isCurrent)
-          setError(taskActionError(reason, 'Unable to load workspace members.'))
-      },
-    )
-    return () => {
-      isCurrent = false
-    }
-  }, [api, attempt, task.workspaceId])
-
-  const selected = task.assignees.map(({ userId }) => userId)
-  function toggle(userId: string, isChecked: boolean) {
-    if (disabled || selected.includes(userId) === isChecked) return
-    const next = isChecked
-      ? [...selected, userId]
-      : selected.filter((id) => id !== userId)
-    void onSave(next)
-  }
-
-  const searchTerm = query.trim().toLowerCase()
-  const visibleMembers = members?.filter(({ email }) =>
-    email.toLowerCase().includes(searchTerm),
-  )
   return (
-    <div className="td-task-details__editor">
-      {error ? (
-        <>
-          <Alert variant="error" role="alert">
-            {error}
-          </Alert>
-          <Button
-            type="button"
-            size="small"
-            variant="secondary"
-            onClick={() => {
-              setError(undefined)
-              setAttempt((value) => value + 1)
-            }}
-          >
-            Retry members
-          </Button>
-        </>
-      ) : !members ? (
-        <Skeleton label="Loading members" />
-      ) : (
-        <fieldset
-          className="td-task-details__assignee-list"
-          disabled={disabled}
-        >
-          <legend className="td-visually-hidden">Workspace members</legend>
-          <Input
-            aria-label="Search members"
-            placeholder="Search members"
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          <Button
-            size="small"
-            variant="ghost"
-            disabled={selected.length === 0}
-            onClick={() => void onSave([])}
-          >
-            Unassigned
-          </Button>
-          {visibleMembers?.length === 0 && (
-            <p role="status">No matching members</p>
-          )}
-          {visibleMembers?.map(({ userId, email }) => (
-            <Checkbox
-              key={userId}
-              label={<TaskPerson email={email} />}
-              checked={selected.includes(userId)}
-              disabled={disabled}
-              onCheckedChange={(isChecked) => toggle(userId, isChecked)}
-            />
-          ))}
-        </fieldset>
-      )}
-    </div>
+    <AssigneeOptions
+      workspaceId={task.workspaceId}
+      selected={task.assignees}
+      disabled={disabled}
+      onChange={onSave}
+    />
   )
 }
 

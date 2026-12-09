@@ -1,6 +1,24 @@
 import { IconUser } from '@tabler/icons-react'
 import type { TaskAssignee } from '../../../api/task-api'
 
+const avatarColors = [
+  '#2449a4',
+  '#70602b',
+  '#694394',
+  '#006f69',
+  '#98432f',
+  '#963e64',
+  '#365d82',
+  '#426825',
+]
+
+function avatarColor(email: string) {
+  let hash = 0
+  for (const char of email.trim().toLowerCase())
+    hash = (Math.imul(31, hash) + char.charCodeAt(0)) | 0
+  return avatarColors[(hash >>> 0) % avatarColors.length]
+}
+
 export function TaskPerson({
   email,
   avatarOnly = false,
@@ -20,7 +38,11 @@ export function TaskPerson({
 
   return (
     <span className="td-task-person" title={email}>
-      <span className="td-task-person__avatar" aria-hidden="true">
+      <span
+        className="td-task-person__avatar"
+        aria-hidden="true"
+        style={{ backgroundColor: avatarColor(email) }}
+      >
         {initial}
       </span>
       <span

@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using TempoDesk.Api.Controllers;
 using TempoDesk.Application.WorkItems;
 using TempoDesk.Infrastructure.Identity;
@@ -83,8 +84,8 @@ public sealed class WorkSessionTests(PostgreSqlFixture database) : IAsyncLifetim
         var otherProject = (await new ProjectService(context, new WorkspaceAuthorizationService(context), TimeProvider.System)
             .CreateAsync(scenario.OwnerUserId, task.WorkspaceId, "Other project", null)).Value!;
         Assert.IsType<NotFoundResult>(await member.Create(task.WorkspaceId, otherProject.Id, task.Id, draft, Ct));
-        AssertValidation("assignedUserId", await member.Create(task.WorkspaceId, task.ProjectId, task.Id,
-            draft with { AssignedUserId = scenario.UnrelatedUserId }, Ct));
+        AssertValidation("assignedUserIds", await member.Create(task.WorkspaceId, task.ProjectId, task.Id,
+            draft with { AssignedUserIds = [scenario.UnrelatedUserId] }, Ct));
         AssertValidation("plannedEnd", await member.Create(task.WorkspaceId, task.ProjectId, task.Id, draft with { PlannedEnd = Start }, Ct));
         AssertValidation("range", await member.List(task.WorkspaceId, task.ProjectId, Start, Start.AddDays(90).AddMinutes(1), Ct));
     }
@@ -109,9 +110,10 @@ public sealed class WorkSessionTests(PostgreSqlFixture database) : IAsyncLifetim
         Assert.Single(results.OfType<ObjectResult>(), item => item.StatusCode == 409);
     }
 
-    private async Task<(WorkItemScenario Scenario, TaskSummary Task)> ArrangeAsync(TempoDeskIdentityDbContext context)
+    private async Task<(WorkItemScenario Scenario, TaskSummary Task)> ArrangeAsync(TempoDeskIdentityDbContext context,
+        PostgreSqlFixture? fixture = null)
     {
-        var scenario = await WorkItemScenario.CreateAsync(database, Start);
+        var scenario = await WorkItemScenario.CreateAsync(fixture ?? database, Start);
         var authorization = new WorkspaceAuthorizationService(context);
         var project = (await new ProjectService(context, authorization, TimeProvider.System)
             .CreateAsync(scenario.OwnerUserId, scenario.TeamWorkspaceId, "Calendar", null)).Value!;
@@ -121,7 +123,81 @@ public sealed class WorkSessionTests(PostgreSqlFixture database) : IAsyncLifetim
         return (scenario, task);
     }
 
-    private static WorkSessionDraft Draft(WorkItemScenario scenario) => new(scenario.MemberUserId, Start, Start.AddHours(1));
+    [Fact]
+    public async Task UpgradePreservesTheLegacyAssigneeAndVersion()
+    {
+        const string baseline = "202612081300_create_work_sessions.sql";
+        await using var legacy = new PostgreSqlFixture();
+        await legacy.InitializeAsync(baseline);
+        var id = Guid.NewGuid();
+        await using var context = legacy.CreateContext();
+        var (scenario, task) = await ArrangeAsync(context, legacy);
+        await context.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO public.work_sessions (id, workspace_id, project_id, task_id, assigned_user_id,
+                created_by_user_id, planned_start, planned_end, created_at, updated_at, row_version)
+            VALUES ({id}, {task.WorkspaceId}, {task.ProjectId}, {task.Id}, {scenario.MemberUserId},
+                {scenario.OwnerUserId}, {Start}, {Start.AddHours(1)}, {Start}, {Start}, 4)
+            """);
+        await legacy.ApplyMigrationsAsync(afterMigration: baseline);
+        var saved = await context.WorkSessions.Include(item => item.Assignees).SingleAsync(item => item.Id == id);
+        Assert.Equal(scenario.MemberUserId, Assert.Single(saved.Assignees).UserId);
+        Assert.Equal(4, saved.RowVersion);
+        Assert.Equal("planned", saved.Status);
+        Assert.Null(saved.EstimatedMinutes);
+    }
+
+    [Fact]
+    public async Task CalendarMatchesAnyAssigneeAndReturnsEachSessionOnce()
+    {
+        await using var context = database.CreateContext();
+        var (scenario, task) = await ArrangeAsync(context);
+        var controller = Controller(context, scenario.MemberUserId);
+        var draft = Draft(scenario) with { AssignedUserIds = [scenario.MemberUserId, scenario.OwnerUserId, scenario.OwnerUserId] };
+        var session = await CreateAsync(controller, task, draft);
+        Assert.Equal(2, session.AssignedUserIds.Count);
+        var result = await controller.List(task.WorkspaceId, task.ProjectId, Start, Start.AddDays(1), Ct,
+            [scenario.MemberUserId, scenario.OwnerUserId]);
+        var items = Assert.IsAssignableFrom<IReadOnlyList<WorkSessionSummary>>(Assert.IsType<OkObjectResult>(result).Value);
+        Assert.Equal(session.Id, Assert.Single(items).Id);
+        Assert.Contains(scenario.OwnerUserId, items[0].AssignedUserIds);
+        controller.Request.Headers.IfMatch = "\"1\"";
+        var changed = await controller.Update(task.WorkspaceId, task.ProjectId, session.Id,
+            draft with { AssignedUserIds = [scenario.AdminUserId] }, Ct);
+        Assert.Equal(scenario.AdminUserId, Assert.Single(Assert.IsType<WorkSessionSummary>(
+            Assert.IsType<OkObjectResult>(changed).Value).AssignedUserIds));
+        var previousMembers = await controller.List(task.WorkspaceId, task.ProjectId, Start, Start.AddDays(1), Ct,
+            [scenario.MemberUserId, scenario.OwnerUserId]);
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<WorkSessionSummary>>(Assert.IsType<OkObjectResult>(previousMembers).Value));
+    }
+
+    [Fact]
+    public async Task VersionedCopyAndRemovalLeaveTaskAndOtherSessionsIntact()
+    {
+        await using var context = database.CreateContext();
+        var (scenario, task) = await ArrangeAsync(context);
+        var controller = Controller(context, scenario.MemberUserId);
+        var draft = Draft(scenario) with { EstimatedMinutes = 40, Status = "completed" };
+        var source = await CreateAsync(controller, task, draft);
+        var viewer = Controller(context, scenario.ViewerUserId);
+        viewer.Request.Headers.IfMatch = "\"1\"";
+        AssertStatus(403, await viewer.Delete(task.WorkspaceId, task.ProjectId, source.Id, Ct));
+        controller.Request.Headers.IfMatch = "\"2\"";
+        AssertStatus(409, await controller.Copy(task.WorkspaceId, task.ProjectId, source.Id, draft, Ct));
+        AssertStatus(409, await controller.Delete(task.WorkspaceId, task.ProjectId, source.Id, Ct));
+        controller.Request.Headers.IfMatch = "\"1\"";
+        var action = await controller.Copy(task.WorkspaceId, task.ProjectId, source.Id, draft with { Status = "planned" }, Ct);
+        var copied = Assert.IsType<WorkSessionSummary>(Assert.IsType<ObjectResult>(action).Value);
+        Assert.NotEqual(source.Id, copied.Id);
+        Assert.Equal(1, copied.RowVersion);
+        Assert.Equal(40, copied.EstimatedMinutes);
+        Assert.Equal("planned", copied.Status);
+        Assert.True(await context.TaskActivityLogs.AnyAsync(log => log.TaskId == task.Id && log.EventType == "work_session_copied"));
+        Assert.IsType<NoContentResult>(await controller.Delete(task.WorkspaceId, task.ProjectId, source.Id, Ct));
+        Assert.Equal(copied.Id, (await context.WorkSessions.SingleAsync()).Id);
+        Assert.Equal(task.DueDate, (await context.Tasks.SingleAsync(item => item.Id == task.Id)).DueDate);
+    }
+
+    private static WorkSessionDraft Draft(WorkItemScenario scenario) => new([scenario.MemberUserId], Start, Start.AddHours(1));
 
     private static async Task<WorkSessionSummary> CreateAsync(WorkSessionsController controller, TaskSummary task, WorkSessionDraft draft)
     {

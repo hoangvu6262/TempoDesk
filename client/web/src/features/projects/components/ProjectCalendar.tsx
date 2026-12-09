@@ -9,6 +9,8 @@ import {
   IconChevronRight,
   IconChevronsLeft,
   IconChevronsRight,
+  IconClock,
+  IconListCheck,
   IconPlus,
 } from '@tabler/icons-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -24,6 +26,7 @@ import {
 import { useApiRuntime } from '../../../lib/api'
 import { Alert, Button, IconButton, Select, Skeleton } from '../../../ui'
 import { useAuth } from '../../auth/state/AuthContext'
+import { TaskAssigneeAvatars } from '../../tasks/components/TaskPerson'
 import { taskPreviewLocation } from '../../tasks/routes/task-path'
 import { canManageTasks } from '../../tasks/task-permissions'
 import { addLocalDays, localWeekStart } from '../calendar-dates'
@@ -43,6 +46,29 @@ const viewOptions = [
 const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const weekdayLabel = new Intl.DateTimeFormat(undefined, { weekday: 'short' })
 const dayNumber = new Intl.DateTimeFormat(undefined, { day: 'numeric' })
+const sessionHour = new Intl.DateTimeFormat(undefined, {
+  timeZone,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+})
+const sessionDate = new Intl.DateTimeFormat(undefined, {
+  timeZone,
+  day: 'numeric',
+  month: 'short',
+})
+
+function sessionTimeRange(start: Date, end: Date) {
+  if (start.toDateString() === end.toDateString())
+    return `${sessionHour.format(start)} – ${sessionHour.format(end)}`
+  return `${sessionDate.format(start)} ${sessionHour.format(start)} – ${sessionDate.format(end)} ${sessionHour.format(end)}`
+}
+
+function sessionColor(id: string) {
+  let hash = 0
+  for (const char of id) hash = Math.imul(hash, 31) + char.charCodeAt(0)
+  return `hsl(${(hash >>> 0) % 360} 58% 44%)`
+}
 
 export function ProjectCalendar({
   workspace,
@@ -111,7 +137,7 @@ export function ProjectCalendar({
       : undefined
   const sessions = current?.sessions?.filter(
     (session) =>
-      scope !== 'mine' || !userId || session.assignedUserId === userId,
+      scope !== 'mine' || !userId || session.assignedUserIds.includes(userId),
   )
   const taskById = new Map(tasks.map((task) => [task.id, task]))
   const memberById = new Map(
@@ -131,11 +157,15 @@ export function ProjectCalendar({
     sessions?.map((session) => {
       const task = taskById.get(session.taskId)
       const target = task && taskPreviewLocation(location, task)
+      const color = sessionColor(session.id)
       const start = new Date(
         Math.max(Date.parse(session.plannedStart), +period.start),
       )
       return {
         id: session.id,
+        backgroundColor: `color-mix(in srgb, ${color} 26%, transparent)`,
+        borderColor: color,
+        textColor: 'var(--calendar-ink)',
         title: task ? `${task.key} ${task.title}` : 'Work item unavailable',
         start: session.plannedStart,
         end:
@@ -148,12 +178,6 @@ export function ProjectCalendar({
               ).toISOString()
             : session.plannedEnd,
         url: target && target.pathname + target.search + target.hash,
-        extendedProps: {
-          assignee:
-            memberById.get(session.assignedUserId) ?? 'Unavailable member',
-          start: session.plannedStart,
-          end: session.plannedEnd,
-        },
       }
     }) ?? []
 
@@ -359,6 +383,13 @@ export function ProjectCalendar({
             height="100%"
             scrollTime="08:00:00"
             nowIndicator
+            slotEventOverlap={false}
+            slotLabelFormat={{
+              hour: '2-digit',
+              minute: '2-digit',
+              hour12: false,
+            }}
+            displayEventTime={false}
             dayHeaderContent={({ date, text, view }) =>
               view.type.startsWith('timeGrid') ? (
                 <span className="td-calendar__day-heading">
@@ -383,27 +414,61 @@ export function ProjectCalendar({
               openSlot(date, new Date(+date + 30 * 60_000), allDay)
             }
             select={({ start, end, allDay }) => openSlot(start, end, allDay)}
-            eventContent={({ event, timeText, view }) => (
-              <div className="td-calendar__event">
-                {view.type === 'listWeek' && event.url ? (
-                  <a href={event.url}>{event.title}</a>
-                ) : (
-                  <strong>{event.title}</strong>
-                )}
-                <span>
-                  {view.type === 'listWeek'
-                    ? new Intl.DateTimeFormat(undefined, {
-                        dateStyle: 'medium',
-                        timeStyle: 'short',
-                      }).formatRange(
-                        new Date(event.extendedProps.start),
-                        new Date(event.extendedProps.end),
-                      )
-                    : timeText}
-                </span>
-                <span>{event.extendedProps.assignee}</span>
-              </div>
-            )}
+            eventContent={({ event, view, isStart }) => {
+              const session = current?.sessions?.find(
+                ({ id }) => id === event.id,
+              )
+              if (!session) return
+              const task = taskById.get(session.taskId)
+              const start = new Date(session.plannedStart)
+              const end = new Date(session.plannedEnd)
+              const time = sessionTimeRange(start, end)
+              const spansDays = start.toDateString() !== end.toDateString()
+              const assignees = session.assignedUserIds.map((userId) => ({
+                userId,
+                email: memberById.get(userId) ?? 'Unavailable member',
+              }))
+              const tooltip = `${event.title}\n${time}\n${assignees.map(({ email }) => email).join(', ')}`
+              if (spansDays && !isStart && view.type.startsWith('timeGrid')) {
+                return (
+                  <div className="td-calendar__event" title={tooltip}>
+                    <span className="td-visually-hidden">{event.title}</span>
+                  </div>
+                )
+              }
+              return (
+                <div className="td-calendar__event" title={tooltip}>
+                  <span className="td-calendar__event-header">
+                    {task && (
+                      <span className="td-calendar__event-key">
+                        <IconListCheck aria-hidden="true" />
+                        {task.key}
+                      </span>
+                    )}
+                    <span className="td-calendar__event-people">
+                      <TaskAssigneeAvatars assignees={assignees} />
+                    </span>
+                  </span>
+                  {view.type === 'listWeek' && event.url ? (
+                    <a className="td-calendar__event-title" href={event.url}>
+                      {task?.title ?? event.title}
+                    </a>
+                  ) : (
+                    <strong className="td-calendar__event-title">
+                      {task?.title ?? event.title}
+                    </strong>
+                  )}
+                  {spansDays ? (
+                    <span className="td-visually-hidden">{time}</span>
+                  ) : (
+                    <span className="td-calendar__event-time">
+                      <IconClock aria-hidden="true" />
+                      <span>{time}</span>
+                    </span>
+                  )}
+                </div>
+              )
+            }}
             eventClick={({ event, el, jsEvent }) => {
               if (
                 jsEvent.metaKey ||
@@ -442,6 +507,7 @@ export function ProjectCalendar({
       </div>
       {editing && canWrite && members && current?.sessions && (
         <WorkSessionDialog
+          workspaceId={workspace.id}
           session={editing.session}
           sessions={current.sessions}
           tasks={tasks.map((task) => ({
@@ -462,8 +528,20 @@ export function ProjectCalendar({
           trigger={editing.trigger}
           onClose={() => setEditing(undefined)}
           onReload={reloadWeek}
-          onSave={async (taskId, draft, version) => {
-            if (editing.session)
+          onRemove={async (rowVersion) => {
+            if (!editing.session) return
+            await api.remove(editing.session.id, rowVersion)
+            setEditing(undefined)
+            setRevision((value) => value + 1)
+          }}
+          onSave={async (taskId, draft, version, copy) => {
+            if (editing.session && copy)
+              await api.copy(
+                editing.session.id,
+                version ?? editing.session.rowVersion,
+                draft,
+              )
+            else if (editing.session)
               await api.update(
                 editing.session.id,
                 version ?? editing.session.rowVersion,
