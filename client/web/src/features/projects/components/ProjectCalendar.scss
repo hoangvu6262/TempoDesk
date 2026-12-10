@@ -46,6 +46,10 @@
     min-height: 0;
     min-width: 0;
   }
+
+  .td-project-page:has(> .td-calendar) > .td-project-page__back {
+    align-self: flex-start;
+  }
 }
 
 .td-calendar {
@@ -152,6 +156,40 @@
     align-self: start;
     max-height: 100%;
     overflow-y: auto;
+  }
+
+  &__unscheduled {
+    border-top: 1px solid var(--calendar-line);
+    padding: var(--space-3);
+
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h3 {
+      margin-bottom: var(--space-2);
+      font-size: var(--font-size-label);
+    }
+
+    .td-task-board__card {
+      position: relative;
+      min-width: 0;
+    }
+
+    .td-task-list__item--with-actions {
+      min-height: 4.5rem;
+
+      .td-task-list__title {
+        padding-inline-end: 2rem;
+      }
+    }
+  }
+
+  &__schedule {
+    position: absolute;
+    inset-block-start: var(--space-1);
+    inset-inline-end: var(--space-1);
   }
 
   .fc {
@@ -378,9 +416,14 @@
   @media (max-width: 900px) {
     &__layout {
       grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) auto;
     }
     &__sidebar {
-      display: none;
+      max-height: min(12rem, 25dvh);
+
+      > .td-calendar-mini {
+        display: none;
+      }
     }
   }
 }

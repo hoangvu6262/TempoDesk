@@ -45,6 +45,36 @@ public sealed class WorkSessionTests(PostgreSqlFixture database) : IAsyncLifetim
     }
 
     [Fact]
+    public async Task UnscheduledTasksExcludeAnyScheduledTaskAndReturnItAfterItsLastSessionIsRemoved()
+    {
+        await using var context = database.CreateContext();
+        var (scenario, task) = await ArrangeAsync(context);
+        var member = Controller(context, scenario.MemberUserId);
+        var viewer = Controller(context, scenario.ViewerUserId);
+        var other = (await new TaskService(context, new WorkspaceAuthorizationService(context), TimeProvider.System)
+            .CreateAsync(scenario.OwnerUserId, task.WorkspaceId, task.ProjectId,
+                new("Unscheduled work", null, "none", null, null, null, null, null))).Value!;
+
+        async Task<IReadOnlyList<Guid>> Unscheduled() =>
+            Assert.IsAssignableFrom<IReadOnlyList<Guid>>(Assert.IsType<OkObjectResult>(
+                await viewer.ListUnscheduledTaskIds(task.WorkspaceId, task.ProjectId, Ct)).Value);
+
+        var session = await CreateAsync(member, task, Draft(scenario) with
+        {
+            PlannedStart = Start.AddDays(30),
+            PlannedEnd = Start.AddDays(30).AddHours(1)
+        });
+        Assert.Equal(other.Id, Assert.Single(await Unscheduled()));
+        Assert.IsType<NotFoundResult>(await viewer.ListUnscheduledTaskIds(task.WorkspaceId, Guid.NewGuid(), Ct));
+        Assert.IsType<NotFoundResult>(await Controller(context, scenario.UnrelatedUserId)
+            .ListUnscheduledTaskIds(task.WorkspaceId, task.ProjectId, Ct));
+
+        member.Request.Headers.IfMatch = "\"1\"";
+        Assert.IsType<NoContentResult>(await member.Delete(task.WorkspaceId, task.ProjectId, session.Id, Ct));
+        Assert.Contains(task.Id, await Unscheduled());
+    }
+
+    [Fact]
     public async Task EditRequiresCurrentVersionAndPreservesTaskPlanningFields()
     {
         await using var context = database.CreateContext();

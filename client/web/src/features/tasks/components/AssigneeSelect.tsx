@@ -12,17 +12,30 @@ type Props = {
   members?: readonly Member[]
   selected: readonly Member[]
   disabled: boolean
+  label?: string
+  emptyLabel?: string
+  clearLabel?: string
   onChange(ids: string[]): void
 }
 
-export function AssigneeSelect({ selected, disabled, ...props }: Props) {
+export function AssigneeSelect({
+  selected,
+  disabled,
+  label = 'Edit assignees',
+  emptyLabel,
+  ...props
+}: Props) {
   const [open, setOpen] = useState(false)
   const [first, ...rest] = selected
 
   return (
     <TaskFieldPopover
-      label="Edit assignees"
-      value={selected.map(({ email }) => email).join(', ') || 'Unassigned'}
+      label={label}
+      value={
+        selected.map(({ email }) => email).join(', ') ||
+        emptyLabel ||
+        'Unassigned'
+      }
       valueContent={
         first ? (
           <>
@@ -30,7 +43,7 @@ export function AssigneeSelect({ selected, disabled, ...props }: Props) {
             {rest.length > 0 && <span aria-hidden="true">+{rest.length}</span>}
           </>
         ) : (
-          <TaskUnassignedLabel />
+          (emptyLabel ?? <TaskUnassignedLabel />)
         )
       }
       disabled={disabled}
@@ -51,6 +64,7 @@ export function AssigneeOptions({
   members,
   selected,
   disabled,
+  clearLabel = 'Unassigned',
   onChange,
 }: Props) {
   const { api } = useWorkspaces()
@@ -125,7 +139,7 @@ export function AssigneeOptions({
           disabled={disabled || !selectedIds.length}
           onClick={() => onChange([])}
         >
-          Unassigned
+          {clearLabel}
         </Button>
         {visible.length === 0 && <p role="status">No matching members</p>}
         {visible.map(({ userId, email }) => (

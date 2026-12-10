@@ -34,6 +34,12 @@ export function workSessionApi(
   })
 
   return {
+    listUnscheduledTaskIds: async (signal?: AbortSignal) =>
+      (
+        await client.get<string[]>(`${sessions}/unscheduled-task-ids`, {
+          signal,
+        })
+      ).data,
     list: async (
       from: string,
       to: string,

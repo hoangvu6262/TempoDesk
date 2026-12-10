@@ -11,6 +11,9 @@ public sealed record WorkSessionSummary(
 
 public interface IWorkSessionService
 {
+    Task<WorkItemResult<IReadOnlyList<Guid>>> ListUnscheduledTaskIdsAsync(
+        Guid actor, Guid workspace, Guid project, CancellationToken cancellationToken);
+
     Task<WorkItemResult<IReadOnlyList<WorkSessionSummary>>> ListAsync(
         Guid actor, Guid workspace, Guid project, DateTimeOffset? rangeStart, DateTimeOffset? rangeEnd,
         IReadOnlyList<Guid> memberIds, CancellationToken cancellationToken);

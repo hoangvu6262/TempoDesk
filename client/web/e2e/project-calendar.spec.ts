@@ -10,6 +10,15 @@ test('jumps from the two-month picker and Today keeps the chosen view', async ({
   await page.route('**/work-sessions?*', (route) => route.fulfill({ json: [] }))
   await page.goto(path)
   const calendar = page.getByRole('region', { name: 'Calendar', exact: true })
+  const back = page.getByRole('link', { name: '← Projects', exact: true })
+  await expect(back).toBeVisible()
+  const backBox = (await back.boundingBox())!
+  const calendarBox = (await calendar.boundingBox())!
+  await page.mouse.click(
+    calendarBox.x + calendarBox.width / 2,
+    backBox.y + backBox.height / 2,
+  )
+  await expect(page).toHaveURL(path)
   await calendar.getByRole('button', { name: 'Month', exact: true }).click()
   await calendar.getByRole('button', { name: 'Choose calendar date' }).click()
   const picker = page.getByRole('dialog', { name: 'Choose calendar date' })
@@ -46,6 +55,9 @@ const task = {
   id: 'calendar-task',
   key: 'CAL-1',
   title: 'Plan the work',
+  type: 'task',
+  priority: 'none',
+  assignees: [],
   workspaceId,
   projectId,
   status: { id: 'todo', name: 'To Do', category: 'todo', color: 'gray' },
@@ -95,6 +107,9 @@ async function setup(page: Page, role = 'owner') {
   await page.route(`${api}/projects/${projectId}/tasks`, (route) =>
     route.fulfill({ json: [task] }),
   )
+  await page.route('**/work-sessions/unscheduled-task-ids', (route) =>
+    route.fulfill({ json: [] }),
+  )
 }
 
 test('groups sessions by local day, filters mine, and changes weeks', async ({
@@ -103,7 +118,9 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
   await setup(page)
   const ranges: string[] = []
   await page.route('**/work-sessions?*', (route) => {
-    const from = new URL(route.request().url()).searchParams.get('from') ?? ''
+    const query = new URL(route.request().url()).searchParams
+    const from = query.get('from') ?? ''
+    const memberIds = query.getAll('memberIds')
     ranges.push(from)
     return route.fulfill({
       json: from.startsWith('2026-12-06')
@@ -124,7 +141,11 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
               plannedEnd: '2026-12-10T12:00:00Z',
               rowVersion: 1,
             },
-          ]
+          ].filter(
+            ({ assignedUserIds }) =>
+              !memberIds.length ||
+              assignedUserIds.some((id) => memberIds.includes(id)),
+          )
         : [],
     })
   })
@@ -139,6 +160,26 @@ test('groups sessions by local day, filters mine, and changes weeks', async ({
   await expect(teamEntry.locator('.td-calendar__event-title')).toHaveCount(0)
   await expect(teamEntry.locator('.td-calendar__event-time')).toHaveCount(0)
   await expect(calendar.getByText(/23:30.*01:30/)).toHaveCount(1)
+  await calendar.getByRole('combobox', { name: 'Event colors' }).click()
+  await page.getByRole('option', { name: 'By project' }).click()
+  await expect(
+    calendar.getByRole('combobox', { name: 'Event colors' }),
+  ).toHaveText('By project')
+  await calendar.getByRole('combobox', { name: 'Show sessions' }).click()
+  await page.getByRole('option', { name: 'Members' }).click()
+  await calendar.getByRole('button', { name: /^Filter members:/ }).click()
+  await page.getByRole('checkbox', { name: 'me@example.test' }).check()
+  await expect(
+    calendar.getByRole('link', { name: /Plan the work/ }),
+  ).toHaveCount(2)
+  await page.getByRole('checkbox', { name: 'team@example.test' }).check()
+  await expect(
+    calendar.getByRole('link', { name: /Plan the work/ }),
+  ).toHaveCount(3)
+  await page.getByRole('button', { name: 'Clear selection' }).click()
+  await expect(
+    calendar.getByRole('combobox', { name: 'Show sessions' }),
+  ).toHaveText('Team')
   await calendar.getByRole('combobox', { name: 'Show sessions' }).click()
   await page.getByRole('option', { name: 'Mine' }).click()
   await expect(
@@ -170,6 +211,9 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   const versions: string[] = []
   await page.route('**/work-sessions?*', (route) =>
     route.fulfill({ json: sessions }),
+  )
+  await page.route('**/work-sessions/unscheduled-task-ids', (route) =>
+    route.fulfill({ json: sessions.length ? [] : [task.id] }),
   )
   await page.route(`**/tasks/${task.id}/work-sessions`, (route) => {
     if (rejectCreate) {
@@ -207,6 +251,14 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
     }
     return route.fulfill({ json: sessions[0] })
   })
+  await page.route(/\/work-sessions\/(session-1|copied)$/, (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1)
+    sessions.splice(
+      sessions.findIndex((session) => session.id === id),
+      1,
+    )
+    return route.fulfill({ status: 204 })
+  })
   await page.route('**/work-sessions/session-0/copy', (route) => {
     versions.push(route.request().headers()['if-match'])
     const copied = {
@@ -223,9 +275,16 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   const dialog = page.getByRole('dialog', { name: 'Work session' })
   const save = dialog.getByRole('button', { name: 'Save session' })
   async function openNew(start: string, end: string) {
-    await calendar.getByRole('button', { name: 'New work session' }).click()
-    await dialog.getByRole('combobox', { name: /Task/ }).fill('Plan the work')
-    await page.getByRole('option', { name: /Plan the work/ }).click()
+    if (!sessions.length) {
+      await calendar.getByRole('button', { name: 'Schedule CAL-1' }).click()
+      await expect(dialog.getByRole('combobox', { name: /Task/ })).toHaveValue(
+        /Plan the work/,
+      )
+    } else {
+      await calendar.getByRole('button', { name: 'New work session' }).click()
+      await dialog.getByRole('combobox', { name: /Task/ }).fill('Plan the work')
+      await page.getByRole('option', { name: /Plan the work/ }).click()
+    }
     const assignees = dialog.getByRole('button', { name: /^Edit assignees:/ })
     await assignees.click()
     await page.getByRole('checkbox', { name: 'me@example.test' }).check()
@@ -252,6 +311,9 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   await expect(dialog.getByLabel(/Start time/)).toHaveValue('2026-12-08T09:00')
   await save.click()
   await expect(dialog).toBeHidden()
+  await expect(
+    calendar.getByRole('button', { name: 'Schedule CAL-1' }),
+  ).toHaveCount(0)
   await openNew('2026-12-08T10:30', '2026-12-08T11:30')
   await expect(
     dialog.getByText('This assignee has an overlapping session.'),
@@ -303,12 +365,33 @@ test('creates and edits sessions, preserving drafts when a save fails', async ({
   await expect(entries).toHaveCount(2)
   expect(versions).toEqual(['"1"', '"2"', '"3"', '"3"'])
   expect(sessions.find(({ id }) => id === 'copied')?.estimatedMinutes).toBe(45)
+  for (const remaining of [1, 0]) {
+    await entries.first().click()
+    await dialog.getByRole('button', { name: 'Remove from calendar' }).click()
+    await dialog.getByRole('button', { name: 'Confirm removal' }).click()
+    await expect(entries).toHaveCount(remaining)
+  }
+  await expect(
+    calendar.getByRole('button', { name: 'Schedule CAL-1' }),
+  ).toBeEnabled()
 })
 
 test('viewer can see sessions without create or edit controls', async ({
   page,
 }) => {
   await setup(page, 'viewer')
+  const unscheduledTask = {
+    ...task,
+    id: 'unscheduled-task',
+    key: 'CAL-2',
+    title: 'Prepare the next sprint',
+  }
+  await page.route(`${api}/projects/${projectId}/tasks`, (route) =>
+    route.fulfill({ json: [task, unscheduledTask] }),
+  )
+  await page.route('**/work-sessions/unscheduled-task-ids', (route) =>
+    route.fulfill({ json: [unscheduledTask.id] }),
+  )
   await page.route('**/work-sessions?*', (route) =>
     route.fulfill({
       json: [
@@ -324,7 +407,26 @@ test('viewer can see sessions without create or edit controls', async ({
     }),
   )
   await page.goto(path)
-  await expect(page.getByRole('link', { name: /Plan the work/ })).toBeVisible()
+  const calendar = page.getByRole('region', { name: 'Calendar', exact: true })
+  const unscheduled = calendar.getByRole('region', {
+    name: 'Unscheduled tasks',
+  })
+  await expect(
+    calendar.getByRole('link', { name: /Plan the work/ }),
+  ).toBeVisible()
+  await expect(
+    unscheduled.getByRole('link', { name: /Prepare the next sprint/ }),
+  ).toBeVisible()
+  await expect(
+    unscheduled.getByRole('button', { name: /Schedule/ }),
+  ).toHaveCount(0)
+  await calendar.getByRole('combobox', { name: 'Show sessions' }).click()
+  await page.getByRole('option', { name: 'Members' }).click()
+  await calendar.getByRole('button', { name: /^Filter members:/ }).click()
+  await page.getByRole('checkbox', { name: 'me@example.test' }).check()
+  await expect(
+    page.getByRole('checkbox', { name: 'me@example.test' }),
+  ).toBeChecked()
   await expect(
     page.getByRole('button', { name: 'New work session' }),
   ).toHaveCount(0)

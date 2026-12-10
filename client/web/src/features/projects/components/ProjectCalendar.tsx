@@ -26,7 +26,12 @@ import {
 import { useApiRuntime } from '../../../lib/api'
 import { Alert, Button, IconButton, Select, Skeleton } from '../../../ui'
 import { useAuth } from '../../auth/state/AuthContext'
+import { AssigneeSelect } from '../../tasks/components/AssigneeSelect'
+import { TaskIdentity } from '../../tasks/components/TaskIdentity'
 import { TaskAssigneeAvatars } from '../../tasks/components/TaskPerson'
+import { TaskPreviewLink } from '../../tasks/components/TaskPreviewLink'
+import { TaskPriorityLabel } from '../../tasks/components/TaskPriority'
+import '../../tasks/pages/TaskPages.scss'
 import { taskPreviewLocation } from '../../tasks/routes/task-path'
 import { canManageTasks } from '../../tasks/task-permissions'
 import { addLocalDays, localWeekStart } from '../calendar-dates'
@@ -113,18 +118,34 @@ export function ProjectCalendar({
     })
   }, [])
   const [scope, setScope] = useState('team')
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([])
+  const [colorBy, setColorBy] = useState('member')
+  const memberIds = useMemo(
+    () =>
+      scope === 'mine' && userId
+        ? [userId]
+        : scope === 'members'
+          ? selectedMemberIds
+          : [],
+    [scope, userId, selectedMemberIds],
+  )
+  const [unscheduledRetry, setUnscheduledRetry] = useState(0)
+  const [unscheduledIds, setUnscheduledIds] = useState<string[] | null>()
   const [revision, setRevision] = useState(0)
   const [result, setResult] = useState<{
     from: string
     to: string
     revision: number
+    memberIds: string[]
     sessions?: WorkSession[]
+    teamSessions?: WorkSession[]
   }>()
   const [members, setMembers] = useState<WorkspaceMemberListItem[]>()
   const [memberError, setMemberError] = useState(false)
   const [memberRevision, setMemberRevision] = useState(0)
   const [editing, setEditing] = useState<{
     session: WorkSession | null
+    initialTaskId?: string
     trigger: HTMLElement
     day?: Date
     selection?: { start: Date; end: Date }
@@ -132,13 +153,19 @@ export function ProjectCalendar({
   const from = period.start.toISOString()
   const to = period.end.toISOString()
   const current =
-    result?.from === from && result.to === to && result.revision === revision
+    result?.from === from &&
+    result.to === to &&
+    result.revision === revision &&
+    result.memberIds === memberIds
       ? result
       : undefined
-  const sessions = current?.sessions?.filter(
-    (session) =>
-      scope !== 'mine' || !userId || session.assignedUserIds.includes(userId),
+  const sessions = current?.sessions
+  const unscheduledSet = useMemo(
+    () => new Set(unscheduledIds),
+    [unscheduledIds],
   )
+  const unscheduled =
+    unscheduledIds && tasks.filter(({ id }) => unscheduledSet.has(id))
   const taskById = new Map(tasks.map((task) => [task.id, task]))
   const memberById = new Map(
     members?.map((member) => [member.userId, member.email]),
@@ -157,7 +184,11 @@ export function ProjectCalendar({
     sessions?.map((session) => {
       const task = taskById.get(session.taskId)
       const target = task && taskPreviewLocation(location, task)
-      const color = sessionColor(session.id)
+      const color = sessionColor(
+        colorBy === 'project'
+          ? project.id
+          : ([...session.assignedUserIds].sort()[0] ?? session.id),
+      )
       const start = new Date(
         Math.max(Date.parse(session.plannedStart), +period.start),
       )
@@ -194,17 +225,44 @@ export function ProjectCalendar({
 
   useEffect(() => {
     const request = new AbortController()
-    void api.list(from, to, request.signal).then(
-      (items) => {
+    void Promise.all([
+      api.list(from, to, request.signal, memberIds),
+      // The editor checks overlaps even for assignees hidden by the calendar filter.
+      canWrite && memberIds.length > 0
+        ? api.list(from, to, request.signal)
+        : undefined,
+    ]).then(
+      ([items, teamSessions]) => {
         if (!request.signal.aborted)
-          setResult({ from, to, revision, sessions: items })
+          setResult({
+            from,
+            to,
+            revision,
+            memberIds,
+            sessions: items,
+            teamSessions,
+          })
       },
       () => {
-        if (!request.signal.aborted) setResult({ from, to, revision })
+        if (!request.signal.aborted)
+          setResult({ from, to, revision, memberIds })
       },
     )
     return () => request.abort()
-  }, [api, from, to, revision])
+  }, [api, canWrite, from, to, revision, memberIds])
+
+  useEffect(() => {
+    const request = new AbortController()
+    void api.listUnscheduledTaskIds(request.signal).then(
+      (ids) => {
+        if (!request.signal.aborted) setUnscheduledIds(ids)
+      },
+      () => {
+        if (!request.signal.aborted) setUnscheduledIds(null)
+      },
+    )
+    return () => request.abort()
+  }, [api, revision, unscheduledRetry])
 
   useEffect(() => {
     let active = true
@@ -224,15 +282,22 @@ export function ProjectCalendar({
   }, [client, memberRevision, workspace.id])
 
   async function reloadWeek() {
-    const items = await api.list(from, to)
+    const teamSessions = await api.list(from, to)
+    const items =
+      memberIds.length > 0
+        ? teamSessions.filter(({ assignedUserIds }) =>
+            assignedUserIds.some((id) => memberIds.includes(id)),
+          )
+        : teamSessions
     setResult((previous) =>
       previous?.from === from &&
       previous.to === to &&
-      previous.revision === revision
-        ? { from, to, revision, sessions: items }
+      previous.revision === revision &&
+      previous.memberIds === memberIds
+        ? { from, to, revision, memberIds, sessions: items, teamSessions }
         : previous,
     )
-    return items
+    return teamSessions
   }
 
   return (
@@ -308,16 +373,41 @@ export function ProjectCalendar({
           ))}
           <Select
             aria-label="Show sessions"
-            value={userId ? scope : 'team'}
+            value={scope}
             onValueChange={setScope}
-            options={
-              userId
-                ? [
-                    { value: 'team', label: 'Team' },
-                    { value: 'mine', label: 'Mine' },
-                  ]
-                : [{ value: 'team', label: 'Team' }]
-            }
+            options={[
+              { value: 'team', label: 'Team' },
+              ...(userId ? [{ value: 'mine', label: 'Mine' }] : []),
+              { value: 'members', label: 'Members' },
+            ]}
+          />
+          {scope === 'members' && (
+            <AssigneeSelect
+              workspaceId={workspace.id}
+              label="Filter members"
+              emptyLabel="Choose members"
+              clearLabel="Clear selection"
+              members={members}
+              selected={
+                members?.filter(({ userId }) =>
+                  selectedMemberIds.includes(userId),
+                ) ?? []
+              }
+              disabled={!members}
+              onChange={(ids) => {
+                setSelectedMemberIds(ids)
+                if (!ids.length) setScope('team')
+              }}
+            />
+          )}
+          <Select
+            aria-label="Event colors"
+            value={colorBy}
+            onValueChange={setColorBy}
+            options={[
+              { value: 'member', label: 'By member' },
+              { value: 'project', label: 'By project' },
+            ]}
           />
           {canWrite && (
             <Button
@@ -514,18 +604,86 @@ export function ProjectCalendar({
             }}
           />
         </div>
-        <aside
-          className="td-calendar__sidebar"
-          aria-label="Calendar date navigation"
-        >
+        <aside className="td-calendar__sidebar" aria-label="Calendar sidebar">
           <CalendarMiniMonth {...datePicker} />
+          <section
+            className="td-calendar__unscheduled"
+            aria-label="Unscheduled tasks"
+          >
+            <h3>Unscheduled tasks</h3>
+            {unscheduled === undefined ? (
+              <Skeleton label="Loading unscheduled tasks" />
+            ) : unscheduled === null ? (
+              <Alert variant="error" title="Could not load unscheduled tasks">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  onClick={() => {
+                    setUnscheduledIds(undefined)
+                    setUnscheduledRetry((value) => value + 1)
+                  }}
+                >
+                  Retry unscheduled tasks
+                </Button>
+              </Alert>
+            ) : unscheduled.length === 0 ? (
+              <p>No unscheduled tasks.</p>
+            ) : (
+              <ul className="td-task-list">
+                {unscheduled.map((task) => (
+                  <li key={task.id} className="td-task-board__card">
+                    <TaskPreviewLink
+                      task={task}
+                      className={`td-task-list__item${canWrite ? ' td-task-list__item--with-actions' : ''}`}
+                    >
+                      <span className="td-task-list__title">
+                        <strong>{task.title}</strong>
+                      </span>
+                      <span className="td-task-list__metadata">
+                        <TaskIdentity task={task} />
+                        <span className="td-task-list__card-attributes">
+                          {task.priority !== 'none' && (
+                            <TaskPriorityLabel
+                              priority={task.priority}
+                              iconOnly
+                            />
+                          )}
+                          <TaskAssigneeAvatars assignees={task.assignees} />
+                        </span>
+                      </span>
+                    </TaskPreviewLink>
+                    {canWrite && (
+                      <IconButton
+                        className="td-calendar__schedule"
+                        size="small"
+                        variant="secondary"
+                        aria-label={`Schedule ${task.key}`}
+                        title="Schedule work session"
+                        disabled={!canSchedule}
+                        onClick={(event) =>
+                          setEditing({
+                            session: null,
+                            initialTaskId: task.id,
+                            trigger: event.currentTarget,
+                          })
+                        }
+                      >
+                        <IconPlus />
+                      </IconButton>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
         </aside>
       </div>
       {editing && canWrite && members && current?.sessions && (
         <WorkSessionDialog
           workspaceId={workspace.id}
           session={editing.session}
-          sessions={current.sessions}
+          initialTaskId={editing.initialTaskId}
+          sessions={current.teamSessions ?? current.sessions}
           tasks={tasks.map((task) => ({
             value: task.id,
             label: `${task.key} ${task.title}`,
