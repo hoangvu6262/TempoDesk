@@ -325,7 +325,9 @@ test('Backlog carries unfinished work to a draft sprint', async ({
       await expect(session).toBeHidden()
       const calendar = page.getByRole('region', { name: 'Calendar' })
       await calendar.getByRole('button', { name: 'List', exact: true }).click()
-      const entries = calendar.getByRole('link', { name: /Carry this task/ })
+      const entries = calendar
+        .locator('.td-calendar__grid')
+        .getByRole('link', { name: /Carry this task/ })
       await entries.click()
       await session
         .getByRole('button', { name: 'Duplicate', exact: true })

@@ -18,6 +18,14 @@ public sealed class WorkSessionsController(IWorkSessionService sessions) : Contr
         return result.Status == WorkItemResultStatus.Success ? Ok(result.Value) : WorkItemControllerSupport.Failure(this, result);
     }
 
+    [HttpGet("work-sessions/unscheduled-task-ids")]
+    public async Task<IActionResult> ListUnscheduledTaskIds(Guid workspaceId, Guid projectId,
+        CancellationToken cancellationToken)
+    {
+        var result = await sessions.ListUnscheduledTaskIdsAsync(Actor, workspaceId, projectId, cancellationToken);
+        return result.Status == WorkItemResultStatus.Success ? Ok(result.Value) : WorkItemControllerSupport.Failure(this, result);
+    }
+
     [HttpPost("tasks/{taskId:guid}/work-sessions")]
     public async Task<IActionResult> Create(Guid workspaceId, Guid projectId, Guid taskId,
         WorkSessionDraft draft, CancellationToken cancellationToken) =>

@@ -13,6 +13,22 @@ internal sealed class WorkSessionService(
 {
     private static readonly TimeSpan MaximumRange = TimeSpan.FromDays(90);
 
+    public async Task<WorkItemResult<IReadOnlyList<Guid>>> ListUnscheduledTaskIdsAsync(
+        Guid actor, Guid workspace, Guid project, CancellationToken cancellationToken)
+    {
+        var access = await AuthorizeAsync(actor, workspace, WorkspaceAction.ViewWorkItems, cancellationToken);
+        if (access != WorkItemResultStatus.Success) return new(access);
+        if (!await Projects(workspace, project).AnyAsync(cancellationToken))
+            return new(WorkItemResultStatus.NotFound);
+
+        var ids = await Tasks(workspace, project)
+            .Where(task => !context.WorkSessions.Any(session =>
+                session.WorkspaceId == workspace && session.ProjectId == project && session.TaskId == task.Id))
+            .Select(task => task.Id)
+            .ToListAsync(cancellationToken);
+        return new(WorkItemResultStatus.Success, ids);
+    }
+
     public async Task<WorkItemResult<IReadOnlyList<WorkSessionSummary>>> ListAsync(
         Guid actor, Guid workspace, Guid project, DateTimeOffset? rangeStart, DateTimeOffset? rangeEnd,
         IReadOnlyList<Guid> memberIds, CancellationToken cancellationToken)

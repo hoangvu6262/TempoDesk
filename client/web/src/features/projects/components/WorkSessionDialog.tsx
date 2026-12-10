@@ -26,6 +26,7 @@ import { AssigneeSelect } from '../../tasks/components/AssigneeSelect'
 type Props = {
   workspaceId: string
   session: WorkSession | null
+  initialTaskId?: string
   task?: WorkTask
   sessions: WorkSession[]
   tasks: SelectOption[]
@@ -58,6 +59,7 @@ const statusOptions = [
 export function WorkSessionDialog({
   workspaceId,
   session,
+  initialTaskId,
   task,
   sessions,
   tasks,
@@ -78,7 +80,7 @@ export function WorkSessionDialog({
     return localDateTime(date)
   }
 
-  const [taskId, setTaskId] = useState(session?.taskId ?? '')
+  const [taskId, setTaskId] = useState(session?.taskId ?? initialTaskId ?? '')
   const [assignedUserIds, setAssignees] = useState(
     session?.assignedUserIds ?? (defaultAssignee ? [defaultAssignee] : []),
   )
